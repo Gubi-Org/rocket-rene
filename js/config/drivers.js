@@ -15,7 +15,8 @@
    - look.frisur:  'kurz' | 'locken' | 'stachelig' | 'seitenscheitel' | 'glatze' | 'lang'
                   | 'mittelscheitel' (Haare nach beiden Seiten gescheitelt)
                   | 'wuschel' (sehr unordentlich, abstehende Büschel)
-                  | 'wellig' (lockig bis stark wellig, volles Haar)
+                  | 'tolle' (wie wuschel, dazu eine Tolle: Haarvorsprung, der über der Stirn nach vorn und oben ragt)
+                  | 'wellig' (flach anliegende, sanfte Wellen)
    - look.oberteil:      Farbe des Oberteils
    - look.oberteilArt:   'hoodie' | 'tshirt' | 'jacke' | 'hemd' (Kragen + Knopfleiste)
    - look.kordeln:       true/false, weiße Kordeln (nur beim Hoodie sichtbar)
@@ -51,10 +52,10 @@ export const DRIVERS=[
     jubel:{anim:'arme-hoch', spruch:'Sauber, das war Absicht.'},
     frust:{anim:'schulterzucken', spruch:['Keine Ahnung.','Das wars, Raucherpause.']} },
 
-  /* Angegeben: weiße Haut, Brille, sehr wuselige blonde Haare, Laptop unter dem Arm, Joint, Größe normal */
+  /* Angegeben: weiße Haut, Brille, sehr wuselige blonde Haare mit Tolle über der Stirn, Laptop unter dem Arm, Joint, Größe normal */
   { id:'julius', name:'Julius', farbe:'#ffb36b',
     /* haut 0xf0d3bf = weiß/hell; haare 0xe3c068 = blond */
-    look:{ haut:0xf0d3bf, haare:0xe3c068, frisur:'wuschel',
+    look:{ haut:0xf0d3bf, haare:0xe3c068, frisur:'tolle',
       oberteil:0xf0f0f0, oberteilArt:'hoodie', kordeln:false, /* TODO: Oberteil nicht angegeben (Platzhalter: weißer Hoodie) */
       groesse:1.0, accessoire:['brille','laptop'], akzent:0x222831,
       joint:true /* dicker Joint im Mundwinkel mit leichtem Rauch; zum Entfernen auf false setzen */ },
@@ -82,7 +83,7 @@ export const DRIVERS=[
     jubel:{anim:'winken', spruch:'Nice.'}, /* TODO: Jubel-Spruch nicht angegeben (Platzhalter aus den Quick Chats) */
     frust:{anim:'facepalm', spruch:'Mein Fehler.'} /* TODO: Frust-Spruch nicht angegeben (Platzhalter aus den Quick Chats) */ },
 
-  /* Angegeben: breite Statur, lockige bis stark wellige braune Haare, weiße Haut, Größe normal */
+  /* Angegeben: breite Statur, wellige (nicht stark lockige) braune Haare, weiße Haut, Größe normal */
   { id:'ben', name:'Ben', farbe:'#ffd75e',
     /* haut 0xefd0ba = weiß/hell; haare 0x6b4423 = braun */
     look:{ haut:0xefd0ba, haare:0x6b4423, frisur:'wellig', statur:'breit',
@@ -102,7 +103,7 @@ export const DRIVERS=[
     /* haut 0xc29a6e = olivfarben bis leicht gebräunt; haare 0x111111 = schwarz */
     look:{ haut:0xc29a6e, haare:0x111111, frisur:'mittelscheitel',
       oberteil:0x1a1d24, oberteilArt:'hoodie', kordeln:false, /* TODO: Oberteil nicht angegeben (Platzhalter: dunkler Hoodie) */
-      /* Besitzer: "normal" und "riesengroß" – bei Bedarf auf 1.0 stellen */
+      /* Größe so gewollt (sehr groß) */
       groesse:1.35, accessoire:'handy' },
     quickChats:[
       {text:'Rrrrrichtig gut!'},

@@ -79,7 +79,7 @@ for(const sk of skins){const m=buildModel(sk,'raul');assert.ok(m.per.phone,sk+' 
 const stat=l=>{const p=person(l),b=new THREE.Box3().setFromObject(p.g);return{p,b,sz:b.getSize(new THREE.Vector3())};};
 const norm=stat({}),breit=stat({statur:'breit'});
 assert.ok(breit.sz.x>norm.sz.x*1.15,'breite Statur ist breiter');
-for(const fr of ['kurz','locken','stachelig','seitenscheitel','glatze','lang','mittelscheitel','wuschel','wellig'])assert.ok(stat({frisur:fr}).p.g.children.length>0,fr);
+for(const fr of ['kurz','locken','stachelig','seitenscheitel','glatze','lang','mittelscheitel','wuschel','tolle','wellig'])assert.ok(stat({frisur:fr}).p.g.children.length>0,fr);
 /* Mittelscheitel: Haare in sRGB angegeben -> Material-Farbe ist die linearisierte (dunklere) Haarfarbe */
 {const p=stat({frisur:'mittelscheitel',haare:0x5a3a22}).p,hh=[];p.headG.traverse(o=>{if(o.isMesh&&o.material.side===THREE.DoubleSide)hh.push(o);});
   assert.ok(hh.length>=6,'Mittelscheitel: Halbschalen, Strähnen, Schläfen');const c=hh[0].material.color;assert.ok(c.r<.12&&c.r>.07&&c.b<.03,'Haarfarbe braun, nicht aufgehellt: '+c.getHexString());}
@@ -98,6 +98,17 @@ assert.ok(stat({joint:true}).p.headG.children.length>stat({joint:false}).p.headG
   const bb=new THREE.Box3().setFromObject(p.headG),sz=bb.getSize(new THREE.Vector3());assert.ok(sz.y>1.3,'Antenne ragt über den Kopf: '+sz.y);
   let m=0;p.g.traverse(o=>{if(o.isMesh)m++;});assert.ok(m<80,'Sigma-Bot Low-Poly: '+m);
   assert.ok(!stat({sonnenbrille:0,accessoire:'sonnenbrille'}).p.headG.children.some(o=>o.userData.sonnenbrille),'menschlicher Kopf: normale Sonnenbrille');}
+/* Ben: wellig = flache Wellen (abgeflachte Ellipsoide), keine großen Locken-Kugeln; Julius: Tolle ragt deutlich nach vorn und oben */
+{const ben=DRIVERS.find(d=>d.id==='ben'),jul=DRIVERS.find(d=>d.id==='julius');assert.equal(ben.look.frisur,'wellig');assert.equal(jul.look.frisur,'tolle');assert.equal(ben.look.haare,0x6b4423);
+  const haarMeshes=(fr,farbe)=>{const p=person({frisur:fr,haare:farbe}),out=[];p.headG.traverse(o=>{if(o.isMesh&&o.geometry.type==='SphereGeometry'&&o.geometry.parameters.radius===1)out.push(o);});return out;};
+  const wellen=haarMeshes('wellig',0x6b4423);assert.ok(wellen.length>=20,'viele Wellen: '+wellen.length);
+  for(const w of wellen)assert.ok(w.scale.y<=.11&&w.scale.x>=2*w.scale.y,'flach und länglich');
+  let kugel=0;person({frisur:'wellig',haare:0x6b4423}).headG.traverse(o=>{if(o.isMesh&&o.geometry.type==='SphereGeometry'&&o.geometry.parameters.radius>=.14&&o.geometry.parameters.radius<.5)kugel++;});
+  assert.equal(kugel,0,'keine Locken-Kugeln');
+  const hoch=f=>{const p=person({frisur:f,haare:0xe3c068});p.g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(p.headG);return b;};
+  const mitT=hoch('tolle'),ohne=hoch('wuschel');
+  assert.ok(mitT.max.z>ohne.max.z+.2,'Tolle ragt nach vorn: '+mitT.max.z+' vs '+ohne.max.z);assert.ok(mitT.max.z>.75,'Tolle weit vor dem Gesicht');
+  assert.ok(mitT.max.y>ohne.max.y-.01);}
 /* Raúl ist deutlich größer als alle anderen */
 const gr=id=>DRIVERS.find(d=>d.id===id).look.groesse;
 for(const d of DRIVERS)if(d.id!=='raul')assert.ok(gr('raul')>=d.look.groesse*1.25,'Raúl deutlich größer als '+d.id);

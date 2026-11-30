@@ -8,7 +8,7 @@ import {PHONE_REST} from './emotes.js';
 
 /* ---------- Figuren ----------
    Baut die Person aus einem look-Block (siehe config/drivers.js). Alles Low-Poly. */
-const FRISUREN=['kurz','locken','stachelig','seitenscheitel','glatze','lang','mittelscheitel','wuschel','wellig'];
+const FRISUREN=['kurz','locken','stachelig','seitenscheitel','glatze','lang','mittelscheitel','wuschel','tolle','wellig'];
 /* feste Zufallsfolge, damit wuschel/wellig bei jedem Aufbau gleich aussehen */
 const lcg=seed=>()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
 function frisur(headG,M,art,hairCol){
@@ -29,21 +29,32 @@ function frisur(headG,M,art,hairCol){
       h.rotation.x=-.3;h.position.y=.04;headG.add(h);
       const f=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),hs);f.scale.set(.27,.09,.17);f.position.set(sd*.22,.37,.38);f.rotation.set(-.4,0,-sd*.5);headG.add(f);
       const t=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),hs);t.scale.set(.08,.2,.17);t.position.set(sd*.5,.14,.12);t.rotation.z=sd*.12;headG.add(t);}}
-  else if(art==='wuschel'){kappe();
+  else if(art==='wuschel'||art==='tolle'){kappe();
     /* viele abstehende Büschel in zwei Blondtönen, in alle Richtungen verdreht */
     const R=lcg(7),hm2=M(new THREE.Color(hairCol).offsetHSL(0,0,.07).getHex()),bg=new THREE.BoxGeometry(.13,.4,.13),d=new THREE.Vector3();
     for(let n=0;n<26;n++){const th=R()*Math.PI*2,ph=R()*1.5;d.set(Math.sin(ph)*Math.cos(th),Math.cos(ph),Math.sin(ph)*Math.sin(th));
       if(d.z>.45&&d.y<.55){n--;continue;}
       d.x+=(R()-.5)*.5;d.z+=(R()-.5)*.5;d.normalize();
       const c=new THREE.Mesh(bg,n%2?hm:hm2);c.position.copy(d).multiplyScalar(.56);c.position.y+=.04;c.quaternion.setFromUnitVectors(UP,d);
-      c.rotateY(R()*Math.PI);c.scale.set(.8+R()*.6,.7+R()*.7,.8+R()*.6);headG.add(c);}}
+      c.rotateY(R()*Math.PI);c.scale.set(.8+R()*.6,.7+R()*.7,.8+R()*.6);headG.add(c);}
+    if(art==='tolle'){
+      /* Tolle: drei dicke Büschel am Stirnansatz, die deutlich nach vorn und oben über die Stirn ragen (Spitze etwa 0,3 vor und 0,3 über dem Gesicht) */
+      const ta=.95,dy=Math.cos(ta),dz=Math.sin(ta);
+      for(const [x,len,rz] of [[-.17,.62,.18],[0,.78,0],[.17,.62,-.18]]){
+        const t=new THREE.Mesh(new THREE.BoxGeometry(.2,len,.17),x?hm:hm2);t.rotation.set(ta,0,rz);
+        t.position.set(x,.42+dy*len/2,.3+dz*len/2);headG.add(t);}}}
   else if(art==='wellig'){kappe();
-    /* volles, welliges Haar: Kugeln über dem ganzen Kopf, hinten und an den Seiten dichter */
-    const R=lcg(21),hm2=M(new THREE.Color(hairCol).offsetHSL(0,0,-.03).getHex());
-    for(let n=0;n<46;n++){const th=R()*Math.PI*2,ph=R()*1.95;
-      const x=Math.sin(ph)*Math.cos(th)*.58,y=Math.cos(ph)*.58+.05,z=Math.sin(ph)*Math.sin(th)*.58;
-      if(z>.25&&y<.45){n--;continue;}
-      const b=new THREE.Mesh(new THREE.SphereGeometry(.16+R()*.14,8,6),n%2?hm:hm2);b.position.set(x,y,z);headG.add(b);}}
+    /* wellige Haare, flach anliegend: längliche, abgeflachte Wellen in Reihen rund um den Kopf (Längsachse waagerecht, leicht verkippt),
+       dazu eine weiche Welle über der Stirn. Keine großen Locken-Kugeln. Zwei Brauntöne für den Wellen-Look */
+    const R=lcg(21),hm2=M(new THREE.Color(hairCol).offsetHSL(0,0,-.03).getHex()),eg=new THREE.SphereGeometry(1,8,6);
+    for(const [ph,anz] of [[.3,4],[.72,8],[1.12,10],[1.5,10]])for(let i=0;i<anz;i++){
+      const th=(i+R()*.6)/anz*Math.PI*2,d=new THREE.Vector3(Math.sin(ph)*Math.cos(th),Math.cos(ph),Math.sin(ph)*Math.sin(th));
+      if(d.z>.4&&d.y<.55)continue; /* Gesicht frei */
+      const w=new THREE.Mesh(eg,(i+Math.round(ph*5))%2?hm:hm2);w.scale.set(.27,.1,.16);
+      w.position.copy(d).multiplyScalar(.575);w.position.y+=.04;
+      w.rotation.order='YXZ';w.rotation.y=-(th+Math.PI/2);w.rotation.z=(R()-.5)*.5;w.rotation.x=-ph*.45; /* folgt der Wölbung */
+      headG.add(w);}
+    for(const sd of[-1,0,1]){const f=new THREE.Mesh(eg,sd%2?hm:hm2);f.scale.set(.25,.09,.15);f.position.set(sd*.24,.4,.34);f.rotation.set(-.55,0,sd*.35);headG.add(f);}}
   else if(art==='lang'){kappe();
     const b=new THREE.Mesh(new THREE.BoxGeometry(1.0,1.0,.28),hm);b.position.set(0,-.15,-.5);headG.add(b);
     for(const s of[-1,1]){const sd=new THREE.Mesh(new THREE.BoxGeometry(.2,.8,.5),hm);sd.position.set(s*.52,-.1,-.2);headG.add(sd);}}
