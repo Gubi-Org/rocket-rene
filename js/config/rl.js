@@ -136,6 +136,10 @@ export const GOAL_ROUND_LEN=320;
 /* ---------- Boost-Pads (RS RLConst) ---------- */
 export const PAD_BIG={amount:100,cooldown:10,radius:208,z:73};   // BOOST_AMOUNT_BIG, COOLDOWN_BIG, CYL_RAD_BIG, LOCS_BIG z
 export const PAD_SMALL={amount:12,cooldown:4,radius:144,z:70};   // BOOST_AMOUNT_SMALL, COOLDOWN_SMALL, CYL_RAD_SMALL, LOCS_SMALL z
+/* Pad-Optik, Näherung (reine Grafik, ändert weder Aufnahme-Radius noch Hitbox oben): sichtbare Größen in uu. In RL sind die Pads deutlich kleiner als ihr Aufnahme-Zylinder:
+   kleines Pad = flache kleine Scheibe auf einem Sockel, großes Pad = Sockel mit schwebender Kugel. base = Sockel-Radius, glow = Radius der Leuchtscheibe (klein) bzw. Kugel (groß), hover = Höhe der Kugelmitte. */
+export const PAD_VIS_BIG={base:80,glow:45,hover:75};
+export const PAD_VIS_SMALL={base:52,glow:30};
 export const PAD_CYL_HEIGHT=95;            // CYL_HEIGHT: Aufnahme, wenn |Auto-z - Pad-z| < 95 (RS BoostPad _CheckCollide; RLB nennt 165/168)
 /* [x, y] in uu (RLConst LOCS_BIG_SOCCAR / LOCS_SMALL_SOCCAR) */
 export const PADS_BIG=[[-3584,0],[3584,0],[-3072,4096],[3072,4096],[-3072,-4096],[3072,-4096]];

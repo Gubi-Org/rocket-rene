@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three/three.module.js';
-import {BALL_RA} from './config/constants.js';
+import {BALL_RA,UU} from './config/constants.js';
+import {PAD_VIS_BIG,PAD_VIS_SMALL} from './config/rl.js';
 import {scene,cv,mat,addMesh} from './render.js';
 import {ball} from './ball.js';
 import {initPadData} from './pads.js';
@@ -17,13 +18,16 @@ export function buildBall(){
 }
 
 /* ---------- Boost-Pads (Meshes; die Daten liegen in pads.js) ----------
-   Größen hängen am Aufnahme-Radius r (RL: 208 / 144 uu): Sockel 0,8 r, Leuchtkörper passend dazu */
+   Sichtgrößen aus rl.js (PAD_VIS_*, deutlich kleiner als der Aufnahme-Radius r, der nur die Physik betrifft) */
 export function buildPads(){
   const bm=mat(0x1b2233,{roughness:.6});
-  initPadData((x,z,isBig,r)=>{
-    addMesh(scene,new THREE.CylinderGeometry(r*.8,r*.88,.12,isBig?32:24),bm,x,.06,z);
+  const ringM=new THREE.MeshBasicMaterial({color:0xff8a1a,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false});
+  initPadData((x,z,isBig)=>{
+    const v=isBig?PAD_VIS_BIG:PAD_VIS_SMALL,rb=v.base*UU,rg=v.glow*UU;
+    addMesh(scene,new THREE.CylinderGeometry(rb*.88,rb,.12,isBig?32:24),bm,x,.06,z);
     const gm=new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff8a1a,emissiveIntensity:.8});
-    const orb=isBig?addMesh(scene,new THREE.SphereGeometry(r*.3,20,14),gm,x,r*.62,z):addMesh(scene,new THREE.CylinderGeometry(r*.5,r*.5,.14,20),gm,x,.14,z);
+    if(isBig){const rg2=addMesh(scene,new THREE.RingGeometry(rb*.7,rb*.82,32),ringM,x,.13,z);rg2.rotation.x=-Math.PI/2;}
+    const orb=isBig?addMesh(scene,new THREE.SphereGeometry(rg,20,14),gm,x,v.hover*UU,z):addMesh(scene,new THREE.CylinderGeometry(rg,rg,.14,20),gm,x,.14,z);
     orb.userData.y0=orb.position.y;
     return orb;});
 }
