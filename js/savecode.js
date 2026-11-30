@@ -1,13 +1,16 @@
 /* ---------- Fortschritts-Code (Export / Import) ----------
    Format:  RR1-<base64url(JSON)>.<Prüfsumme>
-   - JSON enthält nur: driver, skin und die Zähler goals, wins, touches, demos, proWins, matches
+   - JSON enthält nur: driver, skin und die Zähler goals, wins, touches, demos, proWins, matches, onlineMatches
+     (onlineMatches darf in alten Codes fehlen und zählt dann als 0), onlineMatches (optional)
    - Prüfsumme: FNV-1a (32 Bit) über den base64url-Teil, 8 Hex-Zeichen
    Reine Funktionen ohne Browser-Zugriff (testbar mit node). */
 import {SKINS} from './config/skins.js';
 import {isDriverId,driverById} from './config/drivers.js';
 
-export const COUNTERS=['goals','wins','touches','demos','proWins','matches'];
-export const LABEL={goals:'Tore',wins:'Siege',touches:'Ballkontakte',demos:'Demos',proWins:'Profi-Siege',matches:'Spiele'};
+export const COUNTERS=['goals','wins','touches','demos','proWins','matches','onlineMatches'];
+/* Zähler, die in älteren Codes fehlen dürfen (Wert 0) */
+const OPTIONAL=['onlineMatches'];
+export const LABEL={goals:'Tore',wins:'Siege',touches:'Ballkontakte',demos:'Demos',proWins:'Profi-Siege',matches:'Spiele',onlineMatches:'Online-Spiele'};
 const PREFIX='RR1-',MAXLEN=2000,MAXNUM=1e9;
 
 function fnv(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h.toString(16).padStart(8,'0');}
@@ -42,7 +45,7 @@ export function decodeProgress(raw){
   const erlaubt=new Set([...COUNTERS,'driver','skin']);
   for(const k of Object.keys(o))if(!erlaubt.has(k))return bad('Der Code enthält unbekannte Felder und wurde nicht übernommen.');
   const data={};
-  for(const k of COUNTERS){const v=o[k];
+  for(const k of COUNTERS){const v=(o[k]===undefined&&OPTIONAL.includes(k))?0:o[k];
     if(typeof v!=='number'||!Number.isInteger(v)||v<0||v>MAXNUM)return bad('Der Code enthält ungültige Zahlen ('+LABEL[k]+').');
     data[k]=v;}
   if(typeof o.driver!=='string'||!isDriverId(o.driver))return bad('Der Code nennt einen unbekannten Fahrer.');

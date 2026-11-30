@@ -34,16 +34,22 @@ try{initCarAssets();}catch(e){}
 function bodyBox(m){m.root.updateMatrixWorld(true);const bb=new THREE.Box3(),t=new THREE.Box3();
   const walk=o=>{if(o.userData.nofit)return;if(o.isMesh){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);bb.union(t);}for(const k of o.children)walk(k);};
   walk(m.shell);return bb;}
-const skins=['standard','rucksack','kippe','goldkippe','bobby','feuerzeug'];
+const {SKINS}=await import('../js/config/skins.js');
+const skins=SKINS.map(k=>k.id);
+const NEU=['rollstuhl','laptop','uhr','rakete','ungarn','breitbau','buerostuhl'];
+for(const id of NEU)assert.ok(skins.includes(id),'Skin fehlt: '+id);
+for(const k of SKINS){assert.ok(k.name&&k.desc&&(k.id==='standard'||k.req),k.id+' braucht Name, Beschreibung, Freischalt-Text');if(k.need)assert.ok(typeof k.need[0]==='string'&&k.need[1]>0);}
 const tol=.10;
-for(const skin of [...skins,'orange']){
+for(const skin of [...skins.filter(k=>k!=='orange'),'orange']){
   const m=skin==='orange'?buildModel('standard','rene',true):buildModel(skin,'rene');
   const bb=bodyBox(m),sz=new THREE.Vector3();bb.getSize(sz);
   const mid=bb.getCenter(new THREE.Vector3());
-  const rL=sz.z/HB.L,rW=sz.x/HB.W;
+  const rL=sz.z/HB.L,rW0=sz.x/HB.W,wide=m.wide||1,rW=rW0/wide; /* Breitbau darf (laut wide) breiter sein */
   console.log(skin.padEnd(10),'L',sz.z.toFixed(2),'('+(rL*100).toFixed(0)+'%)','B',sz.x.toFixed(2),'('+(rW*100).toFixed(0)+'%)','H',sz.y.toFixed(2),'Unterkante',bb.min.y.toFixed(3),'Mitte z',mid.z.toFixed(2),'x',mid.x.toFixed(2),'Maßstab',m.scale.toFixed(3));
   assert.ok(Math.abs(rL-1)<=tol,skin+' Länge '+rL);
   assert.ok(Math.abs(rW-1)<=tol,skin+' Breite '+rW);
+  if(skin==='breitbau')assert.ok(wide>1.15&&rW0>1.15,'Breitbau ist breiter als die Hitbox');else assert.equal(wide,1,skin+' nicht breiter');
+  for(const w of m.wheels){assert.ok(w.k===undefined||(w.k>0&&Number.isFinite(w.k)),skin+' Rad-Faktor');}
   assert.ok(Math.abs(bb.min.y+CAR_Y)<.02,skin+' Räder auf der Fahrfläche: '+bb.min.y);
   assert.ok(Math.abs(mid.z-HB.offF)<.15*HB.L,skin+' Mitte z');
   assert.ok(Math.abs(mid.x)<.05*HB.W,skin+' Mitte x');
@@ -55,4 +61,33 @@ for(const skin of [...skins,'orange']){
   m.flame.updateWorldMatrix(true,false);const fp=new THREE.Vector3().setFromMatrixPosition(m.flame.matrixWorld);
   assert.ok(fp.z<bb.min.z+.8*HB.L*.25,skin+' Flamme hinten');
 }
+
+/* --- Fahrer: jeder Fahrer baut fehlerfrei in jedem Auto-Typ (Auswahl), Fahrer sitzt im Auto --- */
+const {DRIVERS}=await import('../js/config/drivers.js');
+const {person}=M;
+for(const d of DRIVERS){
+  const m=buildModel('standard',d.id),bb=bodyBox(m);
+  const pb=new THREE.Box3().setFromObject(m.per.g);
+  assert.ok(pb.min.z>bb.min.z&&pb.max.z<bb.max.z+.3,d.id+' sitzt im Auto');
+  assert.ok(m.per.arms.length===2&&m.per.headG);
+  assert.equal(!!m.per.phone,[].concat(d.look.accessoire).includes('handy'),d.id+' Handy nur mit Accessoire');
+  assert.equal(!!m.per.jointTip,!!d.look.joint,d.id+' Joint nur wenn joint:true');
+  let n=0;m.per.g.traverse(o=>{if(o.isMesh)n++;});assert.ok(n<260,d.id+' Low-Poly: '+n+' Meshes');
+}
+for(const sk of skins){const m=buildModel(sk,'raul');assert.ok(m.per.phone,sk+' mit Raúl');}
+/* Bausteine einzeln */
+const stat=l=>{const p=person(l),b=new THREE.Box3().setFromObject(p.g);return{p,b,sz:b.getSize(new THREE.Vector3())};};
+const norm=stat({}),breit=stat({statur:'breit'});
+assert.ok(breit.sz.x>norm.sz.x*1.15,'breite Statur ist breiter');
+for(const fr of ['kurz','locken','stachelig','seitenscheitel','glatze','lang','mittelscheitel','wuschel','wellig'])assert.ok(stat({frisur:fr}).p.g.children.length>0,fr);
+for(const art of ['hoodie','tshirt','jacke','hemd'])stat({oberteilArt:art});
+assert.ok(stat({oberteilArt:'hemd'}).p.g.children.length>stat({oberteilArt:'tshirt'}).p.g.children.length,'Hemd hat Kragen und Knöpfe');
+for(const a of ['zigarette','cap','brille','brille-eckig','sonnenbrille','kopfhoerer','uhr','handy','laptop','keins',['brille-eckig','uhr'],['brille','laptop']])stat({accessoire:a});
+/* Joint abschaltbar: false (oder fehlend) = kein Joint, keine Rauchquelle */
+assert.ok(stat({joint:true}).p.jointTip);assert.equal(stat({joint:false}).p.jointTip,null);assert.equal(stat({}).p.jointTip,null);
+assert.equal(stat({joint:false}).p.g.children.length,stat({}).p.g.children.length);
+assert.ok(stat({joint:true}).p.headG.children.length>stat({joint:false}).p.headG.children.length);
+/* Raúl ist deutlich größer als alle anderen */
+const gr=id=>DRIVERS.find(d=>d.id===id).look.groesse;
+for(const d of DRIVERS)if(d.id!=='raul')assert.ok(gr('raul')>=d.look.groesse*1.25,'Raúl deutlich größer als '+d.id);
 console.log('modell.test: OK');
