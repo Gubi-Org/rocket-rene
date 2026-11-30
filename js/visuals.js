@@ -2,23 +2,29 @@ import {SUPER,MAXSPD} from './config/constants.js';
 import {UP,V,clamp,rnd} from './util.js';
 import {tq2,tv,tA,tB,tC,fwd,upOf} from './scratch.js';
 import {G} from './state.js';
-import {cars,rene,julius} from './car.js';
+import {cars,localCar} from './car.js';
 import {ball} from './ball.js';
 import {pads} from './pads.js';
 import {ring} from './world.js';
-import {tags} from './carmodel.js';
+import {makeTag} from './carmodel.js';
 import {emitPart,updParts} from './fx.js';
 import {updEmote} from './emotes.js';
-import {followShadow} from './render.js';
+import {followShadow,scene} from './render.js';
+import {driverById} from './config/drivers.js';
 
 /* ---------- Grafik pro Frame ---------- */
 let clock=0;
 const TAGH=3.1; /* Namensschild über dem Auto: Fahrerkopf ragt bis ca. 2,2 über den Ursprung */
+/* Namensschilder: eines pro Auto (c.tag), Text = Name des Platzes, Farbe = Teamfarbe. Neu bauen, wenn sich Autos oder Namen ändern (Spielstart, Menü) */
+const TEAM_COL=['#5fb0ff','#ffa040'];
+export function freeTag(c){const t=c.tag;if(!t)return;scene.remove(t);t.material.map.dispose();t.material.dispose();c.tag=null;}
+export function refreshTags(list=cars){for(const c of list){freeTag(c);c.tag=makeTag(c.name||driverById(c.driver).name,TEAM_COL[c.team?1:0]);}}
 export function visuals(dt){
   clock+=dt;
-  for(const c of cars){const m=c.model,inp=c.input;
-    const hide=c.dead>0||(G.state==='garage'&&c===julius);
-    m.root.visible=!hide;if(hide){if(tags[c.team])tags[c.team].visible=false;continue;}
+  const L=localCar();
+  for(const c of cars){const m=c.model,inp=c.input;if(!m)continue;
+    const hide=c.dead>0||(G.state==='garage'&&c!==L);
+    m.root.visible=!hide;if(hide){if(c.tag)c.tag.visible=false;continue;}
     if(G.state==='garage')c.q.setFromAxisAngle(UP,0);
     c.vq.slerp(c.q,1-Math.exp(-28*dt));
     m.root.position.copy(c.pos);m.root.quaternion.copy(c.vq);
@@ -46,7 +52,7 @@ export function visuals(dt){
       if(c.smokeT<=0){c.smokeT=.09;m.per.tip.getWorldPosition(tA);emitPart(tA,V(rnd(-.3,.3),rnd(1,1.6),rnd(-.3,.3)).multiplyScalar(K),rnd(1.2,1.8),.25*K,1.5*K,0xcfd3da,.42,false,.3,.8);}}
     if(m.per.jointTip){m.per.jointT=(m.per.jointT||0)-dt;m.per.jointTip.material.color.setHSL(.05,1,.45+Math.sin(clock*2.4)*.1); /* Joint: eigene, schwächere Rauchquelle */
       if(m.per.jointT<=0){m.per.jointT=.17;m.per.jointTip.getWorldPosition(tA);emitPart(tA,V(rnd(-.25,.25),rnd(.8,1.3),rnd(-.25,.25)).multiplyScalar(K),rnd(1.3,2),.22*K,1.4*K,0xe6e8ec,.3,false,.3,.8);}}
-    if(tags[c.team]){tags[c.team].visible=G.state==='menu'||(c!==rene&&G.state!=='garage');upOf(c,tB);tags[c.team].position.copy(c.pos).addScaledVector(tB,TAGH);}
+    if(c.tag){c.tag.visible=G.state==='menu'||(c!==L&&G.state!=='garage');upOf(c,tB);c.tag.position.copy(c.pos).addScaledVector(tB,TAGH);}
   }
   ball.mesh.position.copy(ball.pos);
   ball.mesh.quaternion.copy(ball.q); // Drehung aus ball.angVel (in updateBall integriert), nicht mehr aus dem Tempo
@@ -54,6 +60,6 @@ export function visuals(dt){
   ring.visible=G.ballActive&&G.state!=='garage';ring.position.set(ball.pos.x,.05,ball.pos.z);const rs=1+Math.min(ball.pos.y/14,1)*.6;ring.scale.set(rs,rs,1);ring.material.opacity=.4-Math.min(ball.pos.y/36,.25);
   for(const p of pads){if(p.t>0)p.t-=dt;p.orb.visible=p.t<=0;if(p.big){p.orb.position.y=p.orb.userData.y0+Math.sin(clock*2+p.x)*.3;p.orb.rotation.y+=dt;}}
   /* Schattenkamera folgt dem Spielgeschehen (Arena ist groß): zwischen Spieler und Ball */
-  followShadow(rene.pos.x*.6+ball.pos.x*.4,rene.pos.z*.6+ball.pos.z*.4);
+  followShadow(L.pos.x*.6+ball.pos.x*.4,L.pos.z*.6+ball.pos.z*.4);
   updParts(dt);
 }

@@ -4,7 +4,7 @@ import {V,rnd} from './util.js';
 import {tv,tv3,tD,fwd} from './scratch.js';
 import {sdf,normalAt} from './sdf.js';
 import {G} from './state.js';
-import {rene} from './car.js';
+import {localCar} from './car.js';
 import {ball} from './ball.js';
 import {camera} from './render.js';
 
@@ -15,7 +15,7 @@ export function updCam(dt){
   if(G.state==='menu'){G.menuT+=dt;camera.up.set(0,1,0);camera.position.set(Math.sin(G.menuT*.07)*A*1.33,H*1.18,Math.cos(G.menuT*.07)*B*1.34);camera.lookAt(ball.pos.x*.4,3.5,ball.pos.z*.4);camera.fov=58;camera.updateProjectionMatrix();G.camSnap=true;return;}
   /* Garage: Drehbühne um das Auto (Octane-Größe, Ursprung ca. 0,5 Einheiten über dem Boden) */
   if(G.state==='garage'){G.menuT+=dt;camera.up.set(0,1,0);const a=G.menuT*.35;camera.position.set(Math.sin(a)*6.8,2.9,Math.cos(a)*6.8);camera.lookAt(0,.56,0);camera.fov=50;camera.updateProjectionMatrix();G.camSnap=true;return;}
-  const c=rene,p=c.dead>0?c.deathPos:c.pos;
+  const c=localCar(),p=c.dead>0?c.deathPos:c.pos;
   const wantUp=tv3.set(0,1,0);
   const follow=CAM.followWall; // an: Kamera-Oben folgt der Fläche; aus: Kamera-Oben bleibt Welt-oben, Blickrichtung waagerecht
   if(c.onSurf&&c.dead<=0){fwd(c,tv);if(follow){if(c.n.y<.75)wantUp.copy(c.n);}else camFlatFwd(tv,camFw,tv);}

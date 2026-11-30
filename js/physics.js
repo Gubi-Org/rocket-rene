@@ -5,13 +5,13 @@
    Hitbox = orientierte Box (CAR_HB) für Ball und Autos. Eine Physik für Offline, Online und Bots, ohne Zufall. */
 import {GW,GOALZ,UU,R,BALL_RA,BALL_MAX,BALL_REST_SPD,BGRAV,CARH,CAR_HB,CAR_WHEELS,CAR_REACH,BOOSTSPD,GRAV,DT} from './config/constants.js';
 import {PAD_CYL_HEIGHT,BOOST_SPAWN,CAR_RESPAWN_Z,BALL_DRAG,BALL_MASS,CAR_MASS,BALL_FRICTION,BALL_RESTITUTION,ARENA_FRICTION,ARENA_RESTITUTION,BALL_MAX_ANG_SPEED,CARBALL_FRICTION,CARBALL_RESTITUTION,BALL_HIT_Z_SCALE,BALL_HIT_FWD_SCALE,BALL_HIT_MAX_REL_SPEED,BALL_HIT_CURVE,BALL_HIT_MIN_TICKS} from './config/rl.js';
-import {RESPAWN_SPOTS_BLUE,RESPAWN_SPOTS_ORANGE} from './config/kickoff.js';
+import {RESPAWN_SPOTS_BLUE,RESPAWN_SPOTS_ORANGE,kickoffSpots} from './config/kickoff.js';
 import {UP,V,clamp} from './util.js';
 import {sdf,normalAt} from './sdf.js';
 import {tq,tq2,tv,tv2,tv3,tA,tB,tC,tD,tN,fwd,upOf} from './scratch.js';
 import {emit} from './events.js';
 import {G} from './state.js';
-import {rene,julius,cars} from './car.js';
+import {cars} from './car.js';
 import {ball} from './ball.js';
 import {pads} from './pads.js';
 import {H,curve,steerYawRate} from './config/handling.js';
@@ -228,7 +228,7 @@ export function carBall(c){
   if(vt>1e-9){const Jt=Math.min(vt*M_TAN,CARBALL_FRICTION*J);ct.multiplyScalar(-Jt/vt);
     v.addScaledVector(ct,1/BALL_MASS);c.vel.addScaledVector(ct,-1/CAR_MASS);spinImpulse(w,cr,ct.multiplyScalar(1/BALL_MASS),R*R);}
   if(c.xCd<=0&&relSpd>0){c.xCd=(BALL_HIT_MIN_TICKS-.5)*DT;const rs=Math.min(relSpd,REL_MAX);v.addScaledVector(cj,rs*hitFactor(rs));}
-  if(c.hitCd<=0&&vn<-1.5){c.hitCd=.12;c.touches++;G.kickoff=false;emit('hit',c,cp,Math.min(relSpd,BOOSTSPD));} // Sound, Kamerawackeln, Funken
+  if(c.hitCd<=0&&vn<-1.5){c.hitCd=.12;c.touches++;G.kickoff=false;G.lastBy[c.team]=c;emit('hit',c,cp,Math.min(relSpd,BOOSTSPD));} // Sound, Kamerawackeln, Funken
   clampBall();
 }
 /* ---------- Auto gegen Auto: orientierte Boxen (SAT, 15 Achsen), Rempler und Demo (RS Arena.cpp _BtCallback_OnCarCarCollision) ---------- */
@@ -309,7 +309,15 @@ export function place(c,x,z,yaw){c.pos.set(x,CARH,z);c.vel.set(0,0,0);c.q.setFro
 /* Respawn nach Demo an einem der 4 RL-Plätze (rl.js). RL würfelt; hier reihum, damit die Physik deterministisch bleibt (Online).
    Das Auto fällt aus 36 uu Höhe auf die Räder (RS CAR_RESPAWN_Z) */
 const RESPAWN_ORDER=[1,2,0,3];
-export function respawn(c){const s=(c.team?RESPAWN_SPOTS_ORANGE:RESPAWN_SPOTS_BLUE)[RESPAWN_ORDER[(c.respawns|0)%4]];c.respawns=(c.respawns|0)+1;place(c,s.x,s.z,s.yaw);c.pos.y=CAR_RESPAWN_Z*UU;c.onSurf=false;}
+/* Zähler je Team (G.respawns, wird beim Spielstart auf 0 gesetzt): mehrere Autos eines Teams nehmen nacheinander verschiedene Plätze */
+export function respawn(c){const t=c.team?1:0,n=G.respawns[t]++;const s=(t?RESPAWN_SPOTS_ORANGE:RESPAWN_SPOTS_BLUE)[RESPAWN_ORDER[n%4]];place(c,s.x,s.z,s.yaw);c.pos.y=CAR_RESPAWN_Z*UU;c.onSurf=false;}
+/* Anstoß für alle Autos: Teams dürfen verschieden groß sein; jedes Team nimmt die ersten Plätze aus kickoffSpots(größtes Team), Orange punktgespiegelt (rand: Zufall, im Test fest) */
+export function kickoffPlace(list=cars,rand){
+  let nb=0,no=0;for(const c of list)if(c.team)no++;else nb++;
+  const k=kickoffSpots(Math.max(1,nb,no),rand);let ib=0,io=0;
+  for(const c of list){const s=c.team?k.orange[io++]:k.blue[ib++];place(c,s.x,s.z,s.yaw);}
+  return k;
+}
 const PAD_H=PAD_CYL_HEIGHT*UU;
 export function step(dt){
   for(const c of cars){

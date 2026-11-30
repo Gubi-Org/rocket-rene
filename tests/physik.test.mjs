@@ -7,10 +7,10 @@ import {KICK_BLUE} from '../js/config/kickoff.js';
 import {sdf} from '../js/sdf.js';
 import {on} from '../js/events.js';
 import {G} from '../js/state.js';
-import {rene,julius,cars} from '../js/car.js';
+import {rene,julius,cars,makeState} from '../js/car.js';
 import {ball} from '../js/ball.js';
 import {pads,initPadData} from '../js/pads.js';
-import {step,place} from '../js/physics.js';
+import {step,place,kickoffPlace} from '../js/physics.js';
 import {V} from '../js/util.js';
 
 /* Math.random mit festem Startwert (die Physik braucht es nicht, der Test bleibt trotzdem reproduzierbar) */
@@ -94,5 +94,11 @@ assert.ok(ev.hit>=1,`kein hit-Ereignis: ${ev.hit}`);
 assert.ok(ev.demo>=1,`kein demo-Ereignis: ${ev.demo}`);
 assert.ok(ev.ballInGoal>=1,`kein ballInGoal-Ereignis: ${ev.ballInGoal}`);
 assert.ok(CARH>0);
+/* 5) Drei Autos: Anstoß für ungleiche Teams (2 gegen 1) aus kickoffPlace, alle Paare in step(), keine NaN */
+{const extra=makeState(0,null,'rene');cars.push(extra);
+  try{run('drei',()=>{extra.team=0;kickoffPlace(cars);},6,(i,t)=>{inputs(t,extra,2);});
+    assert.equal(cars.length,3);}
+  finally{cars.length=2;}}
+
 console.log('Ereignisse:',JSON.stringify(ev));
 console.log('OK');
