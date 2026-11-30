@@ -1,9 +1,9 @@
 /* Physik: kein DOM, keine Sounds/Partikel/UI. Ereignisse laufen synchron über den Event-Bus (events.js):
    jump(c), hit(c,punkt,tempo), pad(c,pad), demo(opfer,killer), ballInGoal(team) */
-import {GW,GOALZ,UU,R,CARH,HX,HY,HZ,BOOSTSPD,SUPER,GRAV,BGRAV,FLIP,DT} from './config/constants.js';
-import {PAD_CYL_HEIGHT,BOOST_SPAWN} from './config/rl.js';
+import {GW,GOALZ,UU,R,BALL_RA,BALL_MAX,BALL_REST_SPD,BGRAV,CARH,HX,HY,HZ,BOOSTSPD,SUPER,GRAV,FLIP,DT} from './config/constants.js';
+import {PAD_CYL_HEIGHT,BOOST_SPAWN,BALL_DRAG,BALL_MASS,CAR_MASS,BALL_FRICTION,BALL_RESTITUTION,ARENA_FRICTION,ARENA_RESTITUTION,BALL_MAX_ANG_SPEED,CARBALL_FRICTION,CARBALL_RESTITUTION,BALL_HIT_Z_SCALE,BALL_HIT_FWD_SCALE,BALL_HIT_MAX_REL_SPEED,BALL_HIT_CURVE,BALL_HIT_MIN_TICKS} from './config/rl.js';
 import {RESPAWN_SPOTS_BLUE,RESPAWN_SPOTS_ORANGE} from './config/kickoff.js';
-import {UP,clamp} from './util.js';
+import {UP,V,clamp} from './util.js';
 import {sdf,normalAt} from './sdf.js';
 import {tq,tq2,tv,tv2,tv3,tA,tB,tC,tD,tN,fwd,upOf} from './scratch.js';
 import {emit} from './events.js';
@@ -79,31 +79,81 @@ export function updateCar(c,dt){
     if(c.stickCd<=0&&c.vel.dot(tN)<=.5)land(c,tN);
     else{const vn=c.vel.dot(tN);if(vn<0)c.vel.addScaledVector(tN,-vn);}}
 }
+/* ---------- Ball ----------
+   Starre Vollkugel (Trägheit 2/5·m·r², Bullet-Kugel wie RocketSim) mit Drehung ball.angVel.
+   Gravität -650 uu/s², Dämpfung v *= (1-0,03)^dt (Bullet setDamping, RS Arena.cpp), kein Magnus, keine Winkeldämpfung.
+   Arena-Kontakt (Abstandsfeld): Normalimpuls mit Restitution max(0,6; 0,3) = 0,6, Coulomb-Reibung mit min(0,35; 0,6) = 0,35 am Berührpunkt,
+   wirkt auf Linear- UND Winkelgeschwindigkeit -> Rollen entsteht von selbst (Rutschen mit v0 endet bei 5/7·v0). Kollisionsradius gegen die Arena
+   BALL_RA = 93,15 uu (= Ruhehöhe, RS BALL_REST_Z), gegen Autos R = 91,25 uu (RS BALL_COLLISION_RADIUS). Aufprall langsamer als BALL_REST_SPD
+   (Bullet-Schwelle) prallt nicht ab -> kein Zittern in Ruhe. Deterministisch, ohne Zufall. */
+const DRAG_LN=Math.log(1-BALL_DRAG);
+const E_ARENA=Math.max(BALL_RESTITUTION,ARENA_RESTITUTION),MU_ARENA=Math.min(BALL_FRICTION,ARENA_FRICTION);
+const K_SPH=2/5; // Trägheit je Masse und r²
+/* Impuls J (pro Ballmasse) am Berührpunkt r (vom Mittelpunkt aus): v += J, w += (r × J) / (2/5 r²) */
+const sI=V();
+function spinImpulse(w,r,J,rr){sI.crossVectors(r,J);w.addScaledVector(sI,1/(K_SPH*rr));}
+function clampBall(){
+  const s=ball.vel.length();if(s>BALL_MAX)ball.vel.multiplyScalar(BALL_MAX/s);
+  const a=ball.angVel.length();if(a>BALL_MAX_ANG_SPEED)ball.angVel.multiplyScalar(BALL_MAX_ANG_SPEED/a);
+}
 export function updateBall(dt){
-  const p=ball.pos,v=ball.vel;
-  v.y-=BGRAV*dt;v.multiplyScalar(Math.exp(-.03*dt));p.addScaledVector(v,dt);
-  for(let k=0;k<2;k++){const s=sdf(p.x,p.y,p.z);if(s>=R)break;normalAt(p,tN);p.addScaledVector(tN,R-s);const vn=v.dot(tN);
-    if(vn<0){v.addScaledVector(tN,-vn*(vn<-2?1.62:1));const vt=tv.copy(v).addScaledVector(tN,-v.dot(tN));v.addScaledVector(vt,-.015);}
-    if(tN.y>.7){const f=Math.exp(-.45*dt);v.x*=f;v.z*=f;}}
+  const p=ball.pos,v=ball.vel,w=ball.angVel;
+  v.y-=BGRAV*dt;v.multiplyScalar(Math.exp(DRAG_LN*dt));p.addScaledVector(v,dt);
+  for(let k=0;k<4;k++){ // mehrere Durchgänge für Ecken und Rampen
+    const s=sdf(p.x,p.y,p.z);if(s>=BALL_RA)break;
+    normalAt(p,tN);p.addScaledVector(tN,BALL_RA-s);
+    tv2.copy(tN).multiplyScalar(-BALL_RA);                         // Berührpunkt relativ zum Mittelpunkt
+    tA.crossVectors(w,tv2).add(v);                                 // Geschwindigkeit des Berührpunkts
+    const vn=tA.dot(tN);if(vn>=0)continue;
+    const jn=-(1+(-vn>BALL_REST_SPD?E_ARENA:0))*vn;                // Normalimpuls je Masse
+    v.addScaledVector(tN,jn);
+    tv.copy(tA).addScaledVector(tN,-vn);const vt=tv.length();      // Gleitgeschwindigkeit
+    if(vt>1e-9){const jt=Math.min(vt*K_SPH/(1+K_SPH),MU_ARENA*jn); // Haftung bis Coulomb-Grenze; effektive Masse 2/7
+      tv.multiplyScalar(-jt/vt);v.add(tv);spinImpulse(w,tv2,tv,BALL_RA*BALL_RA);}
+  }
+  clampBall();
+  const a=w.length();if(a>1e-6)ball.q.premultiply(tq.setFromAxisAngle(tv.copy(w).divideScalar(a),a*dt)).normalize();
   if(Math.abs(p.z)>GOALZ&&Math.abs(p.x)<GW)emit('ballInGoal',p.z>0?0:1); // Tor: Ball-Mittelpunkt hinter der Torlinie (RL 5124,25 uu). Menü: resetKick, Spiel: scored (Handler in wiring.js)
 }
+/* Ball gegen Auto (Hitbox = orientierte Box HX/HY/HZ um c.pos; Teil C tauscht sie gegen den Octane). Wie RocketSim Ball.cpp:
+   1) Stoß mit Restitution 0 und Reibung 2,0, Massen Ball 30 / Auto 180 (Auto bekommt den Gegenimpuls; Autodrehung wird nicht berücksichtigt)
+   2) Extra-Impuls dv = hitDir · min(relTempo,4600) · Kurve(relTempo): hitDir = normalize((p_ball - p_auto)·(1,0,35 hoch,1)), davon der Vorwärtsanteil auf 65 %.
+      relTempo = |v_ball - v_auto| vor dem Stoß; höchstens alle BALL_HIT_MIN_TICKS Ticks pro Auto (c.xCd) */
+const HIT_CURVE=BALL_HIT_CURVE.map(([x,y])=>[x*UU,y]);
+export function hitFactor(relSpd){ // relSpd in Spiel-Einheiten/s
+  const cv=HIT_CURVE;if(relSpd<=cv[0][0])return cv[0][1];
+  for(let i=1;i<cv.length;i++)if(relSpd<=cv[i][0]){const t=(relSpd-cv[i-1][0])/(cv[i][0]-cv[i-1][0]);return cv[i-1][1]+t*(cv[i][1]-cv[i-1][1]);}
+  return cv[cv.length-1][1];
+}
+const REL_MAX=BALL_HIT_MAX_REL_SPEED*UU,M_RED=1/(1/BALL_MASS+1/CAR_MASS);                    // reduzierte Masse (Ball 30, Auto 180)
+const M_TAN=1/(1/BALL_MASS+1/(K_SPH*BALL_MASS)+1/CAR_MASS);                                // effektive Masse tangential (Ball dreht mit)
+const cn=V(),cp=V(),cr=V(),cj=V(),cd=V(),ct=V();
 export function carBall(c){
+  c.xCd=(c.xCd||0)-DT;
   tA.copy(ball.pos).sub(c.pos).applyQuaternion(tq2.copy(c.q).invert());
-  tB.set(clamp(tA.x,-HX,HX),clamp(tA.y,-HY,HY),clamp(tA.z,-HZ,HZ)).applyQuaternion(c.q).add(c.pos);
+  tB.set(clamp(tA.x,-HX,HX),clamp(tA.y,-HY,HY),clamp(tA.z,-HZ,HZ)).applyQuaternion(c.q).add(c.pos);   // nächster Punkt der Box
   tC.copy(ball.pos).sub(tB);let d=tC.length();
   if(d>=R)return;
   if(d<1e-4){tC.copy(ball.pos).sub(c.pos);d=tC.length()||1;}
-  const n=tC.divideScalar(d);
-  ball.pos.copy(tB).addScaledVector(n,R);
-  tA.copy(ball.vel).sub(c.vel);const vn=tA.dot(n),rs=Math.min(tA.length(),BOOSTSPD);
-  if(vn<0)ball.vel.addScaledVector(n,-1.35*vn);
-  if(c.hitCd<=0&&vn<-1.5){
-    tD.copy(ball.pos).sub(c.pos);tD.y*=.35;tD.normalize();
-    ball.vel.addScaledVector(tD,rs*.34+(c.flipT>0?8:0)+3);
-    c.hitCd=.12;c.touches++;G.kickoff=false;
-    emit('hit',c,tB,rs); // Sound, Kamerawackeln, Funken
-  }
-  const s=ball.vel.length();if(s>H.BALL_MAX)ball.vel.multiplyScalar(H.BALL_MAX/s);
+  cn.copy(tC).divideScalar(d);cp.copy(tB);
+  /* Richtung des Extra-Impulses aus der Position vor dem Herausschieben (RS: relPos = Ball - Auto-Ursprung) */
+  cj.copy(ball.pos).sub(c.pos);cj.y*=BALL_HIT_Z_SCALE;const hl=cj.length();
+  if(hl>1e-6){cj.divideScalar(hl);fwd(c,cd);cj.addScaledVector(cd,-cj.dot(cd)*(1-BALL_HIT_FWD_SCALE));cj.normalize();}else cj.set(0,0,0);
+  ball.pos.copy(tB).addScaledVector(cn,R);
+  const v=ball.vel,w=ball.angVel;
+  cd.copy(v).sub(c.vel);const relSpd=cd.length();                 // Relativtempo der Mittelpunkte vor dem Stoß
+  cr.copy(cn).multiplyScalar(-R);                                 // Berührpunkt relativ zum Ballmittelpunkt
+  ct.crossVectors(w,cr).add(cd);                                  // Relativgeschwindigkeit am Berührpunkt
+  const vn=ct.dot(cn);
+  if(vn>=0)return;
+  const J=-(1+CARBALL_RESTITUTION)*vn*M_RED;            // Normalimpuls
+  v.addScaledVector(cn,J/BALL_MASS);c.vel.addScaledVector(cn,-J/CAR_MASS);
+  ct.addScaledVector(cn,-vn);const vt=ct.length();                // Gleiten tangential, Coulomb mit μ = 2,0
+  if(vt>1e-9){const Jt=Math.min(vt*M_TAN,CARBALL_FRICTION*J);ct.multiplyScalar(-Jt/vt);
+    v.addScaledVector(ct,1/BALL_MASS);c.vel.addScaledVector(ct,-1/CAR_MASS);spinImpulse(w,cr,ct.multiplyScalar(1/BALL_MASS),R*R);}
+  if(c.xCd<=0&&relSpd>0){c.xCd=(BALL_HIT_MIN_TICKS-.5)*DT;const rs=Math.min(relSpd,REL_MAX);v.addScaledVector(cj,rs*hitFactor(rs));}
+  if(c.hitCd<=0&&vn<-1.5){c.hitCd=.12;c.touches++;G.kickoff=false;emit('hit',c,cp,Math.min(relSpd,BOOSTSPD));} // Sound, Kamerawackeln, Funken
+  clampBall();
 }
 export function carCar(a,b){
   if(a.dead>0||b.dead>0)return;

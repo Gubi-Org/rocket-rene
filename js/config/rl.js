@@ -7,8 +7,28 @@
    Blau steht bei negativem y (bei uns -z) und greift nach +y an.
    constants.js rechnet alles mit UU in Spiel-Einheiten um. */
 
-/* ---------- Ball (Platz für Teil B) ---------- */
-export const BALL_RADIUS=91.25;            // RS BALL_COLLISION_RADIUS_SOCCAR; RLB
+/* ---------- Ball (RS RLConst.h, Ball.cpp, Arena.cpp, btManifoldResult.cpp) ---------- */
+export const BALL_RADIUS=91.25;            // RS BALL_COLLISION_RADIUS_SOCCAR; RLB (Kollision mit Autos und Sicht)
+export const BALL_REST_Z=93.15;            // RS BALL_REST_Z: Mittelpunkt eines ruhenden Balls über dem Boden (Mesh-Margin); wir nehmen es als Kollisionsradius gegen die Arena
+export const BALL_MASS=30;                 // RS BALL_MASS_BT (= 180/6); RLG BALL_MASS
+export const CAR_MASS=180;                 // RS CAR_MASS_BT
+export const GRAVITY_Z=-650;               // uu/s², RS GRAVITY_Z; RLG
+export const BALL_DRAG=0.03;               // RS BALL_DRAG: Bullet setDamping(0.03, 0) -> v *= (1-0.03)^dt, Winkeldämpfung 0 (kein Magnus-Effekt)
+export const BALL_FRICTION=0.35;           // RS BALL_FRICTION; Combine mit statischer Arena = min(a,b) (btManifoldResult)
+export const BALL_RESTITUTION=0.6;         // RS BALL_RESTITUTION; Combine mit Arena = max(a,b)
+export const ARENA_FRICTION=0.6;           // RS ARENA_COLLISION_BASE_FRICTION
+export const ARENA_RESTITUTION=0.3;        // RS ARENA_COLLISION_BASE_RESTITUTION
+export const BALL_MAX_SPEED=6000;          // uu/s, RS BALL_MAX_SPEED
+export const BALL_MAX_ANG_SPEED=6;         // rad/s, RS BALL_MAX_ANG_SPEED
+export const BALL_REST_SPEED=10;           // uu/s: Aufprall langsamer als das prallt nicht ab (Bullet m_restitutionVelocityThreshold 0,2 BT × 50 uu); verhindert Zittern in Ruhe
+export const CARBALL_FRICTION=2.0;         // RS CARBALL_COLLISION_FRICTION (Ball.cpp _OnHit überschreibt)
+export const CARBALL_RESTITUTION=0.0;      // RS CARBALL_COLLISION_RESTITUTION
+/* Extra-Impuls bei Auto-Ball-Kontakt (RS Ball.cpp _OnHit): dv = hitDir * relSpeed * Kurve(relSpeed), höchstens alle 2 Ticks pro Auto */
+export const BALL_HIT_Z_SCALE=0.35;        // RS BALL_CAR_EXTRA_IMPULSE_Z_SCALE (Höhen-Anteil der Richtung)
+export const BALL_HIT_FWD_SCALE=0.65;      // RS BALL_CAR_EXTRA_IMPULSE_FORWARD_SCALE (Vorwärts-Anteil)
+export const BALL_HIT_MAX_REL_SPEED=4600;  // RS BALL_CAR_EXTRA_IMPULSE_MAXDELTAVEL_UU
+export const BALL_HIT_CURVE=[[0,0.65],[500,0.65],[2300,0.55],[4600,0.30]]; // RS BALL_CAR_EXTRA_IMPULSE_FACTOR_CURVE: [Relativtempo uu/s, Faktor], linear
+export const BALL_HIT_MIN_TICKS=2;         // RS: neuer Impuls erst bei tick > letzterTick + 1 (bei 120 Ticks/s)
 
 /* ---------- Auto (Platz für Teil C) ---------- */
 export const CAR_SPAWN_REST_Z=17;          // RS CAR_SPAWN_REST_Z (Auto steht am Boden)

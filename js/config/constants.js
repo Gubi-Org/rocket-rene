@@ -12,4 +12,7 @@ export const OX=A-RC,OZ=B-RC,OD=DIAG-RC*Math.SQRT2;
 export const GW=RL.GOAL_HALF_WIDTH*UU,GH=RL.GOAL_HEIGHT*UU,GD=(RL.GOAL_BACK_Y-RL.ARENA_HALF_Y)*UU,R=2.6,CARH=.75;
 export const GOALZ=RL.GOAL_SCORE_Y*UU,GM=RL.GOAL_CUT_MARGIN*UU;
 export const GZ0=B-RT-GM,GZ1=B+GD,GZC=(GZ0+GZ1)/2,GHZ=(GZ1-GZ0)/2;
-export const HX=1.2,HY=.62,HZ=2.15,MAXSPD=HND.MAXSPD,BOOSTSPD=56,SUPER=HND.SUPER,GRAV=32,BGRAV=24,FLIP=.6,DT=1/120;
+export const HX=1.2,HY=.62,HZ=2.15,MAXSPD=HND.MAXSPD,BOOSTSPD=56,SUPER=HND.SUPER,GRAV=32,FLIP=.6,DT=1/120;
+/* Ball (Rohwerte in rl.js, hier in Spiel-Einheiten): R = Kollisionsradius gegen Autos (91,25 uu), BALL_RA = gegen die Arena (93,15 uu = Ruhehöhe,
+   so liegt ein ruhender Ball mit dem Mittelpunkt 93,15 uu über dem Boden). Geschwindigkeiten uu/s × UU, Beschleunigungen uu/s² × UU. */
+export const BALL_RA=RL.BALL_REST_Z*UU,BGRAV=-RL.GRAVITY_Z*UU,BALL_MAX=RL.BALL_MAX_SPEED*UU,BALL_REST_SPD=RL.BALL_REST_SPEED*UU;

@@ -1,4 +1,4 @@
-import {SUPER,MAXSPD,R} from './config/constants.js';
+import {SUPER,MAXSPD} from './config/constants.js';
 import {UP,V,clamp,rnd} from './util.js';
 import {tq2,tv,tA,tB,tC,fwd,upOf} from './scratch.js';
 import {G} from './state.js';
@@ -45,7 +45,7 @@ export function visuals(dt){
     if(tags[c.team]){tags[c.team].visible=G.state==='menu'||(c!==rene&&G.state!=='garage');upOf(c,tB);tags[c.team].position.copy(c.pos).addScaledVector(tB,3.6);}
   }
   ball.mesh.position.copy(ball.pos);
-  const hv=Math.hypot(ball.vel.x,ball.vel.z);if(hv>.1){tv.set(ball.vel.z,0,-ball.vel.x).normalize();ball.mesh.rotateOnWorldAxis(tv,hv/R*dt);}
+  ball.mesh.quaternion.copy(ball.q); // Drehung aus ball.angVel (in updateBall integriert), nicht mehr aus dem Tempo
   if(G.ballActive&&ball.vel.length()>36)emitPart(ball.pos,V(),.3,2,.2,0xbfe0ff,.35,true);
   ring.visible=G.ballActive&&G.state!=='garage';ring.position.set(ball.pos.x,.05,ball.pos.z);const rs=1+Math.min(ball.pos.y/14,1)*.6;ring.scale.set(rs,rs,1);ring.material.opacity=.4-Math.min(ball.pos.y/36,.25);
   for(const p of pads){if(p.t>0)p.t-=dt;p.orb.visible=p.t<=0;if(p.big){p.orb.position.y=p.orb.userData.y0+Math.sin(clock*2+p.x)*.3;p.orb.rotation.y+=dt;}}

@@ -1,4 +1,4 @@
-import {R} from './config/constants.js';
+import {BALL_RA} from './config/constants.js';
 import {SKINS} from './config/skins.js';
 import {driverById,spruchVon} from './config/drivers.js';
 import {$} from './util.js';
@@ -24,7 +24,7 @@ export function reagiere(c,art,dauer,mitSpruch){
   if(mitSpruch&&r.spruch){const say=()=>chat(d.name,spruchVon(r.spruch),d.farbe);if(c===rene)say();else setTimeout(say,900);}
 }
 /* Anstoß: 1v1 = ein zufälliger der 5 RL-Plätze, Orange punktgespiegelt (kickoffSpots in config/kickoff.js; für 2v2/3v3 schon fertig) */
-export function resetKick(){ball.pos.set(0,R,0);ball.vel.set(0,0,0);ball.mesh.visible=true;G.ballActive=true;const k=kickoffSpots(1);place(rene,k.blue[0].x,k.blue[0].z,k.blue[0].yaw);place(julius,k.orange[0].x,k.orange[0].z,k.orange[0].yaw);G.kickoff=true;for(const p of pads)p.t=0;}
+export function resetKick(){ball.pos.set(0,BALL_RA,0);ball.vel.set(0,0,0);ball.angVel.set(0,0,0);ball.mesh.visible=true;G.ballActive=true;const k=kickoffSpots(1);place(rene,k.blue[0].x,k.blue[0].z,k.blue[0].yaw);place(julius,k.orange[0].x,k.orange[0].z,k.orange[0].yaw);G.kickoff=true;for(const p of pads)p.t=0;}
 export function startKick(){resetKick();G.state='countdown';G.cdT=3;G.lastCd=4;G.camSnap=true;}
 export function startMatch(){initAudio();setLook(prog.skin,prog.driver);applyNames();G.score=[0,0];G.timeLeft=G.matchLen;G.overtime=false;for(const c of cars){c.touches=0;c.goals=0;c.demos=0;c.emote.t=0;}
   G.unlockedBefore=SKINS.filter(unlocked).map(s=>s.id);

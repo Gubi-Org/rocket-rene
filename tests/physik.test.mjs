@@ -77,9 +77,14 @@ run('anstoss',()=>kick(4),10);
 run('seite',()=>kick(0),10);
 
 // 3) Frontal mit Boost, damit es eine Demo gibt (Tempo über SUPER)
-run('frontal',()=>{place(rene,0,-40,0);place(julius,0,40,Math.PI);},5,()=>{
+/* Ball steht seitlich: er gibt dem Auto jetzt einen Gegenimpuls (Masse 30 zu 180) und würde das Tempo vor dem Zusammenstoß senken */
+run('frontal',()=>{place(rene,0,-40,0);place(julius,0,40,Math.PI);ball.pos.set(80,R,0);},5,()=>{
   for(const c of cars){c.input.boost=true;c.input.throttle=1;c.input.steer=0;c.input.pitch=0;}
 });
+
+// 3b) Ball treffen: Rene fährt mit Boost auf den ruhenden Ball zu (hit-Ereignis, Ball bekommt Tempo)
+run('treffer',()=>{place(rene,0,-30,0);place(julius,60,40,Math.PI);ball.pos.set(0,R,-12);},2,()=>{rene.input.boost=true;rene.input.steer=0;});
+assert.ok(ball.vel.length()>0||ev.hit>0,'Treffer: Ball unberührt');
 
 // 4) Ball ins Tor schieben: ballInGoal muss kommen
 run('tor',()=>{place(rene,-30,-20);place(julius,30,20);ball.pos.set(0,3,GOALZ-2);ball.vel.set(0,0,25);},1);
