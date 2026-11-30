@@ -40,13 +40,15 @@ const lowQ=()=>SETTINGS.quality==='niedrig';
 const calm=()=>lowQ()||reduced();
 
 /* ---------- Auto-Vorlagen ---------- */
-/* Orange fährt im Spiel immer das orange Standard-Auto (match.js modelFor); der sitzende Fahrer wird auf der Bühne nicht gezeigt */
-const carKey=e=>e.team===1?'orange':(SKINS.some(s=>s.id===e.skin)?e.skin:'standard');
+/* Wie im Spiel (match.js modelFor): immer der gewählte Skin; Team Orange nur mit orange-Flag (René-Mobil orange lackiert, sonst orange Boost-Flamme).
+   Cache-Schlüssel enthält das Flag ("skin" bzw. "skin:o"); der sitzende Fahrer wird auf der Bühne nicht gezeigt */
+const carKey=e=>(SKINS.some(s=>s.id===e.skin)?e.skin:'standard')+(e.team===1?':o':'');
 function disposeTree(o){o.traverse(x=>{if(x.geometry)x.geometry.dispose();if(x.material){for(const m of [].concat(x.material)){if(m.map&&m.map.dispose&&!m.map.userData.keep)m.map.dispose();m.dispose();}}});}
 function acquireCar(key){
   let v=tpl.get(key);
   if(!v){
-    let m;try{m=buildModel(key==='orange'?'standard':key,'rene',key==='orange');}catch(e){m=buildModel('standard','rene',key==='orange');}
+    const orange=key.endsWith(':o'),skin=orange?key.slice(0,-2):key;
+    let m;try{m=buildModel(skin,'rene',orange);}catch(e){m=buildModel('standard','rene',orange);}
     scene.remove(m.root);if(m.per&&m.per.g)m.per.g.visible=false;
     v={m,refs:0};tpl.set(key,v);
     if(tpl.size>10)for(const [k,o] of tpl)if(o.refs===0&&k!==key){disposeTree(o.m.root);tpl.delete(k);if(tpl.size<=10)break;}

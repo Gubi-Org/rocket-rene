@@ -68,7 +68,9 @@ const toMenuOnline=()=>{
 };
 
 /* Einladungslink (#raum-ABCDE): Raum beitreten, sonst Offline-Lobby */
+let ready=false; /* init() fertig (Arena, Ball, Modelle): erst dann darf joinRoom/toMenu laufen */
 async function startFromHash(){
+  if(!ready)return;
   const code=parseHash(location.hash);
   if(!code){showOfflineLobby();return;}
   try{await joinRoom(code,localProfile());showLobbyNow();}
@@ -99,6 +101,7 @@ async function init(){
   resetKick();
   last=performance.now();
   requestAnimationFrame(frame);
+  ready=true;
   addEventListener('hashchange',()=>{if(!G.net&&parseHash(location.hash))startFromHash();});
   addEventListener('pagehide',e=>{if(!e.persisted&&G.net)G.net.leave();});
   startFromHash();

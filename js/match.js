@@ -67,7 +67,7 @@ export function toMenuCars(){
   refreshTags(cars);applyNames();G.inMenuCars=true;
 }
 /* Anstoß: alle Autos auf ihre Plätze (kickoffPlace in physics.js), Ball in die Mitte */
-export function resetKick(){ball.pos.set(0,BALL_RA,0);ball.vel.set(0,0,0);ball.angVel.set(0,0,0);ball.mesh.visible=true;G.ballActive=true;kickoffPlace(cars);G.kickoff=true;G.lastBy=[null,null];for(const p of pads)p.t=0;}
+export function resetKick(){ball.pos.set(0,BALL_RA,0);ball.vel.set(0,0,0);ball.angVel.set(0,0,0);if(ball.mesh)ball.mesh.visible=true;G.ballActive=true;kickoffPlace(cars);G.kickoff=true;G.lastBy=[null,null];for(const p of pads)p.t=0;}
 export function startKick(){resetKick();G.state='countdown';G.cdT=3;G.lastCd=4;G.camSnap=true;}
 /* Spiel starten: slots = Aufstellung (teams.js buildRoster), localPid = Spieler-id des Menschen an diesem Rechner */
 export function startMatch(slots=G.slots,localPid=G.localPid){
