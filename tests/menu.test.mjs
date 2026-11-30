@@ -1,7 +1,7 @@
 /* Menü-Logik ohne Browser: node tests/menu.test.mjs
    Seitenstapel (Start -> Lobby -> Garage -> zurück), Bühnen-Ansicht je Seite und der Generator der Einstellungs-Steuerelemente. */
 import assert from 'node:assert/strict';
-import {createNav,PAGES,stageViewFor,stageEntriesFor,normalizeTabs,DEFAULT_TABS,normalizeItem,controlSpec,stepValue,formatRange,fallbackItems} from '../js/lobby/logic.js';
+import {createNav,PAGES,stageViewFor,stageEntriesFor,normalizeTabs,DEFAULT_TABS,normalizeItem,controlSpec,stepValue,formatRange,fallbackItems,confirmTarget,confirmKeyAccepted,isConfirmCode} from '../js/lobby/logic.js';
 
 /* ---- Navigation ---- */
 let n=createNav();
@@ -63,3 +63,22 @@ assert.equal(controlSpec(fallbackItems(schema,vals,'grafik')[0]).kind,'seg');
 assert.deepEqual(fallbackItems(schema,vals,'ton'),[]);
 
 console.log('menu.test.mjs: alles ok');
+
+/* ---- Bestätigen: Fokus > Auswahl > Hauptelement, nie "nichts", wenn es etwas Bedienbares gibt ---- */
+{
+  const a={id:'a'},b={id:'b'},c={id:'c',disabled:true},out={id:'out'},list=[a,b,c];
+  assert.equal(confirmTarget({active:b,list,sel:a,main:a}),b,'Fokus gewinnt');
+  assert.equal(confirmTarget({active:null,list,sel:b,main:a}),b,'ohne Fokus gilt die Auswahl (Startkachel)');
+  assert.equal(confirmTarget({active:out,list,sel:b,main:a}),b,'Fokus außerhalb der Seite zählt nicht');
+  assert.equal(confirmTarget({active:null,list,sel:null,main:a}),a,'sonst das Hauptelement');
+  assert.equal(confirmTarget({active:c,list,sel:c,main:b}),b,'gesperrte Elemente werden übersprungen');
+  assert.equal(confirmTarget({active:null,list:[],sel:a,main:a}),null,'nichts Bedienbares: nichts');
+  assert.equal(confirmTarget({active:null,list:null,sel:null,main:null}),null);
+  const k=(code,o={})=>confirmKeyAccepted({code,repeat:false,alt:false,ctrl:false,meta:false,typing:false,...o});
+  assert.ok(k('Enter')&&k('NumpadEnter')&&k('Space'),'Enter, Num-Enter, Leertaste');
+  assert.ok(!k('Enter',{repeat:true}),'gehaltene Taste löst nur einmal aus');
+  assert.ok(!k('Enter',{typing:true}),'nicht im Textfeld');
+  assert.ok(!k('Enter',{ctrl:true})&&!k('Space',{alt:true}),'nicht mit Strg/Alt');
+  assert.ok(!k('KeyA')&&!isConfirmCode('Escape'));
+}
+console.log('menu: Bestätigen ok');

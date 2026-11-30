@@ -6,6 +6,7 @@ import {$} from './util.js';
 import {closeExport,exportOpen,backToLobby,menuPage,menuBack} from './ui.js';
 import {togglePause} from './match.js';
 import {PAD,navDir,makeRepeater} from './gamepad.js';
+import {isConfirmCode,confirmTarget,confirmKeyAccepted} from './lobby/logic.js';
 
 export const swallowed=new Array(17).fill(false);
 const prev=new Array(17).fill(false);
@@ -101,7 +102,13 @@ export function menuUpdate(c,now,padMode,fresh){
     const root=rootOf(screen),list=focusables(root);
     const act=document.activeElement;
     const needFocus=key!==lastKey||!list.includes(act);
-    if(needFocus){setFocus(defaultFocus(screen,list));}
+    if(needFocus){
+      /* Fokus lag außerhalb (z. B. nach Mausklick ins Leere): A bestätigt trotzdem genau das Auswahl-/Hauptelement */
+      if(key===lastKey&&!fresh&&edge(PAD.A)){
+        const el=confirmTarget({active:act,list,sel:root.querySelector('.tile.sel'),main:defaultFocus(screen,list)});
+        setFocus(el);if(el)el.click();
+      }else setFocus(defaultFocus(screen,list));
+    }
     else if(!fresh){
       const cur=act,dir=repeat(navDir(c),now);
       if(dir)step(dir,root,cur);
@@ -124,12 +131,23 @@ export function menuUpdate(c,now,padMode,fresh){
   for(let i=0;i<down.length;i++)prev[i]=down[i];
 }
 
-/* ---------- Tastatur: Pfeile bewegen den Fokus, Esc geht eine Seite zurück (Enter/Leertaste drückt den Knopf ohnehin) ---------- */
+/* ---------- Tastatur: Pfeile bewegen den Fokus, Esc geht eine Seite zurück, Enter/Leertaste bestätigen ---------- */
 const ARROW={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
 if(typeof addEventListener==='function')addEventListener('keydown',e=>{
-  if(e.isTrusted===false||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
   const screen=menuScreen();if(!screen)return;
   const t=e.target,typing=t&&t.closest&&t.closest('textarea,input:not([type=range])');
+  /* Enter / Leertaste: löst genau EIN Element genau EINMAL aus (Fokus, sonst Auswahl, sonst Hauptelement). Der Browser-Standard (Klick auf den
+     fokussierten Knopf, bei Leertaste erst beim Loslassen) und die Spiel-Eingabe in input.js werden unterdrückt, damit nichts doppelt oder gar nicht läuft. */
+  if(isConfirmCode(e.code)&&!typing){
+    if(t&&t.type==='range')return; /* Regler: Enter/Leertaste tun nichts */
+    e.preventDefault();e.stopPropagation();
+    if(!confirmKeyAccepted({code:e.code,repeat:e.repeat,typing:false}))return;
+    const root=rootOf(screen),list=focusables(root);
+    const el=confirmTarget({active:document.activeElement,list,sel:root.querySelector('.tile.sel'),main:defaultFocus(screen,list)});
+    if(el){setFocus(el);el.click();}
+    return;
+  }
   if(e.code==='Escape'){
     /* Dialog offen: die Esc-Behandlung in input.js schließt ihn. Sonst in der Menü-Oberfläche eine Seite zurück */
     if(screen!=='menu'||exportOpen())return;
@@ -143,4 +161,10 @@ if(typeof addEventListener==='function')addEventListener('keydown',e=>{
   e.preventDefault();
   if(!list.includes(cur)){setFocus(defaultFocus(screen,list));return;}
   step(dir,root,cur);
+},true);
+/* Leertaste: auch das Loslassen unterdrücken (sonst klickt der Browser den fokussierten Knopf noch einmal) */
+if(typeof addEventListener==='function')addEventListener('keyup',e=>{
+  if(e.code!=='Space'||!menuScreen())return;
+  const t=e.target;if(t&&t.closest&&t.closest('textarea,input:not([type=range])'))return;
+  e.preventDefault();
 },true);

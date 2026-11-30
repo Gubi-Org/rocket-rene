@@ -189,3 +189,21 @@ export function fallbackItems(schema,values,tab){
   }
   return out.sort((a,b)=>a.order-b.order);
 }
+
+/* ---------- Bestätigen (Enter, Leertaste, Controller A): eine einzige Wahrheit ----------
+   Löst genau ein Element aus: der echte Fokus, wenn er in der Liste der bedienbaren Elemente liegt; sonst die sichtbare Auswahl (sel, z. B. die
+   Startkachel oder die mit der Maus berührte), sonst das Hauptelement der Seite; sonst nichts. Reine Funktion (DOM-frei, siehe tests/menu.test.mjs). */
+export const CONFIRM_CODES=['Enter','NumpadEnter','Space'];
+export const isConfirmCode=c=>CONFIRM_CODES.includes(c);
+export function confirmTarget({active,list,sel,main}){
+  const ok=e=>!!e&&Array.isArray(list)&&list.includes(e)&&!e.disabled;
+  if(ok(active))return active;
+  if(ok(sel))return sel;
+  if(ok(main))return main;
+  return null;
+}
+/* Soll die Taste e als "Bestätigen" gelten? Nicht bei gehaltener Taste (Wiederholung), nicht mit Strg/Alt/Meta, nicht in Textfeldern/Reglern */
+export function confirmKeyAccepted({code,repeat,alt,ctrl,meta,typing}){
+  if(!isConfirmCode(code)||alt||ctrl||meta||typing)return false;
+  return !repeat;
+}

@@ -105,10 +105,10 @@ function init(){
     if(e.target.closest('[data-back]'))goBack();
   });
   for(const s of m.querySelectorAll('.seg[data-lb]')){segs[s.dataset.lb]=s;s.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)onSeg(s.dataset.lb,b.dataset.v);});}
-  /* Balken-Liste: der gewählte Balken (Maus, Fokus) leuchtet, Startauswahl ist SPIELEN */
+  /* Balken-Liste: der gewählte Balken (Maus, Fokus) leuchtet, Startauswahl ist SPIELEN. Maus-Hover setzt auch den echten Fokus (eine Wahrheit für Enter) */
   const tiles=[...m.querySelectorAll('.tiles .tile')];
   const mark=t=>{for(const x of tiles)x.classList.toggle('sel',x===t);};
-  for(const t of tiles){t.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')mark(t);});t.addEventListener('focus',()=>mark(t));}
+  for(const t of tiles){t.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){mark(t);try{t.focus({preventScroll:true});}catch(x){}}});t.addEventListener('focus',()=>mark(t));}
   initGarage({onProfile:pushProfile,onPreview:()=>render(),onExport:openExport});
   /* Lobby */
   $('#lbStart').onclick=()=>{if(src&&src.start()===false)toast('Start nicht möglich');};
