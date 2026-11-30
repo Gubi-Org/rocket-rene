@@ -3,7 +3,7 @@ import {A,B,H,RC,RT,GW,GH,GZ0,GZ1,GM,UU,OX,OZ,OD} from './config/constants.js';
 import {V,rnd} from './util.js';
 import {goalShell} from './sdf.js';
 import {scene,cv,dotTex} from './render.js';
-import {tex,lcg,speckle,fibers,glow,qualityParams} from './textures.js';
+import {tex,lcg,speckle,fibers,glow,qualityParams,QStd} from './textures.js';
 
 /* Umfangspfad der Arena: das um RC verkleinerte Achteck (sdf.js) um 'rad' aufgeweitet. rad=RC gibt die Wandlinie, kleinere Werte liegen weiter innen.
    Punkte [x,z,nx,nz] gegen den Uhrzeigersinn (von +x nach +z), n = Normale nach außen. Gleiche Form wie sdf(): 8 Ecken-Bögen zu je 45° und 8 Geraden. */
@@ -29,8 +29,8 @@ function outline(rad,step){
 const BLUE='#1f86ff',ORANGE='#ff8a1a';
 /* Spielfeld: Mähstreifen, Grashalme, weiche Helligkeitsflecken, Teamfarben-Tönung je Hälfte, weiße leuchtende Linien (Maße in uu wie in RL) */
 function fieldTexture(){
-  const FW=qualityParams().field,FH=Math.round(FW*B/A);
-  return tex('feld',FW,FH,(g,w,h)=>{
+  const fsz=()=>{const FW=qualityParams().field;return [FW,Math.round(FW*B/A)];}; // hängt von der Stufe ab (Wechsel ohne Neuladen)
+  return tex('feld',0,0,(g,w,h)=>{
     const r=lcg(21),N=22;
     for(let i=0;i<N;i++){
       const y=i*h/N,hh=h/N+1,c=i%2?[40,128,48]:[50,142,58],j=(r()-.5)*6;
@@ -53,7 +53,7 @@ function fieldTexture(){
       L(()=>{g.rect(w/2-gw,top?yb:yb-gd,2*gw,gd);});            // Torraum
       g.fillStyle='rgba(255,255,255,.9)';g.beginPath();g.arc(w/2,yb+sg*1000*u,34*u,0,7);g.fill(); // Elfmeterpunkt
     }
-  },{px:FW});
+  },{size:fsz,px:()=>qualityParams().field});
 }
 /* Rampe: grüner Rasen-Sockel mit Plattenfugen, Nieten und hellem Leitstreifen (Kachel 14×14 Einheiten) */
 function rampTexture(){
@@ -118,11 +118,11 @@ const flareTexture=()=>tex('flare',128,128,(g,w,h)=>{
   const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.18,'rgba(220,235,255,.6)');gr.addColorStop(1,'rgba(200,225,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);
   for(const a of[0,Math.PI/2]){g.save();g.translate(64,64);g.rotate(a);const l=g.createLinearGradient(-64,0,64,0);l.addColorStop(0,'rgba(255,255,255,0)');l.addColorStop(.5,'rgba(255,255,255,.9)');l.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=l;g.fillRect(-64,-1.5,128,3);g.restore();}
 });
-const crowdTexture=()=>tex('tribuene',512,256,(g,w,h)=>{
+const crowdTexture=rep=>tex('tribuene',512,256,(g,w,h)=>{
   const r=lcg(71);g.fillStyle='#121830';g.fillRect(0,0,w,h);const cols=['#ff8a1a','#1f86ff','#ffffff','#ffd23f','#e04f5f','#7cd36b'];
   for(let i=0;i<3000;i++){g.fillStyle=cols[i%6];g.globalAlpha=.2+r()*.6;g.fillRect(r()*w,r()*h,3,4);}
   g.globalAlpha=1;for(let y=0;y<h;y+=16){g.fillStyle='rgba(0,0,0,.35)';g.fillRect(0,y,w,3);g.fillStyle='rgba(255,255,255,.05)';g.fillRect(0,y+3,w,1);}
-},{wrap:true});
+},{repeat:[rep,1]});
 
 /* ---------- Arena bauen ---------- */
 export function buildArena(){
@@ -162,10 +162,10 @@ export function buildArena(){
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
   geo.setIndex([...idx[0],...idx[1],...idx[2],...idx[3]]);let off=0;for(let m=0;m<4;m++){geo.addGroup(off,idx[m].length,m);off+=idx[m].length;}geo.computeVertexNormals();
   const turf=new THREE.MeshStandardMaterial({color:0x2c7434,roughness:.9,side:THREE.DoubleSide});
-  const ramp=new THREE.MeshStandardMaterial({map:rampTexture(),vertexColors:true,roughness:.85,side:THREE.DoubleSide});
+  const ramp=new QStd({map:rampTexture(),vertexColors:true,roughness:.85,side:THREE.DoubleSide});
   const glass=new THREE.MeshStandardMaterial({map:hexTexture(),color:0xbfe0ff,transparent:true,side:THREE.DoubleSide,depthWrite:false,roughness:.12,metalness:.25});
   const ceil=new THREE.MeshBasicMaterial({color:0x9fd2ff,transparent:true,opacity:.04,side:THREE.DoubleSide,depthWrite:false});
-  const bandM=new THREE.MeshStandardMaterial({map:bandTexture(),bumpMap:bandBump(),bumpScale:1.5,vertexColors:true,roughness:.5,metalness:.45,side:THREE.DoubleSide});
+  const bandM=new QStd({map:bandTexture(),bumpMap:bandBump(),bumpScale:1.5,vertexColors:true,roughness:.5,metalness:.45,side:THREE.DoubleSide});
   const shell=new THREE.Mesh(geo,[ramp,glass,ceil,bandM]);shell.receiveShadow=true;scene.add(shell);
   // Leuchtlinien
   const lp=[];const line=(u,y)=>{for(let i=0;i<nP-1;i++){const [x1,z1,n1x,n1z]=per[i],[x2,z2,n2x,n2z]=per[i+1];const ax1=x1-n1x*u,az1=z1-n1z*u,ax2=x2-n2x*u,az2=z2-n2z*u;if(y<GH&&Math.abs((ax1+ax2)/2)<GW&&Math.abs((az1+az2)/2)>GZ0)continue;lp.push(V(ax1,y,az1),V(ax2,y,az2));}};
@@ -200,8 +200,7 @@ export function buildArena(){
     for(const s of[-1,1]){const m=new THREE.Mesh(new THREE.ShapeGeometry(fs),turf);m.position.set(s*GW,0,sz*B);m.rotation.y=sz>0?Math.PI/2:-Math.PI/2;scene.add(m);}
   }
   // Tribünen, Masten, Banner
-  const crowd=crowdTexture();
-  const stand=(len,x,z,ry)=>{const t=crowd.clone();t.needsUpdate=true;t.repeat.set(len/77,1);const m=new THREE.Mesh(new THREE.PlaneGeometry(len,75),new THREE.MeshBasicMaterial({map:t}));m.position.set(x,31,z);m.rotation.y=ry;m.rotateX(-.55);scene.add(m);};
+  const stand=(len,x,z,ry)=>{const t=crowdTexture(len/77);const m=new THREE.Mesh(new THREE.PlaneGeometry(len,75),new THREE.MeshBasicMaterial({map:t}));m.position.set(x,31,z);m.rotation.y=ry;m.rotateX(-.55);scene.add(m);};
   stand(2*B+100,A+52,0,-Math.PI/2);stand(2*B+100,-(A+52),0,Math.PI/2);stand(2*A+100,0,GZ1+36,Math.PI);stand(2*A+100,0,-(GZ1+36),0);
   for(const sx of[-1,1])for(const sz of[-1,1]){const x=sx*(A+72),z=sz*(B+72);
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2.4,120,8),new THREE.MeshStandardMaterial({color:0x2a3248}));pole.position.set(x,60,z);scene.add(pole);

@@ -6,16 +6,17 @@ import * as THREE from '../vendor/three/three.module.js';
    Entwurfsgröße: jede Textur wird in "Entwurfs-Pixeln" gezeichnet (Stufe mittel = 1:1). Niedrig zeichnet auf der halben Kantenlänge
    (g.scale), hoch bleibt bei 1:1 (nur das Feld wächst, siehe QUALITY.field).
    Die Stufe wird beim Laden des Moduls aus dem gespeicherten Setting gelesen, damit die Texturen schon in der richtigen Größe entstehen.
-   Zur Laufzeit wirken sofort: Pixelratio, Schatten, Anisotropie (render.js hört auf onQualityChange). Texturgrößen, Bump-Maps und die
-   Lack-Spiegelung gelten erst nach Neuladen (die Texturen sind dann schon gebaut). */
+   Qualitätswechsel wirkt sofort, ohne Neuladen: Texturobjekte bleiben dieselben (Materialien behalten ihre Verweise), nur das Bild wird
+   gegen die Zeichnung der neuen Stufe getauscht (Cache pro Stufe, Bilder der alten Stufe werden freigegeben, die GPU-Textur dispose()t).
+   Bump-Maps und Lack-Spiegelung schalten QStd-Materialien selbst um (siehe unten). Pixelratio/Schatten: render.js hört auf onQualityChange. */
 export const LEVELS=['niedrig','mittel','hoch'];
 /* f = Kantenfaktor der Texturen, field = Pixelbreite des Spielfeldes, aniso (0 = Maximum der Grafikkarte), bump = Bump-Maps,
-   env = Lack-Spiegelung, pr = Pixelratio-Obergrenze [Touch, Desktop], shadow = Schattenkarte [Touch, Desktop], sh = halbe Breite des Schattenbereichs,
+   env = Lack-Spiegelung, shadows = Schatten an, pr = Pixelratio-Obergrenze [Touch, Desktop], shadow = Schattenkarte [Touch, Desktop], sh = halbe Breite des Schattenbereichs,
    particles = Faktor für die Partikelmenge (fx.js darf damit multiplizieren) */
 export const QUALITY={
-  niedrig:{f:.5,field:1024,aniso:1,bump:false,env:false,pr:[1,1],shadow:[512,512],sh:62,particles:.5},
-  mittel:{f:1,field:1536,aniso:4,bump:true,env:true,pr:[1.4,1.75],shadow:[1024,2048],sh:88,particles:1},
-  hoch:{f:1,field:2048,aniso:0,bump:true,env:true,pr:[1.75,2.25],shadow:[2048,4096],sh:88,particles:1}
+  niedrig:{f:.5,field:1024,aniso:1,bump:false,env:false,shadows:false,pr:[1,1],shadow:[512,512],sh:62,particles:.5},
+  mittel:{f:1,field:1536,aniso:4,bump:true,env:true,shadows:true,pr:[1.4,1.75],shadow:[1024,2048],sh:88,particles:1},
+  hoch:{f:1,field:2048,aniso:0,bump:true,env:true,shadows:true,pr:[1.75,2.25],shadow:[2048,4096],sh:88,particles:1}
 };
 /* Lebendiges Objekt: fx.js u. a. lesen QUALITY_FACTOR.particles (0,5 / 1 / 1) bei jedem Aufruf */
 export const QUALITY_FACTOR={level:'mittel',particles:1};
@@ -28,46 +29,83 @@ export const getQuality=()=>level;
 /* Aufgelöste Werte der aktuellen Stufe für diese Plattform */
 export function qualityParams(){
   const q=QUALITY[level],i=touch?0:1;
-  return{level,f:q.f,field:q.field,aniso:q.aniso||maxAniso,bump:q.bump,env:q.env,pixelMax:q.pr[i],shadowSize:q.shadow[i],shadowHalf:q.sh,particles:q.particles};
+  return{level,f:q.f,field:q.field,aniso:q.aniso||maxAniso,bump:q.bump,env:q.env,shadows:q.shadows,pixelMax:q.pr[i],shadowSize:q.shadow[i],shadowHalf:q.sh,particles:q.particles};
 }
 export function setPlatform(isTouch,aniso){touch=!!isTouch;if(aniso)maxAniso=aniso;}
 export function setQualityLevel(l){
   if(!LEVELS.includes(l))return false;
   if(l===level)return true;
   level=l;QUALITY_FACTOR.level=l;QUALITY_FACTOR.particles=QUALITY[l].particles;
-  for(const t of all)t.anisotropy=Math.min(qualityParams().aniso,maxAniso);
+  rebuildAll();applyMaterials();
   for(const fn of listeners)fn(qualityParams());
   return true;
 }
 export const onQualityChange=fn=>{listeners.push(fn);};
 /* Anisotropie auf alle bisher gebauten Texturen anwenden (nach Wechsel der Stufe); die Textur lädt dabei einmal neu hoch */
 export function refreshAniso(){const a=Math.min(qualityParams().aniso,maxAniso);for(const t of all){if(t.anisotropy!==a){t.anisotropy=a;t.needsUpdate=true;}}}
-export const setEnv=t=>{envTex=t;};
+export const setEnv=t=>{envTex=t;applyMaterials();};
 export const getEnv=()=>qualityParams().env?envTex:null;
 export const wantsBump=()=>qualityParams().bump;
 
 /* ---------- Grundbausteine ---------- */
 export const lcg=seed=>()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
-const canvases=new Map(),texes=new Map(),all=[];
+const canvases=new Map(),texes=new Map(),specOf=new Map(),all=[];
 function newCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
-/* tex(key, Entwurfsbreite, Entwurfshöhe, draw(g,w,h), Optionen) -> THREE.CanvasTexture (gecacht).
-   Optionen: wrap (Wiederholung), repeat:[x,y], linear (Höhenkarte/keine Farbe), bump (nur ab Stufe mittel, sonst null), px (feste Pixelbreite statt f) */
-export function tex(key,bw,bh,draw,o={}){
-  if(o.bump&&!qualityParams().bump)return null;
-  const ck=level+':'+key,tk=ck+(o.repeat?':'+o.repeat:'')+(o.linear?':l':'');
-  if(texes.has(tk))return texes.get(tk);
+/* Flaches Grau (Bump ohne Wirkung): Platzhalter für Bump-Maps auf Stufe niedrig, winzig und für alle gleich */
+let flat=null;
+function flatCanvas(){if(!flat){flat=newCanvas(16,16);const g=flat.getContext('2d');g.fillStyle='#808080';g.fillRect(0,0,16,16);}return flat;}
+/* Bild einer Textur für die aktuelle Stufe (gecacht pro Stufe und Schlüssel) */
+function canvasFor(sp){
+  const o=sp.o;
+  if(o.bump&&!qualityParams().bump)return flatCanvas();
+  const [bw,bh]=o.size?o.size():[sp.bw,sp.bh],ck=level+':'+sp.key+(o.size?':'+bw:'');
   let c=canvases.get(ck);
   if(!c){
-    const f=o.px?o.px/bw:qualityParams().f,w=Math.max(16,Math.round(bw*f)),h=Math.max(16,Math.round(bh*f)),g0=(c=newCanvas(w,h));
-    const g=g0.getContext('2d');g.scale(w/bw,h/bh);draw(g,bw,bh);canvases.set(ck,c);
+    const px=typeof o.px==='function'?o.px():o.px,f=px?px/bw:qualityParams().f,w=Math.max(16,Math.round(bw*f)),h=Math.max(16,Math.round(bh*f));
+    c=newCanvas(w,h);const g=c.getContext('2d');g.scale(w/bw,h/bh);sp.draw(g,bw,bh);canvases.set(ck,c);
   }
-  const t=new THREE.CanvasTexture(c);
+  return c;
+}
+/* Nach Stufenwechsel: alle Texturen bekommen das Bild der neuen Stufe (gleiches Objekt, GPU-Kopie wird verworfen und neu hochgeladen) */
+function rebuildAll(){
+  const a=Math.min(qualityParams().aniso,maxAniso);
+  for(const t of all){
+    const c=canvasFor(specOf.get(t));
+    if(t.image!==c){t.image=c;t.dispose();t.needsUpdate=true;}
+    t.anisotropy=a;
+  }
+  for(const [k,c] of canvases)if(!k.startsWith(level+':')){c.width=c.height=0;canvases.delete(k);} // alte Stufe freigeben
+}
+/* tex(key, Entwurfsbreite, Entwurfshöhe, draw(g,w,h), Optionen) -> THREE.CanvasTexture (gecacht, auf jeder Stufe dasselbe Objekt).
+   Optionen: wrap (Wiederholung), repeat:[x,y], linear (Höhenkarte/keine Farbe), bump (Höhenkarte: ab mittel gezeichnet, auf niedrig ein flaches Platzhalterbild),
+   px (feste Pixelbreite statt f, Zahl oder Funktion), size (Funktion -> [Breite,Höhe], wenn die Entwurfsgröße von der Stufe abhängt, z. B. das Spielfeld) */
+export function tex(key,bw,bh,draw,o={}){
+  const tk=key+(o.repeat?':'+o.repeat:'')+(o.linear?':l':'');
+  if(texes.has(tk))return texes.get(tk);
+  const sp={key,bw,bh,draw,o},t=new THREE.CanvasTexture(canvasFor(sp));
   if(!o.linear)t.encoding=THREE.sRGBEncoding;
   if(o.wrap||o.repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping;
   if(o.repeat)t.repeat.set(o.repeat[0],o.repeat[1]);
   t.anisotropy=Math.min(qualityParams().aniso,maxAniso);
-  texes.set(tk,t);all.push(t);return t;
+  texes.set(tk,t);specOf.set(t,sp);all.push(t);return t;
 }
+/* Materialien, die Bump-Map und Lack-Spiegelung je nach Stufe ein-/ausschalten: wie MeshStandardMaterial, nur dass bumpMap und envMap
+   (angegeben als envMap:getEnv()) beim Stufenwechsel automatisch gesetzt bzw. entfernt werden. Gemerkt wird schwach, damit Modelle frei werden können. */
+const live=new Set();
+export class QStd extends THREE.MeshStandardMaterial{
+  constructor(p={}){
+    super(p);
+    this.rr={bump:p.bumpMap||null,env:'envMap' in p};
+    live.add(typeof WeakRef!=='undefined'?new WeakRef(this):{deref:()=>this});
+    applyMat(this);
+  }
+}
+function applyMat(m){
+  const q=m.rr;if(!q)return;
+  if(q.bump){const b=wantsBump()?q.bump:null;if(m.bumpMap!==b){m.bumpMap=b;m.needsUpdate=true;}}
+  if(q.env){const e=getEnv();if(m.envMap!==e){m.envMap=e;m.needsUpdate=true;}}
+}
+export function applyMaterials(){for(const r of live){const m=r.deref();if(m)applyMat(m);else live.delete(r);}}
 /* Rauschen: n kleine Rechtecke in zufälligen Farben aus cols (Alpha a0..a1) */
 export function speckle(g,w,h,n,rand,cols,sMin,sMax,a0=.1,a1=.4){
   for(let i=0;i<n;i++){g.globalAlpha=a0+rand()*(a1-a0);g.fillStyle=cols[(rand()*cols.length)|0];g.fillRect(rand()*w,rand()*h,sMin+rand()*(sMax-sMin),sMin+rand()*(sMax-sMin));}

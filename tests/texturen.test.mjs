@@ -41,17 +41,17 @@ const draw=(g,w,h)=>{g.fillRect(0,0,w,h);};
 T.setQualityLevel('niedrig');
 let a=T.tex('t-test',1024,512,draw);assert.equal(a.image.width,512);assert.equal(a.image.height,256);
 assert.equal(T.tex('t-test',1024,512,draw),a,'gecacht');
-assert.equal(T.tex('t-b',64,64,draw,{bump:true}),null,'niedrig: keine Bump-Maps');assert.equal(T.paintBump(),null);assert.equal(T.getEnv(),null);
+const nb=T.tex('t-b',64,64,draw,{bump:true});assert.ok(nb,'Bump-Textur gibt es immer (Material schaltet sie ab)');assert.equal(nb.image.width,16,'niedrig: nur flaches Platzhalterbild');assert.equal(T.wantsBump(),false);assert.equal(T.getEnv(),null);
 T.setQualityLevel('mittel');
-let b=T.tex('t-test',1024,512,draw);assert.notEqual(a,b);assert.equal(b.image.width,1024);assert.equal(b.image.height,512);
-assert.ok(T.tex('t-b',64,64,draw,{bump:true,linear:true}),'mittel: Bump-Maps da');
+assert.equal(T.tex('t-test',1024,512,draw),a,'dasselbe Objekt auf jeder Stufe');assert.equal(a.image.width,1024,'Bild getauscht, ohne Neuladen');assert.equal(a.image.height,512);
+assert.equal(T.tex('t-b',64,64,draw,{bump:true,linear:true}).image.width,64,'mittel: Bump-Map echt');
 const r1=T.tex('t-rep',64,64,draw,{repeat:[3,2]}),r2=T.tex('t-rep',64,64,draw,{repeat:[5,1]});
 assert.equal(r1.image,r2.image,'gleiches Bild, getrennte Wiederholung');assert.notEqual(r1,r2);assert.equal(r1.repeat.x,3);
 T.setQualityLevel('hoch');
 assert.equal(T.tex('t-test',1024,512,draw).image.width,1024,'hoch: Entwurfsgröße');
 assert.equal(T.tex('t-px',100,50,draw,{px:2048}).image.width,2048,'feste Pixelbreite (Spielfeld)');
 assert.ok(T.tex('t-test',1024,512,draw).anisotropy>=8);
-T.setQualityLevel('niedrig');assert.equal(T.tex('t-test',1024,512,draw).anisotropy,1,'Anisotropie folgt der Stufe');
+T.setQualityLevel('niedrig');assert.equal(T.tex('t-test',1024,512,draw).anisotropy,1,'Anisotropie folgt der Stufe');assert.equal(a.anisotropy,1,'auch bei schon gebauten Texturen');
 
 /* ---- Helfer liefern auf jeder Stufe Texturen (Auto, Fahrer) ---- */
 for(const l of T.LEVELS){

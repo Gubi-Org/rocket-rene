@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import {BALL_RA,UU} from './config/constants.js';
 import {PAD_VIS_BIG,PAD_VIS_SMALL} from './config/rl.js';
 import {scene,dotTex,mat,addMesh} from './render.js';
-import {tex,lcg,speckle,getEnv} from './textures.js';
+import {tex,lcg,speckle,getEnv,QStd} from './textures.js';
 import {ball} from './ball.js';
 import {initPadData} from './pads.js';
 
@@ -29,7 +29,7 @@ const BALL_PX=1024;
 export function buildBall(){
   const ballTex=tex('ball',BALL_PX,BALL_PX/2,(g,w,h)=>drawBall(g,w,h,false),{wrap:true});
   const ballBump=tex('ball-b',BALL_PX,BALL_PX/2,(g,w,h)=>drawBall(g,w,h,true),{wrap:true,linear:true,bump:true});
-  ball.mesh=new THREE.Mesh(new THREE.SphereGeometry(BALL_RA,40,28),new THREE.MeshStandardMaterial({map:ballTex,bumpMap:ballBump,bumpScale:1.3,roughness:.3,metalness:.12,envMap:getEnv(),envMapIntensity:.9,emissive:0x223344,emissiveIntensity:.25}));
+  ball.mesh=new THREE.Mesh(new THREE.SphereGeometry(BALL_RA,40,28),new QStd({map:ballTex,bumpMap:ballBump,bumpScale:1.3,roughness:.3,metalness:.12,envMap:getEnv(),envMapIntensity:.9,emissive:0x223344,emissiveIntensity:.25}));
   ball.mesh.castShadow=true;scene.add(ball.mesh);
   ring=new THREE.Mesh(new THREE.RingGeometry(BALL_RA*.75,BALL_RA,36),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,depthWrite:false}));
   ring.rotation.x=-Math.PI/2;scene.add(ring);
@@ -66,12 +66,12 @@ const orbDisc=()=>tex('orb-scheibe',128,128,(g,w,h)=>{
    Sichtgrößen aus rl.js (PAD_VIS_*, deutlich kleiner als der Aufnahme-Radius r, der nur die Physik betrifft) */
 export function buildPads(){
   const metal=mat(0x3a4256,{metalness:.7,roughness:.35,envMap:getEnv(),envMapIntensity:.6});
-  const sideM=new THREE.MeshStandardMaterial({map:padRibs(),color:0xffffff,metalness:.5,roughness:.5}),
-    topM=new THREE.MeshStandardMaterial({map:padTop(),bumpMap:padTopBump(),bumpScale:1.5,metalness:.55,roughness:.45,envMap:getEnv(),envMapIntensity:.5}),
-    botM=new THREE.MeshStandardMaterial({color:0x0e121a});
+  const sideM=new QStd({map:padRibs(),color:0xffffff,metalness:.5,roughness:.5}),
+    topM=new QStd({map:padTop(),bumpMap:padTopBump(),bumpScale:1.5,metalness:.55,roughness:.45,envMap:getEnv(),envMapIntensity:.5}),
+    botM=new QStd({color:0x0e121a});
   const ringM=new THREE.MeshBasicMaterial({map:padRing(),color:0xff9a2a,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
-  const gm=new THREE.MeshStandardMaterial({map:orbEnergy(),color:0xffffff,emissive:0xff8a1a,emissiveMap:orbEnergy(),emissiveIntensity:.9,transparent:true,opacity:.82,roughness:.25});
-  const gd=new THREE.MeshStandardMaterial({map:orbDisc(),color:0xffffff,emissive:0xff8a1a,emissiveMap:orbDisc(),emissiveIntensity:.85,roughness:.4});
+  const gm=new QStd({map:orbEnergy(),color:0xffffff,emissive:0xff8a1a,emissiveMap:orbEnergy(),emissiveIntensity:.9,transparent:true,opacity:.82,roughness:.25});
+  const gd=new QStd({map:orbDisc(),color:0xffffff,emissive:0xff8a1a,emissiveMap:orbDisc(),emissiveIntensity:.85,roughness:.4});
   const core=new THREE.MeshBasicMaterial({color:0xfff1c0});
   const halo=new THREE.SpriteMaterial({map:dotTex,color:0xffa030,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false});
   initPadData((x,z,isBig)=>{

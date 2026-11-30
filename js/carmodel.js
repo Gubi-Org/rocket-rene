@@ -5,7 +5,7 @@ import {scene,cv,mat,addMesh} from './render.js';
 import {rene,julius} from './car.js';
 import {driverById} from './config/drivers.js';
 import {PHONE_REST} from './emotes.js';
-import {tex,getEnv,paintTex,paintBump,decalTex,treadTex,sidewallTex,rimTex,brushedTex,carbonTex,fabricTex,hairTex,skinTex,keyboardTex,desktopTex,strapTex,paperTex,paperBump,wantsBump,speckle} from './textures.js';
+import {tex,getEnv,paintTex,paintBump,decalTex,treadTex,sidewallTex,rimTex,brushedTex,carbonTex,fabricTex,hairTex,skinTex,keyboardTex,desktopTex,strapTex,paperTex,paperBump,speckle,QStd} from './textures.js';
 
 /* ---------- Figuren ----------
    Baut die Person aus einem look-Block (siehe config/drivers.js). Alles Low-Poly. */
@@ -24,7 +24,7 @@ function frisur(headG,M,art,hairCol){
   else if(art==='mittelscheitel'){
     /* Zwei anliegende Kugelschalen (links/rechts) mit schmaler Scheitel-Lücke in der Mitte, dazu je eine abgeflachte Strähne,
        die von der Mitte der Stirn schräg zur Schläfe fällt. Beide Augen und Augenbrauen bleiben frei. DoubleSide: die Schnittkante zeigt keine Innenseite */
-    const hs=new THREE.MeshStandardMaterial({color:hairCol,roughness:.6,map:hairTex(),side:THREE.DoubleSide}),g=.07;
+    const hs=new QStd({color:hairCol,roughness:.6,map:hairTex(),side:THREE.DoubleSide}),g=.07;
     for(const sd of[-1,1]){
       const h=new THREE.Mesh(new THREE.SphereGeometry(.6,16,10,sd>0?Math.PI/2+g:-Math.PI/2+g,Math.PI-2*g,0,Math.PI*.42),hs);
       h.rotation.x=-.3;h.position.y=.04;headG.add(h);
@@ -77,10 +77,10 @@ function robotKopf(headG,L,M){
 export function person(look){
   const L=Object.assign({haut:0xe6b592,haare:0x2a1a10,frisur:'kurz',oberteil:0x17171b,oberteilArt:'hoodie',kordeln:false,groesse:1,accessoire:'keins',joint:false,statur:'normal'},look);
   const g=new THREE.Group();const M=c=>mat(c,{roughness:.7});
-  const HM=c=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.05,map:hairTex(),envMap:getEnv(),envMapIntensity:.3}); /* Haare mit Strähnen */
+  const HM=c=>new QStd({color:c,roughness:.55,metalness:.05,map:hairTex(),envMap:getEnv(),envMapIntensity:.3}); /* Haare mit Strähnen */
   const art=L.oberteilArt,akz=L.akzent!==undefined?L.akzent:0xeeeeee;
   const accs=[].concat(L.accessoire||[]),has=n=>accs.includes(n);
-  const LENS=new THREE.MeshStandardMaterial({color:0xdfeeff,transparent:true,opacity:.17,roughness:.04,metalness:.7,envMap:getEnv(),envMapIntensity:1.2,depthWrite:false,side:THREE.DoubleSide}); /* Brillenglas, leicht spiegelnd */
+  const LENS=new QStd({color:0xdfeeff,transparent:true,opacity:.17,roughness:.04,metalness:.7,envMap:getEnv(),envMapIntensity:1.2,depthWrite:false,side:THREE.DoubleSide}); /* Brillenglas, leicht spiegelnd */
   const breit=L.statur==='breit',SX=breit?1.28:1,SZ=breit?1.1:1,ARMX=breit?.72:.55;
   const kind=art==='hoodie'?'knit':'weave',F=(c,rx,ry)=>mat(c,{roughness:.82,map:fabricTex(kind,rx,ry)}); /* Stoffstruktur: Hoodie Strick, sonst Gewebe */
   const torso=new THREE.Mesh(new THREE.CylinderGeometry(.48,.6,.95,14),F(L.oberteil,6,3));torso.position.y=.5;torso.scale.set(SX,1,SZ);g.add(torso);
@@ -181,8 +181,8 @@ export function person(look){
 const box=(body,sx,sy,sz,m,x,y,z,rx=0)=>addMesh(body,new THREE.BoxGeometry(sx,sy,sz),m,x,y,z,rx);
 /* Reifen mit Profil und Flanke, Felge mit Speichen (Texturen aus textures.js, einmal gebaut und von allen Rädern geteilt) */
 function wheelMats(rim){
-  const bump=wantsBump()?treadTex():null;
-  const side=new THREE.MeshStandardMaterial({map:treadTex(),bumpMap:bump,bumpScale:1.2,roughness:.85}),cap=new THREE.MeshStandardMaterial({map:sidewallTex(),roughness:.75});
+  const bump=treadTex(); // QStd schaltet die Bump-Map je nach Stufe
+  const side=new QStd({map:treadTex(),bumpMap:bump,bumpScale:1.2,roughness:.85}),cap=new QStd({map:sidewallTex(),roughness:.75});
   const rimSide=mat(rim,{metalness:.8,roughness:.3,envMap:getEnv(),envMapIntensity:.7}),rimFace=mat(rim,{map:rimTex(),metalness:.75,roughness:.32,envMap:getEnv(),envMapIntensity:.7});
   return{tire:[side,cap,cap],rim:[rimSide,rimFace,rimFace]};
 }
@@ -200,11 +200,11 @@ function wheelCustom(body,list,ref){const wheels=[];
     g.add(spin);body.add(g);wheels.push({w:g,spin,front:!!o.front,k:ref/r});}
   wheels.r=ref;return wheels;}
 /* Lack: Karosserie-Material mit Fugenlinien (Spaltmaß), leichtem Glanz und Umgebungsspiegelung; o überschreibt Werte */
-const paint=(col,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:col,map:paintTex(),bumpMap:paintBump(),bumpScale:.8,roughness:.3,metalness:.5,envMap:getEnv(),envMapIntensity:.75},o));
-const metalM=(col,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:col,map:brushedTex(),metalness:.85,roughness:.32,envMap:getEnv(),envMapIntensity:.8},o));
+const paint=(col,o={})=>new QStd(Object.assign({color:col,map:paintTex(),bumpMap:paintBump(),bumpScale:.8,roughness:.3,metalness:.5,envMap:getEnv(),envMapIntensity:.75},o));
+const metalM=(col,o={})=>new QStd(Object.assign({color:col,map:brushedTex(),metalness:.85,roughness:.32,envMap:getEnv(),envMapIntensity:.8},o));
 /* Aufkleber als Fläche knapp vor der Karosserie; side = +1/-1 (rechts/links), x = Abstand der Seitenfläche */
 function decal(body,t,w,h,x,y,z,side){
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:.45,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new QStd({map:t,transparent:true,depthWrite:false,roughness:.45,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
   m.position.set(side*(x+.006),y,z);m.rotation.y=side*Math.PI/2;body.add(m);return m;}
 const sides=(fn)=>{for(const s of[-1,1])fn(s);};
 const W4=(x,y,z)=>[[x,y,z],[-x,y,z],[x,y,-z],[-x,y,-z]];
@@ -233,7 +233,7 @@ export const BUILD={
     sides(s=>decal(body,decalTex(num,'RENÉ-OIL','#ffffff',orange?'#ff6a00':'#ff8a1a'),1.1,.55,1.1,.7,.1,s));
     box(body,2.2,.55,4.1,pm,0,.68,0);box(body,2.0,.3,1.5,pm,0,1.0,1.3,.16);box(body,2.26,.2,4.16,am,0,.46,0);box(body,2.0,.5,1.1,pm,0,1.1,-1.5);
     box(body,.12,.45,.2,dm,.7,1.5,-1.85);box(body,.12,.45,.2,dm,-.7,1.5,-1.85);box(body,2.45,.1,.65,am,0,1.75,-1.95,-.12);
-    box(body,1.9,.55,.06,new THREE.MeshStandardMaterial({color:0x9fd0ff,transparent:true,opacity:.35,roughness:.05}),0,1.35,.62,-.5);
+    box(body,1.9,.55,.06,new QStd({color:0x9fd0ff,transparent:true,opacity:.35,roughness:.05}),0,1.35,.62,-.5);
     const hl=new THREE.MeshBasicMaterial({color:0xfff6d0}),tl=new THREE.MeshBasicMaterial({color:0xff2a2a});
     for(const s of[-1,1]){box(body,.45,.14,.05,hl,s*.68,.8,2.06);box(body,.45,.12,.05,tl,s*.68,.85,-2.06);}
     addMesh(body,new THREE.CylinderGeometry(.28,.34,.4,12),dm,0,.75,-2.15,Math.PI/2);
@@ -241,10 +241,10 @@ export const BUILD={
   },
   kippe(body,gold=false){
     const paper=gold?mat(0xe0b44a,{map:paperTex(true),bumpMap:paperBump(),bumpScale:.6,metalness:.85,roughness:.25,emissive:0x3a2a00,envMap:getEnv(),envMapIntensity:.9}):mat(0xf6f3ec,{map:paperTex(false),bumpMap:paperBump(),bumpScale:.6,roughness:.8});
-    const filt=gold?mat(0xfff8e6,{roughness:.6}):new THREE.MeshStandardMaterial({map:filterTex,bumpMap:wantsBump()?filterTex:null,bumpScale:.5,roughness:.8});
+    const filt=gold?mat(0xfff8e6,{roughness:.6}):new QStd({map:filterTex,bumpMap:filterTex,bumpScale:.5,roughness:.8});
     const cyl=(r,len,m,z)=>addMesh(body,new THREE.CylinderGeometry(r,r,len,28),m,0,.98,z,Math.PI/2);
     cyl(.8,2.9,paper,.45);cyl(.81,1.1,filt,-1.55);cyl(.815,.09,gold?mat(0xffffff):mat(0xd9b24a,{metalness:.7}),-.98);cyl(.79,.16,mat(0x6b6b6b,{roughness:1}),1.98);
-    const ember=new THREE.Mesh(new THREE.SphereGeometry(.78,20,12),new THREE.MeshStandardMaterial({color:0xff5a10,emissive:0xff3a00,emissiveIntensity:1.5}));ember.scale.set(1,1,.22);ember.position.set(0,.98,2.07);body.add(ember);
+    const ember=new THREE.Mesh(new THREE.SphereGeometry(.78,20,12),new QStd({color:0xff5a10,emissive:0xff3a00,emissiveIntensity:1.5}));ember.scale.set(1,1,.22);ember.position.set(0,.98,2.07);body.add(ember);
     addMesh(body,new THREE.CircleGeometry(.48,20),mat(0x111111),0,1.785,.15,-Math.PI/2);
     return{wheels:wheelSet(body,W4(.84,.42,1.3),.42,.3,0x15171c,gold?0xe0b44a:0xcfd5de),flameAt:[.98,-2.15],flameCol:gold?0xffd54a:0xff7a2a,perAt:[0,1.15,.15,.7],extra:{ember}};
   },
@@ -254,7 +254,7 @@ export const BUILD={
     box(body,1.7,.9,.45,lite,0,.88,2.1);box(body,1.5,.05,.05,yel,0,1.21,2.34);box(body,.08,.22,.04,yel,.5,1.1,2.35);
     for(const s of[-1,1]){box(body,.3,.7,1.2,lite,s*1.3,.85,0);
       const st=addMesh(body,new THREE.TorusGeometry(.55,.09,6,14,Math.PI),lite,s*.55,1.05,-1.92);st.rotation.set(0,Math.PI/2,-Math.PI/2);
-      addMesh(body,new THREE.PlaneGeometry(1.2,.6),new THREE.MeshStandardMaterial({map:leerTex,roughness:.7}),s*1.46,1.05,-.2,0,s*Math.PI/2);}
+      addMesh(body,new THREE.PlaneGeometry(1.2,.6),new QStd({map:leerTex,roughness:.7}),s*1.46,1.05,-.2,0,s*Math.PI/2);}
     addMesh(body,new THREE.CircleGeometry(.55,20),mat(0x0b0d12),0,1.96,-.2,-Math.PI/2);
     return{wheels:wheelSet(body,W4(1.15,.5,1.35),.5,.4,0x15171c,0xcfd5de),flameAt:[.9,-2.05],flameCol:0x9be15d,perAt:[0,1.35,-.2,.8]};
   },
@@ -270,8 +270,8 @@ export const BUILD={
     return{wheels:wheelSet(body,W4(.86,.45,1.15),.45,.36,0x111111,0xffffff),flameAt:[.8,-1.65],flameCol:0xff4a4a,perAt:[0,1.2,-.55,.88]};
   },
   feuerzeug(body){
-    const plast=new THREE.MeshStandardMaterial({color:0xff6a00,transparent:true,opacity:.62,roughness:.15});
-    const fuel=new THREE.MeshStandardMaterial({color:0xffc080,transparent:true,opacity:.5,roughness:.1});
+    const plast=new QStd({color:0xff6a00,transparent:true,opacity:.62,roughness:.15});
+    const fuel=new QStd({color:0xffc080,transparent:true,opacity:.5,roughness:.1});
     const metal=metalM(0xc9ced6,{roughness:.25});
     box(body,1.9,1.2,3.0,plast,0,1.0,-.5);
     sides(s=>decal(body,decalTex('13','ZAPP-GAS','#ffffff','#ff4a00'),1.3,.65,.96,1.0,-.5,s));box(body,1.6,.55,2.7,fuel,0,.72,-.5);box(body,1.95,1.25,1.0,metal,0,1.02,1.5);
@@ -341,7 +341,7 @@ export const BUILD={
     addMesh(body,new THREE.CylinderGeometry(.92,.92,.35,20),red,0,1.25,.3,Math.PI/2);
     addMesh(body,new THREE.CylinderGeometry(.92,.92,.35,20),red,0,1.25,-1.0,Math.PI/2);
     box(body,.9,.08,1.4,dk,0,2.14,-.4); /* Cockpit-Öffnung */
-    const glas=new THREE.MeshStandardMaterial({color:0x8fd0ff,emissive:0x1d5a8a,roughness:.1});
+    const glas=new QStd({color:0x8fd0ff,emissive:0x1d5a8a,roughness:.1});
     for(const s of[-1,1]){addMesh(body,new THREE.CylinderGeometry(.28,.28,.1,12),glas,s*.88,1.45,1.0,0,0,Math.PI/2);addMesh(body,new THREE.TorusGeometry(.28,.05,6,12),dk,s*.9,1.45,1.0,0,Math.PI/2,0);}
     for(const s of[-1,1])box(body,.8,.08,1.3,red,s*.95,1.25,-1.7);
     box(body,.08,.9,1.2,red,0,2.2,-1.7);
@@ -358,7 +358,7 @@ export const BUILD={
     box(body,2.2,.3,4.1,grn,0,.58,0);box(body,2.2,.3,4.1,wht,0,.88,0);box(body,2.2,.3,4.1,red,0,1.18,0);
     box(body,2.0,.3,1.5,wht,0,1.1,1.3,.16);box(body,2.0,.5,1.1,red,0,1.35,-1.5);
     box(body,.12,.45,.2,dm,.7,1.7,-1.85);box(body,.12,.45,.2,dm,-.7,1.7,-1.85);box(body,2.45,.1,.65,grn,0,1.95,-1.95,-.12);
-    box(body,1.9,.55,.06,new THREE.MeshStandardMaterial({color:0x9fd0ff,transparent:true,opacity:.35,roughness:.05}),0,1.5,.62,-.5);
+    box(body,1.9,.55,.06,new QStd({color:0x9fd0ff,transparent:true,opacity:.35,roughness:.05}),0,1.5,.62,-.5);
     const hl=new THREE.MeshBasicMaterial({color:0xfff6d0}),tl=new THREE.MeshBasicMaterial({color:0xff2a2a});
     for(const s of[-1,1]){box(body,.45,.14,.05,hl,s*.68,.8,2.06);box(body,.45,.12,.05,tl,s*.68,.85,-2.06);}
     return{wheels:wheelSet(body,W4(1.15,.58,1.35),.58,.48,0x15171c,0xcfd5de),flameAt:[.75,-2.35],flameCol:0x6fe08a,perAt:[0,.95,-.3,1]};
@@ -371,7 +371,7 @@ export const BUILD={
     box(body,3.0,.5,4.1,dk,0,.68,0);box(body,3.1,.14,4.1,org,0,.46,0);
     box(body,2.6,.25,1.6,dk,0,.98,1.3,.1);box(body,.8,.2,.9,org,0,1.15,1.0);
     box(body,2.4,.5,1.1,dk,0,1.1,-1.5);box(body,.35,.03,4.1,org,0,.94,0);
-    box(body,2.2,.5,.06,new THREE.MeshStandardMaterial({color:0x9fd0ff,transparent:true,opacity:.35,roughness:.05}),0,1.3,.55,-.5);
+    box(body,2.2,.5,.06,new QStd({color:0x9fd0ff,transparent:true,opacity:.35,roughness:.05}),0,1.3,.55,-.5);
     for(const sx of[-1,1])for(const sz of[-1,1])box(body,.62,.16,1.6,org,sx*1.62,1.0,sz*1.3);
     for(const s of[-1,1])box(body,.12,.55,.2,blk,s*1.0,1.5,-1.85);
     box(body,3.2,.1,.7,cf,0,1.8,-1.95,-.1);

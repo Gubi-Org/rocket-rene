@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import {IS_TOUCH} from './platform.js';
 import {$} from './util.js';
-import {qualityParams,setPlatform,onQualityChange,refreshAniso,setEnv,envCanvas} from './textures.js';
+import {qualityParams,setPlatform,onQualityChange,refreshAniso,setEnv,envCanvas,QStd} from './textures.js';
 
 /* ---------- Renderer ---------- */
 export const canvas=$('#c');
@@ -12,13 +12,15 @@ renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmic
 export const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x0a1230);scene.fog=new THREE.Fog(0x0a1230,400,1000); // Arena ca. 1,9× größer als vorher (Maßstab UU)
 export const camera=new THREE.PerspectiveCamera(80,1,.2,1800);
-/* Qualitätsstufe anwenden (wirkt sofort): Pixelratio, Größe und Ausschnitt der Schattenkarte, Anisotropie */
+let envTried=false; // Lack-Spiegelung schon gebaut (siehe ensureEnv am Ende)
+/* Qualitätsstufe anwenden (wirkt sofort): Pixelratio, Schatten an/aus, Größe und Ausschnitt der Schattenkarte, Anisotropie, Lack-Spiegelung */
 function applyQuality(){
   const p=qualityParams();
   renderer.setPixelRatio(Math.min(devicePixelRatio,p.pixelMax));
   SH=p.shadowHalf;const sc=sun.shadow.camera;sc.left=-SH;sc.right=SH;sc.top=SH;sc.bottom=-SH;sc.updateProjectionMatrix();
   if(SM!==p.shadowSize){SM=p.shadowSize;sun.shadow.mapSize.set(SM,SM);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
-  refreshAniso();
+  sun.castShadow=p.shadows; // niedrig: keine Schatten (spart auf dem iPad den ganzen Schattendurchgang)
+  ensureEnv();refreshAniso();
 }
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
@@ -46,13 +48,16 @@ export function cv(w,h,fn){const c=document.createElement('canvas');c.width=w;c.
 export const dotTex=cv(64,64,g=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.4,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);});
 
 /* Material- und Mesh-Helfer */
-export const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55},o));
+export const mat=(c,o={})=>new QStd(Object.assign({color:c,roughness:.55},o));
 export function addMesh(body,geo,m,x,y,z,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);body.add(o);return o;}
 
-/* Lack-Spiegelung: kleine Himmelskarte einmal in eine PMREM-Karte wandeln (nur ab Stufe mittel; scheitert das, bleibt der Lack ohne Spiegelung) */
-try{
-  if(qualityParams().env){
+/* Lack-Spiegelung: kleine Himmelskarte einmal in eine PMREM-Karte wandeln (nur ab Stufe mittel; scheitert das, bleibt der Lack ohne Spiegelung).
+   Wird beim Start und bei jedem Stufenwechsel geprüft: erst wenn die Stufe sie braucht, wird sie gebaut (setEnv schaltet die QStd-Materialien um). */
+function ensureEnv(){
+  if(envTried||!qualityParams().env)return;
+  envTried=true;
+  try{
     const ec=new THREE.CanvasTexture(envCanvas());ec.encoding=THREE.sRGBEncoding;ec.mapping=THREE.EquirectangularReflectionMapping;
     const pm=new THREE.PMREMGenerator(renderer),rt=pm.fromEquirectangular(ec);setEnv(rt.texture);pm.dispose();ec.dispose();
-  }
-}catch(e){setEnv(null);}
+  }catch(e){setEnv(null);}
+}
