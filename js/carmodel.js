@@ -211,7 +211,7 @@ const W4=(x,y,z)=>[[x,y,z],[-x,y,z],[x,y,-z],[-x,y,-z]];
 /* Texturen mit Zufall bzw. Schrift: erst nach dem Laden der Schriften bauen (initCarAssets) */
 let filterTex=null,leerTex=null,uhrTex=null;
 export function initCarAssets(){
-  filterTex=tex('filter',128,128,g=>{const r=lcg2(17);g.fillStyle='#cf8a3e';g.fillRect(0,0,128,128);speckle(g,128,128,500,r,['#a8662a','#e8b06a','#8a5220'],1.5,3.5,.4,.9);});
+  filterTex=tex('filter',128,128,g=>{const r=lcg(17);g.fillStyle='#cf8a3e';g.fillRect(0,0,128,128);speckle(g,128,128,500,r,['#a8662a','#e8b06a','#8a5220'],1.5,3.5,.4,.9);});
   uhrTex=tex('uhr',256,208,(g,w,h)=>{g.fillStyle='#b7d3a4';g.fillRect(0,0,w,h);g.fillStyle='#1c2a1a';g.font='italic 400 92px "Russo One", monospace';g.textAlign='center';g.textBaseline='middle';g.fillText('12:34',w/2,h/2-8);
     g.font='700 26px "Exo 2", sans-serif';g.fillText('ALARM  MON',w/2,h-28);g.fillRect(14,14,w-28,4);});
   leerTex=tex('leer',256,128,g=>{g.fillStyle='#f2c230';g.fillRect(0,0,256,128);g.fillStyle='#1b2130';g.font='900 italic 80px "Exo 2", sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('LEER',128,68);});
