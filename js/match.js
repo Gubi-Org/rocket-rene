@@ -45,6 +45,19 @@ function modelFor(c,s){
   }
   return buildModel(skin,drv,orange);
 }
+/* Online, laufendes Spiel: ein Platz bekommt einen anderen Spieler/Bot (neues Modell und Namensschild) bzw. ein Auto verschwindet (Platz leer) */
+export function reskinCar(c,s){
+  freeTag(c);
+  if(c!==rene&&c.model){disposeModel(c.model);c.model=null;}
+  c.model=modelFor(c,s);
+  refreshTags(cars);applyNames();
+}
+export function dropCar(c){
+  freeTag(c);
+  if(c!==rene&&c!==julius&&c.model){disposeModel(c.model);c.model=null;}
+  const i=cars.indexOf(c);if(i>=0)cars.splice(i,1);
+  applyNames();
+}
 /* Menü-Hintergrund: Spieler-Bot (rene) gegen julius (Sigma-Bot) */
 export function toMenuCars(){
   freeMatchCars();
@@ -101,9 +114,10 @@ export function tickClock(dt){
   if(G.state==='goal'){G.goalT-=dt;if(G.goalT<2.9)G.timeScale=1;if(G.goalT<=0)afterGoal();}
 }
 export function endMatch(){
-  G.state='end';const w=G.score[0]>G.score[1]?0:1,me=localCar(),mine=cars.includes(me)&&me.pid===getLocalPid();
+  G.state='end';$('#pause').classList.add('hidden');{const ag=$('#again');if(ag)ag.textContent=G.net&&G.net.role==='client'?'Nochmal wünschen':'Nochmal';}
+  const w=G.score[0]>G.score[1]?0:1,me=localCar(),mine=cars.includes(me)&&me.pid===getLocalPid();
   /* Fortschritt nur für den lokalen Spieler; "Gewinne auf Profi" zählt bei Sieg mit mindestens einem Bot im Gegnerteam */
-  if(mine){prog.matches++;prog.goals+=me.goals;prog.touches+=me.touches;prog.demos+=me.demos;
+  if(mine){prog.matches++;if(G.net)prog.onlineMatches++;prog.goals+=me.goals;prog.touches+=me.touches;prog.demos+=me.demos;
     if(me.team===w){prog.wins++;if(G.diff==='profi'&&cars.some(c=>c.team!==me.team&&c.isBot))prog.proWins++;}saveProg();}
   const fresh=SKINS.filter(s=>unlocked(s)&&!G.unlockedBefore.includes(s.id));
   const einzel=cars.filter(c=>c.team===0).length===1&&cars.filter(c=>c.team===1).length===1;
@@ -117,6 +131,10 @@ export function endMatch(){
   setTimeout(()=>{if(G.state==='end'){$('#end').classList.remove('hidden');if(fresh.length&&mine)sfx.unlock();}},1200);
 }
 export function toMenu(){G.state='menu';hideScreens();hud.classList.add('hidden');setBoard(false);$('#menu').classList.remove('hidden');toMenuCars();updMenuLabel();resetKick();G.timeScale=1;}
-export function togglePause(){if(['play','countdown','goal'].includes(G.state)){G.prevState=G.state;G.state='paused';$('#pause').classList.remove('hidden');}else if(G.state==='paused'){G.state=G.prevState;$('#pause').classList.add('hidden');}}
+/* Online läuft das Spiel weiter: "Pause" zeigt nur das Menü (der Host würde sonst für alle anhalten) */
+export function togglePause(){
+  if(G.net){if(!['play','countdown','goal'].includes(G.state))return;$('#pause').classList.toggle('hidden');return;}
+  if(['play','countdown','goal'].includes(G.state)){G.prevState=G.state;G.state='paused';$('#pause').classList.remove('hidden');}else if(G.state==='paused'){G.state=G.prevState;$('#pause').classList.add('hidden');}
+}
 /* Garage öffnen (die Garage-Anzeige selbst liegt in ui.js); nach einem Spiel zuerst wieder die Menü-Autos */
 export function openGarage(){initAudio();if(!G.inMenuCars)toMenuCars();G.state='garage';hideScreens();hud.classList.add('hidden');$('#garage').classList.remove('hidden');G.gIdx=Math.max(0,SKINS.findIndex(s=>s.id===prog.skin));showSkin();}

@@ -1,7 +1,7 @@
 import {IS_TOUCH} from './platform.js';
 import {$} from './util.js';
 import {G} from './state.js';
-import {localCar} from './car.js';
+import {localCar,getLocalPid} from './car.js';
 import {toggleMute} from './audio.js';
 import {chat,hintEl,exportOpen,closeExport,toast,setBoard} from './ui.js';
 import {driverById} from './config/drivers.js';
@@ -29,7 +29,11 @@ const CHAT_STATES=['play','goal','countdown'];
 export function sendQuick(i){
   if(!CHAT_STATES.includes(G.state)||G.chatCd>0)return false;
   const me=localCar(),d=driverById(me.driver),q=d.quickChats[i];if(!q)return false;
-  chat(d.name,q.text,d.farbe);playEmote(me,q.anim,1.8);G.chatCd=1.2;return true;
+  /* Online-Client: nur anfragen; Text, Animation und Cooldown kommen vom Host (Ereignis 'chat' an alle, auch an mich) */
+  if(G.net&&G.net.role==='client'){if(!me||me.pid!==getLocalPid())return false;G.net.sendChat(i);G.chatCd=1.2;return true;}
+  chat(me.name||d.name,q.text,d.farbe);playEmote(me,q.anim,1.8);G.chatCd=1.2;
+  if(G.net&&G.net.localChat)G.net.localChat(i); /* Host: an alle weitergeben */
+  return true;
 }
 /* Touch-Menü für Quick Chat */
 const chatMenu=$('#chatMenu');let chatMenuT=0;
