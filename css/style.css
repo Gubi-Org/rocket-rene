@@ -233,7 +233,7 @@ body.padmode .tile.sel .ab,body.padmode .tile:focus .ab{display:grid}
 .avatar{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;font:400 24px/1 "Russo One",sans-serif;font-style:italic;box-shadow:0 0 0 3px var(--dc,#fff)}
 .wTx{display:flex;flex-direction:column;min-width:0}
 .wTx b{font:900 italic 22px/1.15 "Exo 2",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wTx small{font:700 italic 13px/1.2 "Exo 2",sans-serif;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wTx small{display:block;min-height:1.2em;font:700 italic 13px/1.2 "Exo 2",sans-serif;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stack{display:flex;flex-direction:column;gap:6px;margin-top:18px}
 .menuCard{width:min(380px,100%);padding:26px}
 .menuCard h2{margin:0;text-transform:uppercase}

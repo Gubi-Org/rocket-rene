@@ -163,23 +163,26 @@ function readHole(dt){
   if(!holeDirty&&holeAge<.6)return;
   holeDirty=false;holeAge=0;
   const W=innerWidth,H=innerHeight;let r=null;
-  if(holeEl){const b=holeEl.getBoundingClientRect();if(b.width>40&&b.height>40)r={w:b.width,h:b.height,cx:b.left+b.width/2,cy:Math.max(H*.12,Math.min(H*.9,b.top+b.height/2))};}
+  if(holeEl){const b=holeEl.getBoundingClientRect();/* Nur ein sinnvolles Loch zählt (Größe und Lage im Bild); sonst die ganze Fläche statt eines leeren Ausschnitts */
+    const ok=b.width>120&&b.height>120&&b.right>0&&b.bottom>0&&b.left<W&&b.top<H&&isFinite(b.left+b.top);
+    if(ok)r={w:Math.min(b.width,W),h:Math.min(b.height,H),cx:Math.max(W*.15,Math.min(W*.9,b.left+b.width/2)),cy:Math.max(H*.12,Math.min(H*.9,b.top+b.height/2))};}
   holeRect=r||{w:W,h:H,cx:W/2,cy:H/2};
 }
 /* Kamera: Abstand so, dass alle Figuren in das freie Rechteck passen; der Bildausschnitt wird dorthin verschoben (setViewOffset) */
 function frameCamera(dt){
   const W=innerWidth,H=innerHeight,b=layoutBounds(layout);
   const tight=mode!=='team';
-  const worldW=Math.max(tight?8.4:11,(b.maxX-b.minX)+7),worldH=(tight?5.2:5.6)+(b.rows-1)*2.2;
+  const worldW=Math.max(tight?6.4:11,(b.maxX-b.minX)+7),worldH=(tight?4.4:5.6)+(b.rows-1)*2.2;
   const tanH=Math.tan(FOV*Math.PI/360);
-  const ppu=Math.min(holeRect.w*.94/worldW,holeRect.h*.94/worldH,H/(2*tanH*(tight?12:17)));
+  const ppu=Math.min(holeRect.w*.94/worldW,holeRect.h*.94/worldH,H/(2*tanH*(tight?8.5:17)));
   const d=H/(2*tanH*ppu);
   const k=snap?1:1-Math.exp(-5*dt);
   camD+=(d-camD)*k;camX+=(b.cx-camX)*k;
   const sway=calm()?0:Math.sin(t*.22)*.1;
-  const midY=1.9+(b.rows-1)*.3,zc=b.rows>1?-2.4:0;
+  const midY=(tight?1.3:1.9)+(b.rows-1)*.3,zc=b.rows>1?-2.4:0;
+  const az=sway+(tight?-.32:0); /* Start und Garage: leichter Blick von schräg vorne */
   camera.up.set(0,1,0);
-  camera.position.set(camX+Math.sin(sway)*camD,midY+camD*.07+.8,zc+Math.cos(sway)*camD);
+  camera.position.set(camX+Math.sin(az)*camD,midY+camD*(tight?.03:.07)+(tight?.35:.8),zc+Math.cos(az)*camD);
   camera.lookAt(camX,midY,zc);
   camera.fov=FOV;
   const tx=W/2-holeRect.cx,ty=H/2-holeRect.cy;
@@ -196,6 +199,7 @@ function animate(dt){
     else{inst.x=inst.tx;inst.z=inst.tz;inst.yaw=inst.tyaw;}
     inst.g.position.set(inst.x,0,inst.z);
     const f=inst.fig,ph=inst.ph;
+    if(inst.tag)inst.tag.visible=mode==='team'; /* Name steht auf Start und Garage in der Spielerkarte bzw. im Feld */
     if(inst.car)inst.car.rotation.y=mode==='garage'&&!still?inst.yaw+t*.5:inst.yaw+(still?0:Math.sin(t*.45+ph)*.16);
     if(f){
       const per=f.per;
