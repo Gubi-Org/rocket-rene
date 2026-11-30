@@ -8,14 +8,25 @@
    Erlaubte Werte
    - farbe:        Namens- und Chatfarbe, z. B. '#9fd0ff'
    - look.haut:    Hautfarbe, Zahl wie 0xe6b592
+   - look.statur:  'normal' (Standard) | 'breit' (breiterer Oberkörper, kräftigere Arme)
    - look.haare:   Haarfarbe (auch die Augenbrauen)
    - look.frisur:  'kurz' | 'locken' | 'stachelig' | 'seitenscheitel' | 'glatze' | 'lang'
+                  | 'mittelscheitel' (Haare nach beiden Seiten gescheitelt)
+                  | 'wuschel' (sehr unordentlich, abstehende Büschel)
+                  | 'wellig' (lockig bis stark wellig, volles Haar)
    - look.oberteil:      Farbe des Oberteils
-   - look.oberteilArt:   'hoodie' | 'tshirt' | 'jacke'
+   - look.oberteilArt:   'hoodie' | 'tshirt' | 'jacke' | 'hemd' (Kragen + Knopfleiste)
    - look.kordeln:       true/false, weiße Kordeln (nur beim Hoodie sichtbar)
    - look.groesse:       Größe der Figur, 1 = normal, 0.82 = klein, 1.15 = groß
-   - look.accessoire:    'zigarette' | 'cap' | 'brille' | 'sonnenbrille' | 'kopfhoerer' | 'keins'
+   - look.accessoire:    ein Name oder eine Liste von Namen, z. B. ['brille-eckig','uhr']:
+                         'zigarette' | 'cap' | 'brille' (rund) | 'brille-eckig' (viereckig, gut sichtbar)
+                         | 'sonnenbrille' | 'kopfhoerer' | 'uhr' (billige Digitaluhr am linken Handgelenk)
+                         | 'handy' (rotes Smartphone in der rechten Hand, wird beim Armheben gezeigt)
+                         | 'laptop' (unter dem linken Arm) | 'keins'
+   - look.joint:         true/false, dicker Joint im Mundwinkel mit leichtem Rauch. Eigener Schalter,
+                         unabhängig vom Accessoire: zum Entfernen einfach auf false setzen (oder die Zeile löschen).
    - look.akzent:        optionale Zweitfarbe (Cap, Reißverschluss, Kopfhörer, Brille)
+   - // TODO im Code = Wert wurde nicht angegeben, nur ein Platzhalter
    - quickChats:   genau 4 Einträge (Taste 1-4, Steuerkreuz, Touch-Menü).
                    {text:'...', anim:'name'}  anim ist optional.
    - jubel / frust: {anim:'name', spruch:'...'}  spruch ist ein Text oder eine Liste
@@ -27,7 +38,8 @@
    ====================================================================== */
 export const DRIVERS=[
   { id:'rene', name:'René', farbe:'#9fd0ff',
-    look:{ haut:0xe6b592, haare:0x2a1a10, frisur:'locken', oberteil:0x17171b, oberteilArt:'hoodie', kordeln:true, groesse:0.82, accessoire:'zigarette' },
+    /* haut 0xe1ad8a = ein ganz kleines bisschen brauner als vorher (0xe6b592) */
+    look:{ haut:0xe1ad8a, haare:0x2a1a10, frisur:'locken', oberteil:0x17171b, oberteilArt:'hoodie', kordeln:true, groesse:0.82, accessoire:'zigarette' },
     quickChats:[
       {text:'Keine Ahnung.', anim:'schulterzucken'},
       {text:'Hab meine Sachen vergessen.'},
@@ -35,55 +47,69 @@ export const DRIVERS=[
       {text:'Was für ein Save!'}
     ],
     jubel:{anim:'arme-hoch', spruch:'Sauber, das war Absicht.'},
-    frust:{anim:'schulterzucken', spruch:'Keine Ahnung.'} },
+    frust:{anim:'schulterzucken', spruch:['Keine Ahnung.','Das wars, Raucherpause.']} },
 
-  /* Platzhalter-Look: weißer Hoodie, brauner Seitenscheitel, Brille */
+  /* Angegeben: weiße Haut, Brille, sehr wuselige blonde Haare, Laptop unter dem Arm, Joint, Größe normal */
   { id:'julius', name:'Julius', farbe:'#ffb36b',
-    look:{ haut:0xe9bb98, haare:0x6b4a2b, frisur:'seitenscheitel', oberteil:0xf0f0f0, oberteilArt:'hoodie', kordeln:false, groesse:1.0, accessoire:'brille', akzent:0x222831 },
+    /* haut 0xf0d3bf = weiß/hell; haare 0xe3c068 = blond */
+    look:{ haut:0xf0d3bf, haare:0xe3c068, frisur:'wuschel',
+      oberteil:0xf0f0f0, oberteilArt:'hoodie', kordeln:false, /* TODO: Oberteil nicht angegeben (Platzhalter: weißer Hoodie) */
+      groesse:1.0, accessoire:['brille','laptop'], akzent:0x222831,
+      joint:true /* dicker Joint im Mundwinkel mit leichtem Rauch; zum Entfernen auf false setzen */ },
     quickChats:[
-      {text:'Berechnet.'},
-      {text:'Gutes Spiel!', anim:'winken'},
-      {text:'Ich hol mir kurz einen Kaffee.'},
-      {text:'Nicht schlecht.'}
+      {text:'Chochochocho!'},
+      {text:'Moment, Laptop ist leer.'},
+      {text:'Kurz nachdenken.'},
+      {text:'Gut gespielt.'}
     ],
-    jubel:{anim:'winken', spruch:['Berechnet.','Was für ein Schuss!','Zu einfach.']},
-    frust:{anim:'facepalm', spruch:['Schöner Schuss!','Glück gehabt.','Nochmal!','Okay, okay.']} },
+    jubel:{anim:'tanzen', spruch:'Chochochocho!'},
+    frust:{anim:'kopfschuetteln', spruch:'Kurz nachdenken.'} /* TODO: Frust-Spruch nicht angegeben (Platzhalter aus den Quick Chats) */ },
 
-  /* Platzhalter-Look: rote Jacke, blonde Stachelhaare, Sonnenbrille, etwas größer */
+  /* Angegeben: helle Haut, viereckige Brille, Hemd, billige Digitaluhr, Mittelscheitel, braune Haare, Größe normal */
   { id:'tristan', name:'Tristan', farbe:'#ff9a8a',
-    look:{ haut:0xe9bb98, haare:0xd9a441, frisur:'stachelig', oberteil:0xc0392b, oberteilArt:'jacke', kordeln:false, groesse:1.08, accessoire:'sonnenbrille', akzent:0xf2f2f2 },
+    /* haut 0xf3d9c8 = "basic weiß" (hell); haare 0x5a3a22 = braun */
+    look:{ haut:0xf3d9c8, haare:0x5a3a22, frisur:'mittelscheitel',
+      oberteil:0x7f9fc4, oberteilArt:'hemd', kordeln:false, /* TODO: Hemd-Farbe nicht angegeben (Platzhalter: helles Blau) */
+      groesse:1.0, accessoire:['brille-eckig','uhr'], akzent:0x111111 },
     quickChats:[
-      {text:'Das war knapp!', anim:'kopfschuetteln'},
-      {text:'Alles unter Kontrolle.'},
-      {text:'Wer hat den Ball bestellt?'},
-      {text:'Gleich geht es richtig los!', anim:'arme-hoch'}
+      {text:'Hemd sitzt, Ball sitzt.'},
+      {text:'Das war knapp.'},
+      {text:'Nice.'},
+      {text:'Mein Fehler.'}
     ],
-    jubel:{anim:'tanzen', spruch:'Das gibt Applaus!'},
-    frust:{anim:'kopfschuetteln', spruch:'Der Ball hat gewackelt.'} },
+    jubel:{anim:'winken', spruch:'Nice.'}, /* TODO: Jubel-Spruch nicht angegeben (Platzhalter aus den Quick Chats) */
+    frust:{anim:'facepalm', spruch:'Mein Fehler.'} /* TODO: Frust-Spruch nicht angegeben (Platzhalter aus den Quick Chats) */ },
 
-  /* Platzhalter-Look: gelbes T-Shirt, lange rotbraune Haare, Kopfhörer, etwas kleiner */
+  /* Angegeben: breite Statur, lockige bis stark wellige braune Haare, weiße Haut, Größe normal */
   { id:'ben', name:'Ben', farbe:'#ffd75e',
-    look:{ haut:0xe9bb98, haare:0x8a3a1a, frisur:'lang', oberteil:0xf2c230, oberteilArt:'tshirt', kordeln:false, groesse:0.95, accessoire:'kopfhoerer', akzent:0x2b2f3a },
+    /* haut 0xefd0ba = weiß/hell; haare 0x6b4423 = braun */
+    look:{ haut:0xefd0ba, haare:0x6b4423, frisur:'wellig', statur:'breit',
+      oberteil:0xf2c230, oberteilArt:'tshirt', kordeln:false, /* TODO: Oberteil nicht angegeben (Platzhalter: gelbes T-Shirt) */
+      groesse:1.0, accessoire:'keins' /* TODO: Accessoire nicht angegeben */ },
     quickChats:[
-      {text:'Ich bin schon da!'},
-      {text:'Moment, die Kopfhörer sitzen schief.', anim:'kopfschuetteln'},
-      {text:'Passt schon.', anim:'schulterzucken'},
-      {text:'Guter Ball!'}
+      {text:'Läuft.'},
+      {text:'Das war knapp.'},
+      {text:'Nochmal!'},
+      {text:'Gute Verteidigung.'}
     ],
-    jubel:{anim:'arme-hoch', spruch:'Und das mit Musik im Ohr!'},
-    frust:{anim:'facepalm', spruch:'Das war nicht der Beat.'} },
+    jubel:{anim:'arme-hoch', spruch:'Läuft.'}, /* TODO: Jubel-Spruch nicht angegeben (Platzhalter aus den Quick Chats) */
+    frust:{anim:'facepalm', spruch:'Nochmal!'} /* TODO: Frust-Spruch nicht angegeben (Platzhalter aus den Quick Chats) */ },
 
-  /* Platzhalter-Look: türkiser Hoodie, Glatze mit roter Cap, groß */
+  /* Angegeben: olivfarbene bis leicht gebräunte Haut, schwarzer Mittelscheitel, rotes Smartphone, rollt die R's, sehr groß */
   { id:'raul', name:'Raúl', farbe:'#7fe3d6',
-    look:{ haut:0xe9bb98, haare:0x1a1a1a, frisur:'glatze', oberteil:0x1aa6a6, oberteilArt:'hoodie', kordeln:false, groesse:1.15, accessoire:'cap', akzent:0xd7263d },
+    /* haut 0xc29a6e = olivfarben bis leicht gebräunt; haare 0x111111 = schwarz */
+    look:{ haut:0xc29a6e, haare:0x111111, frisur:'mittelscheitel',
+      oberteil:0x1a1d24, oberteilArt:'hoodie', kordeln:false, /* TODO: Oberteil nicht angegeben (Platzhalter: dunkler Hoodie) */
+      /* Besitzer: "normal" und "riesengroß" – bei Bedarf auf 1.0 stellen */
+      groesse:1.35, accessoire:'handy' },
     quickChats:[
-      {text:'Vamos!', anim:'arme-hoch'},
-      {text:'Ganz ruhig bleiben.'},
-      {text:'Das hab ich so geplant.', anim:'winken'},
-      {text:'Nächstes Mal klappt es.'}
+      {text:'Rrrrrichtig gut!'},
+      {text:'Rrrrrrrr, Torrrr!'},
+      {text:'Was für ein Rrrrrettungsschuss!'},
+      {text:'Rrrrrunde gehört mir.'}
     ],
-    jubel:{anim:'winken', spruch:'Vamos!'},
-    frust:{anim:'kopfschuetteln', spruch:'Ay, nicht schon wieder.'} }
+    jubel:{anim:'arme-hoch', spruch:'Rrrrrichtig!'}, /* zeigt dabei das Handy hoch */
+    frust:{anim:'schulterzucken'} /* TODO: Frust-Spruch nicht angegeben (bisher kein Spruch) */ }
 ];
 export const driverById=id=>DRIVERS.find(d=>d.id===id)||DRIVERS[0];
 export const isDriverId=id=>DRIVERS.some(d=>d.id===id);

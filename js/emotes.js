@@ -5,6 +5,7 @@
    Armwerte: [Drehung nach vorn (x), Drehung zur Seite (z)], Arm 0 = links, Arm 1 = rechts.
    Grundpose: beide Arme nach vorn am Lenkrad. */
 const GRUND=-1.15;
+export const PHONE_REST=-1.8; /* Handy-Neigung relativ zum Arm in Ruhe (Raúl, siehe carmodel.js) */
 const pose=()=>({arm:[[GRUND,0],[GRUND,0]],hx:0,hy:0,hz:0,hdy:0});
 
 export const EMOTES={
@@ -36,5 +37,8 @@ export function updEmote(c,per,dt,clock){
   o.arm[0][0]=o.arm[1][0]=GRUND;o.arm[0][1]=o.arm[1][1]=0;o.hx=o.hy=o.hz=o.hdy=0;
   if(k>0)EMOTES[e.name](clock,o);
   per.arms.forEach((a,i)=>{a.rotation.x=GRUND+(o.arm[i][0]-GRUND)*k;a.rotation.z=o.arm[i][1]*k;});
+  /* Handy (nur Raúl): in Ruhe zeigt der Bildschirm zum Fahrer; je höher der rechte Arm, desto mehr dreht es sich
+     in Armrichtung und zeigt die Rückseite (Kamera-Block) nach hinten, also beim Jubel "Handy hochhalten" */
+  if(per.phone){const up=Math.max(0,Math.min(1,per.arms[1].rotation.z/1.5));per.phone.rotation.x=PHONE_REST*(1-up);per.phone.rotation.y=Math.PI*(1-up);}
   per.headG.rotation.y=per.lookY+o.hy*k;per.headG.rotation.z=o.hz*k;per.headG.rotation.x=o.hx*k;per.headG.position.y=1.48+o.hdy*k;
 }

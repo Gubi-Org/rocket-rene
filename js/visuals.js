@@ -24,7 +24,7 @@ export function visuals(dt){
     m.root.position.copy(c.pos);m.root.quaternion.copy(c.vq);
     const sp=c.vel.length();
     c.spin+=(c.onSurf?c.fs:sp*.5)*dt/m.wheelR; /* Weg / Radradius */
-    for(const w of m.wheels){w.spin.rotation.x=c.spin;if(w.front)w.w.rotation.y=c.onSurf?-inp.steer*.42:0;}
+    for(const w of m.wheels){w.spin.rotation.x=c.spin*(w.k||1);if(w.front)w.w.rotation.y=c.onSurf?-inp.steer*.42:0;}
     c.squash*=Math.exp(-8*dt);
     m.body.scale.set(1+c.squash*.15,1-c.squash*.35,1+c.squash*.1);
     m.body.rotation.z+=((c.onSurf?-inp.steer*Math.min(sp/MAXSPD,1)*.07:0)-m.body.rotation.z)*Math.min(1,dt*8);
@@ -44,6 +44,8 @@ export function visuals(dt){
     updEmote(c,m.per,dt,clock); /* Arme und Kopf, siehe emotes.js */
     if(m.per.tip){c.smokeT-=dt;m.per.tip.material.color.setHSL(.05,1,.45+Math.sin(clock*3)*.1);
       if(c.smokeT<=0){c.smokeT=.09;m.per.tip.getWorldPosition(tA);emitPart(tA,V(rnd(-.3,.3),rnd(1,1.6),rnd(-.3,.3)).multiplyScalar(K),rnd(1.2,1.8),.25*K,1.5*K,0xcfd3da,.42,false,.3,.8);}}
+    if(m.per.jointTip){m.per.jointT=(m.per.jointT||0)-dt;m.per.jointTip.material.color.setHSL(.05,1,.45+Math.sin(clock*2.4)*.1); /* Joint: eigene, schwächere Rauchquelle */
+      if(m.per.jointT<=0){m.per.jointT=.17;m.per.jointTip.getWorldPosition(tA);emitPart(tA,V(rnd(-.25,.25),rnd(.8,1.3),rnd(-.25,.25)).multiplyScalar(K),rnd(1.3,2),.22*K,1.4*K,0xe6e8ec,.3,false,.3,.8);}}
     if(tags[c.team]){tags[c.team].visible=G.state==='menu'||(c!==rene&&G.state!=='garage');upOf(c,tB);tags[c.team].position.copy(c.pos).addScaledVector(tB,TAGH);}
   }
   ball.mesh.position.copy(ball.pos);
