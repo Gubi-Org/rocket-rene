@@ -20,10 +20,15 @@ function frisur(headG,M,art,hairCol){
     const list=[[0,0],[.62,.3],[.62,1.35],[.62,2.4],[.62,3.45],[.62,4.5],[.62,5.55],[1.05,.9],[1.05,2.9],[1.05,4.3]];
     for(const [ph,th] of list){d.set(Math.sin(ph)*Math.cos(th),Math.cos(ph),Math.sin(ph)*Math.sin(th));const c=new THREE.Mesh(cg,hm);c.position.copy(d).multiplyScalar(.6);c.position.y+=.04;c.quaternion.setFromUnitVectors(UP,d);headG.add(c);}}
   else if(art==='seitenscheitel'){kappe(.1);const f=new THREE.Mesh(new THREE.BoxGeometry(.58,.16,.2),hm);f.position.set(-.16,.34,.43);f.rotation.set(-.35,0,.3);headG.add(f);}
-  else if(art==='mittelscheitel'){kappe();
-    /* zwei Haarvorhänge, die in der Mitte der Stirn auseinanderfallen, dazu Strähnen an den Schläfen */
-    for(const sd of[-1,1]){const f=new THREE.Mesh(new THREE.BoxGeometry(.4,.15,.2),hm);f.position.set(sd*.2,.35,.43);f.rotation.set(-.35,0,-sd*.45);headG.add(f);
-      const t=new THREE.Mesh(new THREE.BoxGeometry(.12,.34,.32),hm);t.position.set(sd*.5,.12,.18);t.rotation.z=sd*.1;headG.add(t);}}
+  else if(art==='mittelscheitel'){
+    /* Zwei anliegende Kugelschalen (links/rechts) mit schmaler Scheitel-Lücke in der Mitte, dazu je eine abgeflachte Strähne,
+       die von der Mitte der Stirn schräg zur Schläfe fällt. Beide Augen und Augenbrauen bleiben frei. DoubleSide: die Schnittkante zeigt keine Innenseite */
+    const hs=new THREE.MeshStandardMaterial({color:hairCol,roughness:.7,side:THREE.DoubleSide}),g=.07;
+    for(const sd of[-1,1]){
+      const h=new THREE.Mesh(new THREE.SphereGeometry(.6,16,10,sd>0?Math.PI/2+g:-Math.PI/2+g,Math.PI-2*g,0,Math.PI*.42),hs);
+      h.rotation.x=-.3;h.position.y=.04;headG.add(h);
+      const f=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),hs);f.scale.set(.27,.09,.17);f.position.set(sd*.22,.37,.38);f.rotation.set(-.4,0,-sd*.5);headG.add(f);
+      const t=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),hs);t.scale.set(.08,.2,.17);t.position.set(sd*.5,.14,.12);t.rotation.z=sd*.12;headG.add(t);}}
   else if(art==='wuschel'){kappe();
     /* viele abstehende Büschel in zwei Blondtönen, in alle Richtungen verdreht */
     const R=lcg(7),hm2=M(new THREE.Color(hairCol).offsetHSL(0,0,.07).getHex()),bg=new THREE.BoxGeometry(.13,.4,.13),d=new THREE.Vector3();
@@ -62,12 +67,14 @@ export function person(look){
     const kb=new THREE.Mesh(new THREE.TorusGeometry(.4,.07,6,12),M(hell));kb.rotation.x=Math.PI/2;kb.position.y=.97;kb.scale.set(1,1.05,.6);g.add(kb);
     const leiste=new THREE.Mesh(new THREE.BoxGeometry(.12,.86,.03),M(hell));leiste.position.set(0,.5,.555);leiste.rotation.x=-.126;g.add(leiste);
     for(let i=0;i<5;i++){const kn=new THREE.Mesh(new THREE.SphereGeometry(.035,6,4),M(0xf4f4f0));const y=.88-i*.17;kn.position.set(0,y,.585-(y-.5)*.13);g.add(kn);}}
+  /* Mittelscheitel: Haarfarbe als sRGB-Wert angeben (r128 liest Hex sonst als linear; dunkle Haare wirkten grau, Braun beige) */
+  const haarCol=L.frisur==='mittelscheitel'?new THREE.Color(L.haare).convertSRGBToLinear().getHex():L.haare;
   const headG=new THREE.Group();headG.position.y=1.48;g.add(headG);
   headG.add(new THREE.Mesh(new THREE.SphereGeometry(.56,24,18),M(L.haut)));
   for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),M(0x111111));e.position.set(s*.2,.06,.51);headG.add(e);
-    const b=new THREE.Mesh(new THREE.BoxGeometry(.2,.04,.04),M(L.haare));b.position.set(s*.2,.2,.5);b.rotation.z=-s*.15;headG.add(b);}
+    const b=new THREE.Mesh(new THREE.BoxGeometry(.2,.04,.04),M(haarCol));b.position.set(s*.2,.2,.5);b.rotation.z=-s*.15;headG.add(b);}
   const mouth=new THREE.Mesh(new THREE.BoxGeometry(.18,.04,.04),M(0x6a2f25));mouth.position.set(.05,-.2,.53);headG.add(mouth);
-  frisur(headG,M,FRISUREN.includes(L.frisur)?L.frisur:'kurz',L.haare);
+  frisur(headG,M,FRISUREN.includes(L.frisur)?L.frisur:'kurz',haarCol);
   const arms=[];
   for(const s of[-1,1]){const p=new THREE.Group();p.position.set(s*ARMX,.85,0);if(breit)p.scale.set(1.25,1,1.25);
     if(art==='tshirt'){const a=new THREE.Mesh(new THREE.CylinderGeometry(.13,.125,.3,8),M(L.oberteil));a.position.y=-.15;p.add(a);const u=new THREE.Mesh(new THREE.CylinderGeometry(.115,.1,.5,8),M(L.haut));u.position.y=-.5;p.add(u);}

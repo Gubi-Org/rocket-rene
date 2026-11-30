@@ -94,7 +94,8 @@ export function buildArena(){
     const gp=[];for(let i=0;i<shellData.pos.length;i+=3)gp.push(shellData.pos[i],shellData.pos[i+1],sz*shellData.pos[i+2]);
     const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(gp,3));gg.setAttribute('uv',new THREE.Float32BufferAttribute(shellData.uv,2));
     gg.setIndex([...shellData.floor,...shellData.net]);gg.addGroup(0,shellData.floor.length,0);gg.addGroup(shellData.floor.length,shellData.net.length,1);gg.computeVertexNormals();
-    const fm=new THREE.MeshStandardMaterial({color:col,roughness:.9,emissive:col,emissiveIntensity:.12,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    /* Orange: in three r128 sind Hex-Werte linear und ACES hellt Orange zu Sand auf, daher dunkleres, gesättigteres Orange */
+    const fm=new THREE.MeshStandardMaterial({color:sz>0?0xe03c00:col,roughness:.9,emissive:sz>0?0xff3c00:col,emissiveIntensity:.12,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
     const gm2=new THREE.Mesh(gg,[fm,nm]);gm2.receiveShadow=true;scene.add(gm2);
     add(new THREE.PlaneGeometry(2*GW,B-GZ0),fm,0,.04,sz*(GZ0+B)/2,-Math.PI/2).receiveShadow=true;  // Boden vor der Torlinie (Rampe aufgeschnitten)
     add(new THREE.PlaneGeometry(2*GW,1),new THREE.MeshBasicMaterial({color:col}),0,.08,sz*B,-Math.PI/2);

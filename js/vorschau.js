@@ -51,7 +51,30 @@ function skinKachel(s,idx){
   fuss.append(el('h3','',s.name),el('p','',s.desc),el('div','req',s.req||''));
   k.append(view,fuss);document.getElementById('skins').append(k);
   const car={emote:neuerEmote()};
-  kacheln.push({view,sc,cam,tick:(t,dt)=>{m.root.rotation.y=t*.45+idx;updEmote(car,m.per,dt,t);}});
+  /* Die Uhr trägt Ziffern auf dem Display: sie schwingt um die Rückansicht (Blick des Fahrers), damit man sie lesen kann */
+  const drehung=t=>s.id==='uhr'?Math.PI+Math.sin(t*.5)*.7:t*.45+idx;
+  kacheln.push({view,sc,cam,tick:(t,dt)=>{m.root.rotation.y=drehung(t);updEmote(car,m.per,dt,t);}});
+}
+
+/* Größenvergleich: alle Fahrer stehend nebeneinander, ohne Auto. Jede Figur kommt mit genau dem Maßstab aus dem Auto-Modell (wie im Spiel). */
+function vergleichKachel(){
+  const sc=szene(),figuren=[];
+  for(const d of DRIVERS){const m=buildModel('standard',d.id);const g=m.per.g;m.root.removeFromParent();g.position.set(0,0,0);g.rotation.set(0,0,0);sc.add(g);
+    g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(g);figuren.push({d,g,b,w:b.max.x-b.min.x,h:b.max.y-b.min.y});}
+  const gap=Math.max(...figuren.map(f=>f.w))*1.25,hm=Math.max(...figuren.map(f=>f.h)),n=figuren.length,breite=gap*(n-1);
+  figuren.forEach((f,i)=>{f.g.position.set(-breite/2+i*gap,-f.b.min.y,0);f.x=f.g.position.x;});
+  sc.children.find(o=>o.geometry&&o.geometry.type==='CircleGeometry').visible=false;
+  const boden=new THREE.Mesh(new THREE.PlaneGeometry(breite+gap*2,gap*1.6),new THREE.MeshStandardMaterial({color:0x16224a,roughness:.9}));
+  boden.rotation.x=-Math.PI/2;boden.position.y=-.01;sc.add(boden);
+  const ASP=16/6,fov=30,t=Math.tan(fov*Math.PI/360),cam=new THREE.PerspectiveCamera(fov,ASP,.05,80);
+  const dist=Math.max((breite/2+gap*.6)/(t*ASP),(hm/2*1.25)/t);cam.position.set(0,hm*.5,dist);cam.lookAt(0,hm*.45,0);cam.updateMatrixWorld(true);
+  const k=el('div','kachel breit'),view=el('div','view breitview'),fuss=el('div','fuss');
+  fuss.append(el('h3','','Größenvergleich'),el('p','','Alle Fahrer stehend im Maßstab des Spiels: René klein, Raúl sehr groß, Ben breit.'));
+  k.append(view,fuss);document.getElementById('vergleich').append(k);
+  const v=new THREE.Vector3();
+  for(const f of figuren){v.set(f.x,0,0).project(cam);
+    const l=el('div','name',f.d.name);l.style.left=((v.x+1)/2*100)+'%';l.style.top=((1-v.y)/2*100+2)+'%';l.style.color=f.d.farbe;view.append(l);}
+  kacheln.push({view,sc,cam,tick:(tt)=>{for(const f of figuren)f.g.rotation.y=Math.sin(tt*.6+f.x)*.25;}});
 }
 
 function zeichnen(){
@@ -71,6 +94,7 @@ async function start(){
   await loadFonts();
   initCarAssets();
   DRIVERS.forEach(fahrerKachel);
+  vergleichKachel();
   NEUE_SKINS.map(id=>SKINS.find(s=>s.id===id)).filter(Boolean).forEach(skinKachel);
   let letzte=performance.now();
   const frame=now=>{const dt=Math.min(.05,(now-letzte)/1000);letzte=now;

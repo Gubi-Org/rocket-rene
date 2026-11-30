@@ -80,6 +80,9 @@ const stat=l=>{const p=person(l),b=new THREE.Box3().setFromObject(p.g);return{p,
 const norm=stat({}),breit=stat({statur:'breit'});
 assert.ok(breit.sz.x>norm.sz.x*1.15,'breite Statur ist breiter');
 for(const fr of ['kurz','locken','stachelig','seitenscheitel','glatze','lang','mittelscheitel','wuschel','wellig'])assert.ok(stat({frisur:fr}).p.g.children.length>0,fr);
+/* Mittelscheitel: Haare in sRGB angegeben -> Material-Farbe ist die linearisierte (dunklere) Haarfarbe */
+{const p=stat({frisur:'mittelscheitel',haare:0x5a3a22}).p,hh=[];p.headG.traverse(o=>{if(o.isMesh&&o.material.side===THREE.DoubleSide)hh.push(o);});
+  assert.ok(hh.length>=6,'Mittelscheitel: Halbschalen, Strähnen, Schläfen');const c=hh[0].material.color;assert.ok(c.r<.12&&c.r>.07&&c.b<.03,'Haarfarbe braun, nicht aufgehellt: '+c.getHexString());}
 for(const art of ['hoodie','tshirt','jacke','hemd'])stat({oberteilArt:art});
 assert.ok(stat({oberteilArt:'hemd'}).p.g.children.length>stat({oberteilArt:'tshirt'}).p.g.children.length,'Hemd hat Kragen und Knöpfe');
 for(const a of ['zigarette','cap','brille','brille-eckig','sonnenbrille','kopfhoerer','uhr','handy','laptop','keins',['brille-eckig','uhr'],['brille','laptop']])stat({accessoire:a});

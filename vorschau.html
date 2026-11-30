@@ -19,6 +19,9 @@ h2{font:400 22px/1.2 "Russo One",sans-serif;margin:40px 0 14px;color:var(--orang
 .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
 .kachel{display:flex;flex-direction:column;border-radius:10px;overflow:hidden;outline:1px solid rgba(255,255,255,.12)}
 .view{aspect-ratio:4/3;width:100%}
+.kachel.breit{grid-column:1/-1}
+.view.breitview{position:relative;aspect-ratio:16/6}
+.name{position:absolute;transform:translateX(-50%);font:400 17px/1.2 "Russo One",sans-serif;text-shadow:0 1px 3px #000,0 0 8px #000;white-space:nowrap}
 .fuss{background:var(--glass);padding:10px 14px 14px;flex:1}
 .fuss h3{font:400 19px/1.2 "Russo One",sans-serif;margin:0 0 2px}
 .fuss p{margin:0;font-size:14px;opacity:.78}
@@ -40,6 +43,8 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   <div id="fehler"></div>
   <h2>Fahrer</h2>
   <div class="raster" id="fahrer"></div>
+  <h2>Größenvergleich</h2>
+  <div class="raster" id="vergleich"></div>
   <h2>Neue Auto-Skins</h2>
   <div class="raster" id="skins"></div>
 </main>
