@@ -72,6 +72,9 @@ near(CAR_HB.offF,13.8757*UU,1e-12,'Hitbox-Offset vorwärts');near(CAR_HB.offU,20
   assert.equal(r.supAt[t(1.1)],false,'nach 1 s im Fenster endet Supersonic');
   assert.equal(run(2090,true,.05).c.sup,false,'unter 2100 uu/s endet Supersonic sofort');
   assert.equal(run(2150,false,.5).c.sup,false,'ohne vorherigen Start gibt es im Fenster kein Supersonic');
+  /* RS: die Supersonic-Zeit zählt auch über 2200 uu/s weiter; war sie schon >= 1 s, fällt Supersonic beim Unterschreiten von 2200 sofort weg */
+  {const c=frisch();c.vel.set(0,0,u(2250));c.input.throttle=1;for(let i=0;i<Math.round(1.5/DT);i++)P.step(DT);assert.equal(c.sup,true);c.vel.set(0,0,u(2150));P.step(DT);P.step(DT);
+   assert.equal(c.sup,false,'nach 1,5 s über 2200 uu/s: bei 2150 kein Fenster mehr');}
 }
 /* ---- 4) Bremsen, Ausrollen, Rückwärts ---- */
 {

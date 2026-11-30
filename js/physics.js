@@ -89,9 +89,11 @@ function startFlip(c){
 export function updateCar(c,dt){
   if(c.contact===undefined){c.contact=0;c.autoFlipT=0;c.autoFlipS=1;c.didJump=0;}
   const inp=c.input,wasBoost=c.boosting;c.boosting=false;c.stickCd-=dt;c.bumpCd-=dt;
-  /* Supersonic: ab 2200 uu/s, hält bis 2100 uu/s höchstens 1 s lang (RS) */
+  /* Supersonic (RS Car.cpp _PostTickUpdate): ab 2200 uu/s; wer schon supersonic ist, bleibt es bis 2100 uu/s, aber nur solange die Supersonic-Zeit unter 1 s liegt
+     (die Zeit zählt ab dem Start weiter, auch über 2200 uu/s; danach gilt wieder die Startschwelle) */
   const spd0=c.vel.length();
-  if(spd0>=H.SUPER){c.sup=true;c.superT=0;}else if(c.sup&&spd0>=H.SUPER_KEEP&&c.superT<H.SUPER_KEEP_T)c.superT+=dt;else{c.sup=false;c.superT=0;}
+  c.sup=c.sup&&c.superT<H.SUPER_KEEP_T?spd0>=H.SUPER_KEEP:spd0>=H.SUPER;
+  if(c.sup)c.superT+=dt;else c.superT=0;
   /* Boost: einmal gestartet mindestens 0,1 s */
   if((inp.boost||(wasBoost&&c.boostT<H.BOOST_MIN_T-1e-9))&&c.boost>0){c.boosting=true;c.boostT=(wasBoost?c.boostT:0)+dt;c.boost=Math.max(0,c.boost-H.BOOST_USE*dt);}else c.boostT=0;
   const gas=c.boosting?1:inp.throttle,hasGas=Math.abs(gas)>=H.THR_DEADZONE;
