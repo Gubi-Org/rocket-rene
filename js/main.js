@@ -52,8 +52,9 @@ async function init(){
   buildArena();
   buildBall();
   initCarAssets();
-  rene.model=buildModel(prog.skin,false);
-  julius.model=buildModel('standard',true);
+  rene.driver=prog.driver;julius.driver='julius';
+  rene.model=buildModel(prog.skin,rene.driver);
+  julius.model=buildModel('standard',julius.driver,true);
   buildParticles();
   buildPads();
   buildTags();

@@ -8,7 +8,8 @@ import {on} from './events.js';
 import {sfx} from './audio.js';
 import {emitPart,boom} from './fx.js';
 import {chat} from './ui.js';
-import {resetKick,scored} from './match.js';
+import {resetKick,scored,reagiere} from './match.js';
+import {driverById} from './config/drivers.js';
 
 export function wireEvents(){
   on('jump',c=>{if(c===rene)sfx.jump();});
@@ -22,8 +23,9 @@ export function wireEvents(){
   });
   on('demo',(victim,killer)=>{
     boom(victim.pos,0xff5522,100);sfx.demo();G.shakeA=.8;
-    chat(killer===rene?'René':'Julius',killer===rene?'Julius wurde zerlegt!':'René wurde zerlegt!',killer===rene?'#9fd0ff':'#ffb36b');
-    if(victim===rene)rene.shrug=2;
+    const kd=driverById(killer.driver);
+    chat(kd.name,driverById(victim.driver).name+' wurde zerlegt!',kd.farbe);
+    reagiere(victim,'frust',2,false);
   });
   on('ballInGoal',team=>{if(G.state==='menu')resetKick();else scored(team);});
 }

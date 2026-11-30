@@ -1,35 +1,68 @@
 import * as THREE from '../vendor/three/three.module.js';
 import {CARH} from './config/constants.js';
-import {rnd} from './util.js';
+import {rnd,UP} from './util.js';
 import {scene,cv,mat,addMesh} from './render.js';
-import {rene} from './car.js';
+import {rene,julius} from './car.js';
+import {driverById} from './config/drivers.js';
 
-/* ---------- Figuren ---------- */
-export function person(o){
+/* ---------- Figuren ----------
+   Baut die Person aus einem look-Block (siehe config/drivers.js). Alles Low-Poly. */
+const FRISUREN=['kurz','locken','stachelig','seitenscheitel','glatze','lang'];
+function frisur(headG,M,art,hairCol){
+  const kappe=(rz=0)=>{const hr=new THREE.Mesh(new THREE.SphereGeometry(.6,20,12,0,Math.PI*2,0,Math.PI*.4),M(hairCol));hr.rotation.set(-.3,0,rz);hr.position.y=.04;headG.add(hr);return hr;};
+  const hm=M(hairCol);
+  if(art==='locken'){let n=0;while(n<40){const th=rnd(0,Math.PI*2),ph=rnd(0,1.3);const x=Math.sin(ph)*Math.cos(th)*.56,y=Math.cos(ph)*.56+.05,z=Math.sin(ph)*Math.sin(th)*.56;if(z>.2&&y<.4)continue;const b=new THREE.Mesh(new THREE.SphereGeometry(rnd(.16,.24),8,6),hm);b.position.set(x,y,z);headG.add(b);n++;}}
+  else if(art==='glatze'){/* keine Haare */}
+  else if(art==='stachelig'){kappe();const cg=new THREE.ConeGeometry(.11,.34,5),d=new THREE.Vector3();
+    const list=[[0,0],[.62,.3],[.62,1.35],[.62,2.4],[.62,3.45],[.62,4.5],[.62,5.55],[1.05,.9],[1.05,2.9],[1.05,4.3]];
+    for(const [ph,th] of list){d.set(Math.sin(ph)*Math.cos(th),Math.cos(ph),Math.sin(ph)*Math.sin(th));const c=new THREE.Mesh(cg,hm);c.position.copy(d).multiplyScalar(.6);c.position.y+=.04;c.quaternion.setFromUnitVectors(UP,d);headG.add(c);}}
+  else if(art==='seitenscheitel'){kappe(.1);const f=new THREE.Mesh(new THREE.BoxGeometry(.58,.16,.2),hm);f.position.set(-.16,.34,.43);f.rotation.set(-.35,0,.3);headG.add(f);}
+  else if(art==='lang'){kappe();
+    const b=new THREE.Mesh(new THREE.BoxGeometry(1.0,1.0,.28),hm);b.position.set(0,-.15,-.5);headG.add(b);
+    for(const s of[-1,1]){const sd=new THREE.Mesh(new THREE.BoxGeometry(.2,.8,.5),hm);sd.position.set(s*.52,-.1,-.2);headG.add(sd);}}
+  else kappe(); /* 'kurz' und alles Unbekannte */
+}
+export function person(look){
+  const L=Object.assign({haut:0xe6b592,haare:0x2a1a10,frisur:'kurz',oberteil:0x17171b,oberteilArt:'hoodie',kordeln:false,groesse:1,accessoire:'keins'},look);
   const g=new THREE.Group();const M=c=>mat(c,{roughness:.7});
-  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.48,.6,.95,14),M(o.top));torso.position.y=.5;g.add(torso);
-  const hood=new THREE.Mesh(new THREE.SphereGeometry(.42,14,10,0,Math.PI*2,0,Math.PI/2),M(o.top));hood.position.set(0,.95,-.2);hood.rotation.x=-.5;g.add(hood);
-  if(o.strings)for(const s of[-1,1]){const st=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.35,5),M(0xeeeeee));st.position.set(s*.13,.82,.5);st.rotation.x=.25;g.add(st);}
+  const art=L.oberteilArt,akz=L.akzent!==undefined?L.akzent:0xeeeeee;
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.48,.6,.95,14),M(L.oberteil));torso.position.y=.5;g.add(torso);
+  if(art==='hoodie'){const hood=new THREE.Mesh(new THREE.SphereGeometry(.42,14,10,0,Math.PI*2,0,Math.PI/2),M(L.oberteil));hood.position.set(0,.95,-.2);hood.rotation.x=-.5;g.add(hood);
+    if(L.kordeln)for(const s of[-1,1]){const st=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.35,5),M(0xeeeeee));st.position.set(s*.13,.82,.5);st.rotation.x=.25;g.add(st);}}
+  else if(art==='jacke'){const kr=new THREE.Mesh(new THREE.TorusGeometry(.4,.1,6,12),M(L.oberteil));kr.rotation.x=Math.PI/2;kr.position.y=.98;g.add(kr);
+    const zp=new THREE.Mesh(new THREE.BoxGeometry(.05,.85,.04),M(akz));zp.position.set(0,.5,.55);g.add(zp);}
   const headG=new THREE.Group();headG.position.y=1.48;g.add(headG);
-  headG.add(new THREE.Mesh(new THREE.SphereGeometry(.56,24,18),M(o.skin)));
+  headG.add(new THREE.Mesh(new THREE.SphereGeometry(.56,24,18),M(L.haut)));
   for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),M(0x111111));e.position.set(s*.2,.06,.51);headG.add(e);
-    const b=new THREE.Mesh(new THREE.BoxGeometry(.2,.04,.04),M(o.hair));b.position.set(s*.2,.2,.5);b.rotation.z=-s*.15;headG.add(b);}
+    const b=new THREE.Mesh(new THREE.BoxGeometry(.2,.04,.04),M(L.haare));b.position.set(s*.2,.2,.5);b.rotation.z=-s*.15;headG.add(b);}
   const mouth=new THREE.Mesh(new THREE.BoxGeometry(.18,.04,.04),M(0x6a2f25));mouth.position.set(.05,-.2,.53);headG.add(mouth);
-  if(o.curly){const hm=M(o.hair);let n=0;while(n<40){const th=rnd(0,Math.PI*2),ph=rnd(0,1.3);const x=Math.sin(ph)*Math.cos(th)*.56,y=Math.cos(ph)*.56+.05,z=Math.sin(ph)*Math.sin(th)*.56;if(z>.2&&y<.4)continue;const b=new THREE.Mesh(new THREE.SphereGeometry(rnd(.16,.24),8,6),hm);b.position.set(x,y,z);headG.add(b);n++;}}
-  else{const hr=new THREE.Mesh(new THREE.SphereGeometry(.6,20,12,0,Math.PI*2,0,Math.PI*.4),M(o.hair));hr.rotation.x=-.3;hr.position.y=.04;headG.add(hr);}
+  frisur(headG,M,FRISUREN.includes(L.frisur)?L.frisur:'kurz',L.haare);
   const arms=[];
-  for(const s of[-1,1]){const p=new THREE.Group();p.position.set(s*.55,.85,0);const a=new THREE.Mesh(new THREE.CylinderGeometry(.13,.12,.75,8),M(o.top));a.position.y=-.35;p.add(a);const hd=new THREE.Mesh(new THREE.SphereGeometry(.14,8,6),M(o.skin));hd.position.y=-.75;p.add(hd);g.add(p);arms.push(p);}
+  for(const s of[-1,1]){const p=new THREE.Group();p.position.set(s*.55,.85,0);
+    if(art==='tshirt'){const a=new THREE.Mesh(new THREE.CylinderGeometry(.13,.125,.3,8),M(L.oberteil));a.position.y=-.15;p.add(a);const u=new THREE.Mesh(new THREE.CylinderGeometry(.115,.1,.5,8),M(L.haut));u.position.y=-.5;p.add(u);}
+    else{const a=new THREE.Mesh(new THREE.CylinderGeometry(.13,.12,.75,8),M(L.oberteil));a.position.y=-.35;p.add(a);}
+    const hd=new THREE.Mesh(new THREE.SphereGeometry(.14,8,6),M(L.haut));hd.position.y=-.75;p.add(hd);g.add(p);arms.push(p);}
   const wheel=new THREE.Mesh(new THREE.TorusGeometry(.32,.05,8,20),M(0x1a1a1a));wheel.position.set(0,.55,.78);wheel.rotation.x=-.5;g.add(wheel);
-  let tip=null;
-  if(o.cig){const cg=new THREE.Group();cg.position.set(.14,-.2,.52);cg.rotation.set(.25,.35,0);
+  let tip=null;const acc=L.accessoire;
+  if(acc==='zigarette'){const cg=new THREE.Group();cg.position.set(.14,-.2,.52);cg.rotation.set(.25,.35,0);
     const cig=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.42,8),M(0xf4f1ea));cig.rotation.x=Math.PI/2;cig.position.z=.21;cg.add(cig);
     const filt=new THREE.Mesh(new THREE.CylinderGeometry(.037,.037,.1,8),M(0xd59a4a));filt.rotation.x=Math.PI/2;filt.position.z=.04;cg.add(filt);
     tip=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xff5a1a}));tip.position.z=.43;cg.add(tip);headG.add(cg);}
-  g.scale.setScalar(o.scale);
-  return{g,arms,headG,tip};
+  else if(acc==='cap'){const cm=M(L.akzent!==undefined?L.akzent:0xd7263d);
+    const dome=new THREE.Mesh(new THREE.SphereGeometry(.63,16,10,0,Math.PI*2,0,Math.PI*.46),cm);dome.rotation.x=-.12;dome.position.y=.06;headG.add(dome);
+    const brim=new THREE.Mesh(new THREE.BoxGeometry(.72,.05,.44),cm);brim.position.set(0,.2,.7);brim.rotation.x=.1;headG.add(brim);}
+  else if(acc==='brille'){const bm=M(L.akzent!==undefined?L.akzent:0x222222);
+    for(const s of[-1,1]){const r=new THREE.Mesh(new THREE.TorusGeometry(.14,.025,6,14),bm);r.position.set(s*.2,.06,.54);headG.add(r);}
+    const br=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,.025),bm);br.position.set(0,.08,.55);headG.add(br);}
+  else if(acc==='sonnenbrille'){const sm=M(0x0d0d10);
+    for(const s of[-1,1]){const l=new THREE.Mesh(new THREE.BoxGeometry(.32,.2,.05),sm);l.position.set(s*.2,.06,.54);l.rotation.z=-s*.08;headG.add(l);}
+    const br=new THREE.Mesh(new THREE.BoxGeometry(.9,.04,.05),sm);br.position.set(0,.13,.53);headG.add(br);}
+  else if(acc==='kopfhoerer'){const km=M(L.akzent!==undefined?L.akzent:0x2b2f3a);
+    const band=new THREE.Mesh(new THREE.TorusGeometry(.68,.04,6,16,Math.PI),km);band.position.y=.02;headG.add(band);
+    for(const s of[-1,1]){const c=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.14,10),km);c.rotation.z=Math.PI/2;c.position.set(s*.62,0,0);headG.add(c);}}
+  g.scale.setScalar(L.groesse);
+  return{g,arms,headG,tip,lookY:0};
 }
-const REN={top:0x17171b,skin:0xe6b592,hair:0x2a1a10,curly:true,cig:true,strings:true,scale:.82};
-const JUL={top:0xf0f0f0,skin:0xe9bb98,hair:0x6b4a2b,curly:false,cig:false,strings:false,scale:1};
 
 /* ---------- Auto-Modelle ---------- */
 const box=(body,sx,sy,sz,m,x,y,z,rx=0)=>addMesh(body,new THREE.BoxGeometry(sx,sy,sz),m,x,y,z,rx);
@@ -97,19 +130,32 @@ export const BUILD={
   },
   goldkippe(body){return BUILD.kippe(body,true);}
 };
-export function buildModel(skin,isJulius){
+export function buildModel(skin,driverId,orange=false){
   const root=new THREE.Group(),body=new THREE.Group();body.position.y=-CARH;root.add(body);
-  const r=isJulius?BUILD.standard(body,0xff7a12,0xffffff):BUILD[skin](body);
-  const per=person(isJulius?JUL:REN);per.g.position.set(r.perAt[0],r.perAt[1],r.perAt[2]);per.g.scale.multiplyScalar(r.perAt[3]);body.add(per.g);
+  const r=orange?BUILD.standard(body,0xff7a12,0xffffff):BUILD[skin](body);
+  const per=person(driverById(driverId).look);per.g.position.set(r.perAt[0],r.perAt[1],r.perAt[2]);per.g.scale.multiplyScalar(r.perAt[3]);body.add(per.g);
   const flame=new THREE.Group();flame.position.set(0,r.flameAt[0],r.flameAt[1]);body.add(flame);
   const f1=new THREE.Mesh(new THREE.ConeGeometry(.34,1.9,12),new THREE.MeshBasicMaterial({color:r.flameCol,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));f1.rotation.x=-Math.PI/2;f1.position.z=-.95;flame.add(f1);
   const f2=new THREE.Mesh(new THREE.ConeGeometry(.17,1.1,10),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));f2.rotation.x=-Math.PI/2;f2.position.z=-.55;flame.add(f2);flame.visible=false;
   body.traverse(o=>{if(o.isMesh&&o.material.blending!==THREE.AdditiveBlending&&!o.material.transparent)o.castShadow=true;});
   scene.add(root);
-  return{root,body,wheels:r.wheels,flame,per,flameCol:r.flameCol,extra:r.extra||{},skin};
+  return{root,body,wheels:r.wheels,flame,per,flameCol:r.flameCol,extra:r.extra||{},skin,driver:driverId};
 }
 export function makeTag(text,col){const t=cv(512,128,(g,w,h)=>{g.font='italic 900 66px "Exo 2", sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=12;g.strokeStyle='rgba(0,0,0,.65)';g.strokeText(text,w/2,h/2);g.fillStyle=col;g.fillText(text,w/2,h/2);});
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));s.scale.set(5,1.25,1);s.renderOrder=10;scene.add(s);return s;}
+/* Namensschilder pro Team; werden neu gebaut, wenn sich der Fahrer eines Autos ändert */
 export const tags=[];
-export function buildTags(){tags.push(makeTag('René','#9fd0ff'),makeTag('Julius','#ffb36b'));}
-export function setSkin(id){scene.remove(rene.model.root);rene.model=buildModel(id,false);}
+export function setTag(team,driverId){
+  const d=driverById(driverId),old=tags[team];
+  if(old){scene.remove(old);old.material.map.dispose();old.material.dispose();}
+  tags[team]=makeTag(d.name,d.farbe);
+}
+export function buildTags(){setTag(0,rene.driver);setTag(1,julius.driver);}
+/* Auto und Fahrer des Spielers setzen (baut nur neu, wenn sich etwas ändert) */
+export function setLook(skin,driverId){
+  const m=rene.model;
+  if(rene.driver!==driverId){rene.driver=driverId;if(tags[0])setTag(0,driverId);}
+  if(m&&m.skin===skin&&m.driver===driverId)return;
+  if(m){scene.remove(m.root);m.root.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
+  rene.model=buildModel(skin,driverId,false);
+}

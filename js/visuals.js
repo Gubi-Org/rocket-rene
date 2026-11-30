@@ -8,6 +8,7 @@ import {pads} from './pads.js';
 import {ring} from './world.js';
 import {tags} from './carmodel.js';
 import {emitPart,updParts} from './fx.js';
+import {updEmote} from './emotes.js';
 
 /* ---------- Grafik pro Frame ---------- */
 let clock=0;
@@ -36,11 +37,8 @@ export function visuals(dt){
     if(ex.topFlame){const s=rnd(.85,1.2);ex.topFlame.scale.set(s,rnd(.8,1.35),s);}
     tA.copy(ball.pos).sub(c.pos).applyQuaternion(tq2.copy(c.q).invert());
     const look=G.state==='garage'?Math.sin(clock*.8)*.6:clamp(Math.atan2(tA.x,tA.z),-1,1);
-    m.per.headG.rotation.y+=(look-m.per.headG.rotation.y)*Math.min(1,dt*6);
-    c.shrug-=dt;c.shrugK+=((c.shrug>0?1:0)-c.shrugK)*Math.min(1,dt*10);
-    const k=c.shrugK,wob=Math.sin(clock*14)*.18*k;
-    m.per.arms.forEach((a,i)=>{const s=i?1:-1;a.rotation.x=-1.15*(1-k)-.3*k;a.rotation.z=s*(1.3*k+wob);});
-    m.per.headG.rotation.z=Math.sin(clock*7)*.12*k;m.per.headG.position.y=1.48-.12*k;
+    m.per.lookY+=(look-m.per.lookY)*Math.min(1,dt*6);
+    updEmote(c,m.per,dt,clock); /* Arme und Kopf, siehe emotes.js */
     if(m.per.tip){c.smokeT-=dt;m.per.tip.material.color.setHSL(.05,1,.45+Math.sin(clock*3)*.1);
       if(c.smokeT<=0){c.smokeT=.09;m.per.tip.getWorldPosition(tA);emitPart(tA,V(rnd(-.3,.3),rnd(1,1.6),rnd(-.3,.3)),rnd(1.2,1.8),.25,1.5,0xcfd3da,.42,false,.3,.8);}}
     if(tags[c.team]){tags[c.team].visible=G.state==='menu'||(c!==rene&&G.state!=='garage');upOf(c,tB);tags[c.team].position.copy(c.pos).addScaledVector(tB,3.6);}
