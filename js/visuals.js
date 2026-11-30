@@ -13,6 +13,7 @@ import {followShadow} from './render.js';
 
 /* ---------- Grafik pro Frame ---------- */
 let clock=0;
+const TAGH=3.1; /* Namensschild über dem Auto: Fahrerkopf ragt bis ca. 2,2 über den Ursprung */
 export function visuals(dt){
   clock+=dt;
   for(const c of cars){const m=c.model,inp=c.input;
@@ -22,27 +23,28 @@ export function visuals(dt){
     c.vq.slerp(c.q,1-Math.exp(-28*dt));
     m.root.position.copy(c.pos);m.root.quaternion.copy(c.vq);
     const sp=c.vel.length();
-    c.spin+=(c.onSurf?c.fs:sp*.5)*dt/.55;
+    c.spin+=(c.onSurf?c.fs:sp*.5)*dt/m.wheelR; /* Weg / Radradius */
     for(const w of m.wheels){w.spin.rotation.x=c.spin;if(w.front)w.w.rotation.y=c.onSurf?-inp.steer*.42:0;}
     c.squash*=Math.exp(-8*dt);
     m.body.scale.set(1+c.squash*.15,1-c.squash*.35,1+c.squash*.1);
     m.body.rotation.z+=((c.onSurf?-inp.steer*Math.min(sp/MAXSPD,1)*.07:0)-m.body.rotation.z)*Math.min(1,dt*8);
     m.flame.visible=c.boosting;
     if(c.boosting){const s=rnd(.85,1.2);m.flame.scale.set(s,s,rnd(.8,1.3));}
+    const K=m.scale; /* Modellmaßstab: Partikel-Größe und -Tempo an die Autogröße anpassen */
     m.root.updateMatrixWorld(true);
-    if(c.boosting){m.flame.getWorldPosition(tA);fwd(c,tB);for(let i=0;i<2;i++)emitPart(tA,tC.copy(tB).multiplyScalar(-rnd(6,11)).add(V(rnd(-1,1),rnd(-1,1),rnd(-1,1))),rnd(.25,.45),.9,.2,i?m.flameCol:0xffffff,.9,true,0,2);}
-    if(sp>SUPER){m.flame.getWorldPosition(tA);emitPart(tA,V(),.35,.5,.1,0xffffff,.6,true);}
+    if(c.boosting){m.flame.getWorldPosition(tA);fwd(c,tB);for(let i=0;i<2;i++)emitPart(tA,tC.copy(tB).multiplyScalar(-rnd(6,11)*K).add(V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(K)),rnd(.25,.45),.9*K,.2*K,i?m.flameCol:0xffffff,.9,true,0,2);}
+    if(sp>SUPER){m.flame.getWorldPosition(tA);emitPart(tA,V(),.35,.5*K,.1*K,0xffffff,.6,true);}
     const ex=m.extra;
     if(ex.ember){ex.ember.material.emissiveIntensity=1.2+Math.sin(clock*9)*.3+(c.boosting?1:0);
-      if(Math.random()<(c.boosting?.9:.35)){ex.ember.getWorldPosition(tA);emitPart(tA,V(rnd(-.5,.5),rnd(1,2),rnd(-.5,.5)).addScaledVector(c.vel,.2),rnd(1,1.8),.5,2.6,0xbfc3ca,.45,false,.4,.8);}}
+      if(Math.random()<(c.boosting?.9:.35)){ex.ember.getWorldPosition(tA);emitPart(tA,V(rnd(-.5,.5),rnd(1,2),rnd(-.5,.5)).multiplyScalar(K).addScaledVector(c.vel,.2),rnd(1,1.8),.5*K,2.6*K,0xbfc3ca,.45,false,.4,.8);}}
     if(ex.topFlame){const s=rnd(.85,1.2);ex.topFlame.scale.set(s,rnd(.8,1.35),s);}
     tA.copy(ball.pos).sub(c.pos).applyQuaternion(tq2.copy(c.q).invert());
     const look=G.state==='garage'?Math.sin(clock*.8)*.6:clamp(Math.atan2(tA.x,tA.z),-1,1);
     m.per.lookY+=(look-m.per.lookY)*Math.min(1,dt*6);
     updEmote(c,m.per,dt,clock); /* Arme und Kopf, siehe emotes.js */
     if(m.per.tip){c.smokeT-=dt;m.per.tip.material.color.setHSL(.05,1,.45+Math.sin(clock*3)*.1);
-      if(c.smokeT<=0){c.smokeT=.09;m.per.tip.getWorldPosition(tA);emitPart(tA,V(rnd(-.3,.3),rnd(1,1.6),rnd(-.3,.3)),rnd(1.2,1.8),.25,1.5,0xcfd3da,.42,false,.3,.8);}}
-    if(tags[c.team]){tags[c.team].visible=G.state==='menu'||(c!==rene&&G.state!=='garage');upOf(c,tB);tags[c.team].position.copy(c.pos).addScaledVector(tB,3.6);}
+      if(c.smokeT<=0){c.smokeT=.09;m.per.tip.getWorldPosition(tA);emitPart(tA,V(rnd(-.3,.3),rnd(1,1.6),rnd(-.3,.3)).multiplyScalar(K),rnd(1.2,1.8),.25*K,1.5*K,0xcfd3da,.42,false,.3,.8);}}
+    if(tags[c.team]){tags[c.team].visible=G.state==='menu'||(c!==rene&&G.state!=='garage');upOf(c,tB);tags[c.team].position.copy(c.pos).addScaledVector(tB,TAGH);}
   }
   ball.mesh.position.copy(ball.pos);
   ball.mesh.quaternion.copy(ball.q); // Drehung aus ball.angVel (in updateBall integriert), nicht mehr aus dem Tempo

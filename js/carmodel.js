@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three/three.module.js';
-import {CARH} from './config/constants.js';
+import * as C from './config/constants.js';
 import {rnd,UP} from './util.js';
 import {scene,cv,mat,addMesh} from './render.js';
 import {rene,julius} from './car.js';
@@ -68,7 +68,7 @@ export function person(look){
 const box=(body,sx,sy,sz,m,x,y,z,rx=0)=>addMesh(body,new THREE.BoxGeometry(sx,sy,sz),m,x,y,z,rx);
 function wheelSet(body,list,r,w,tire,rim){const wheels=[],wg=new THREE.CylinderGeometry(r,r,w,20),rg=new THREE.CylinderGeometry(r*.58,r*.58,w+.02,12),tm=mat(tire,{roughness:.7}),rm=mat(rim,{metalness:.8,roughness:.3});
   for(const [x,y,z] of list){const g=new THREE.Group();g.position.set(x,y,z);const spin=new THREE.Group();const t=new THREE.Mesh(wg,tm);t.rotation.z=Math.PI/2;const rr=new THREE.Mesh(rg,rm);rr.rotation.z=Math.PI/2;const sp=new THREE.Mesh(new THREE.BoxGeometry(w+.04,r*1.05,r*.2),rm);spin.add(t,rr,sp);g.add(spin);body.add(g);wheels.push({w:g,spin,front:z>0});}
-  return wheels;}
+  wheels.r=r;return wheels;}
 const W4=(x,y,z)=>[[x,y,z],[-x,y,z],[x,y,-z],[-x,y,-z]];
 /* Texturen mit Zufall bzw. Schrift: erst nach dem Laden der Schriften bauen (initCarAssets) */
 let filterTex=null,leerTex=null;
@@ -123,23 +123,56 @@ export const BUILD={
     box(body,1.9,1.2,3.0,plast,0,1.0,-.5);box(body,1.6,.55,2.7,fuel,0,.72,-.5);box(body,1.95,1.25,1.0,metal,0,1.02,1.5);
     addMesh(body,new THREE.CylinderGeometry(.3,.3,.55,14),mat(0x555a62,{metalness:.8,roughness:.4}),0,1.8,1.25,0,0,Math.PI/2);
     box(body,.36,.18,.36,metal,0,1.73,1.8);
-    const topFlame=new THREE.Group();topFlame.position.set(0,1.85,1.8);body.add(topFlame);
+    const topFlame=new THREE.Group();topFlame.userData.nofit=true;topFlame.position.set(0,1.85,1.8);body.add(topFlame);
     const c1=new THREE.Mesh(new THREE.ConeGeometry(.24,1.1,12),new THREE.MeshBasicMaterial({color:0xff8a1a,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));c1.position.y=.55;topFlame.add(c1);
     const c2=new THREE.Mesh(new THREE.ConeGeometry(.11,.55,10),new THREE.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));c2.position.y=.3;topFlame.add(c2);
     return{wheels:wheelSet(body,W4(1.05,.45,1.25),.45,.36,0x15171c,0xcfd5de),flameAt:[.9,-2.05],flameCol:0xff9a1a,perAt:[0,1.58,-.9,.75],extra:{topFlame}};
   },
   goldkippe(body){return BUILD.kippe(body,true);}
 };
+/* ---------- Passung an die Hitbox ----------
+   Die Modelle sind oben in "Modell-Einheiten" gebaut (ca. 4,3 lang). buildModel misst die Karosserie samt Rädern
+   (ohne Fahrer, Boost-Flamme, Feuerzeug-Flamme), skaliert sie gleichmäßig auf die Länge der Octane-Hitbox, setzt die
+   Räderspur so, dass auch die Breite passt, und schiebt alles so, dass die Radunterkante auf der Fahrfläche steht
+   (Ursprung = CARH darüber) und die Boxmitte auf der Hitbox-Mitte liegt. Fallback-Werte = Octane (RocketSim). */
+const UU=C.UU||2.6/91.25;
+export const HB=C.CAR_HB||{L:120.507*UU,W:86.6994*UU,H:38.6591*UU,offF:13.8757*UU,offU:20.755*UU};
+export const CAR_Y=C.CAR_HB?C.CARH:17.0*UU;
+const LEN_TOL=1.06,WID_TOL=.95;
+function fitBox(root){root.updateMatrixWorld(true);const bb=new THREE.Box3(),t=new THREE.Box3();
+  const walk=o=>{if(o.userData.nofit)return;if(o.isMesh){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);bb.union(t);}for(const k of o.children)walk(k);};
+  walk(root);return bb;}
+/* Debug: Hitbox als Drahtgitter, per ?hitbox in der URL oder Taste F9 (standardmäßig aus) */
+const hbBoxes=[];let hbOn=false;
+try{hbOn=/[?&]hitbox/.test(location.search);}catch(e){}
+function hbToggle(){hbOn=!hbOn;for(const h of hbBoxes)h.visible=hbOn;}
+try{addEventListener('keydown',e=>{if(e.code==='F9'){e.preventDefault();hbToggle();}});}catch(e){}
+function hitboxLines(){const h=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(HB.W,HB.H,HB.L)),new THREE.LineBasicMaterial({color:0x00ff66,depthTest:false}));
+  h.position.set(0,HB.offU,HB.offF);h.renderOrder=20;h.visible=hbOn;hbBoxes.push(h);return h;}
 export function buildModel(skin,driverId,orange=false){
-  const root=new THREE.Group(),body=new THREE.Group();body.position.y=-CARH;root.add(body);
-  const r=orange?BUILD.standard(body,0xff7a12,0xffffff):BUILD[skin](body);
-  const per=person(driverById(driverId).look);per.g.position.set(r.perAt[0],r.perAt[1],r.perAt[2]);per.g.scale.multiplyScalar(r.perAt[3]);body.add(per.g);
-  const flame=new THREE.Group();flame.position.set(0,r.flameAt[0],r.flameAt[1]);body.add(flame);
+  const root=new THREE.Group(),body=new THREE.Group(),shell=new THREE.Group();root.add(body);body.add(shell);
+  const r=orange?BUILD.standard(shell,0xff7a12,0xffffff):BUILD[skin](shell);
+  /* 1) Länge bestimmt den Maßstab, 2) Räderspur zieht die Breite nach */
+  let bb=fitBox(shell),sz=new THREE.Vector3();bb.getSize(sz);
+  const s=HB.L*LEN_TOL/sz.z;
+  const dx=(HB.W*WID_TOL/s-sz.x)/2;
+  if(Math.abs(dx)>.01){for(const w of r.wheels)w.w.position.x+=Math.sign(w.w.position.x)*dx;bb=fitBox(shell);bb.getSize(sz);}
+  const cx=(bb.min.x+bb.max.x)/2,cz=(bb.min.z+bb.max.z)/2;
+  /* Reicht die Räderspur nicht (breite Seitentaschen): Hülle leicht in x strecken (nur Breite, Räder bleiben rund) */
+  const sxr=Math.max(.9,Math.min(1.15,HB.W*WID_TOL/(sz.x*s)));
+  shell.scale.set(s*sxr,s,s);
+  shell.position.set(-cx*s,-CAR_Y-bb.min.y*s,HB.offF-cz*s);
+  /* Fahrer und Flamme sitzen neben der Hülle (damit visuals.js sie frei skalieren darf) und folgen ihrer Transformation */
+  const at=(x,y,z)=>new THREE.Vector3(x,y,z).multiplyScalar(s).add(shell.position);
+  const per=person(driverById(driverId).look);per.g.position.copy(at(r.perAt[0],r.perAt[1],r.perAt[2]));per.g.scale.multiplyScalar(r.perAt[3]*s*1.12);body.add(per.g);
+  const flameRoot=new THREE.Group();flameRoot.position.copy(at(0,r.flameAt[0],r.flameAt[1]));flameRoot.scale.setScalar(s);body.add(flameRoot);
+  const flame=new THREE.Group();flameRoot.add(flame);
   const f1=new THREE.Mesh(new THREE.ConeGeometry(.34,1.9,12),new THREE.MeshBasicMaterial({color:r.flameCol,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));f1.rotation.x=-Math.PI/2;f1.position.z=-.95;flame.add(f1);
   const f2=new THREE.Mesh(new THREE.ConeGeometry(.17,1.1,10),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));f2.rotation.x=-Math.PI/2;f2.position.z=-.55;flame.add(f2);flame.visible=false;
   body.traverse(o=>{if(o.isMesh&&o.material.blending!==THREE.AdditiveBlending&&!o.material.transparent)o.castShadow=true;});
+  root.add(hitboxLines());
   scene.add(root);
-  return{root,body,wheels:r.wheels,flame,per,flameCol:r.flameCol,extra:r.extra||{},skin,driver:driverId};
+  return{root,body,shell,wheels:r.wheels,wheelR:r.wheels.r*s,scale:s,flame,per,flameCol:r.flameCol,extra:r.extra||{},skin,driver:driverId};
 }
 export function makeTag(text,col){const t=cv(512,128,(g,w,h)=>{g.font='italic 900 66px "Exo 2", sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=12;g.strokeStyle='rgba(0,0,0,.65)';g.strokeText(text,w/2,h/2);g.fillStyle=col;g.fillText(text,w/2,h/2);});
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));s.scale.set(5,1.25,1);s.renderOrder=10;scene.add(s);return s;}
