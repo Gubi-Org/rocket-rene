@@ -32,20 +32,20 @@
 
 <div id="menu" class="screen lobby" data-page="home" aria-label="Menü">
 
-  <!-- Startseite: nur vier Kacheln, dahinter die 3D-Bühne -->
+  <!-- Startseite: großes Auto in der Bühne, links unten eine schmale Balken-Liste, unten die Hinweisleiste -->
   <section id="pgHome" class="page" data-pg="home" aria-labelledby="hmTitle">
-    <div class="hmCol">
-      <h1 id="hmTitle" class="logo">ROCKET RENÉ</h1>
-      <nav class="tiles" aria-label="Hauptmenü">
-        <button type="button" class="tile go" id="tPlay" data-go="play"><b>Spielen</b><small>Gegen Bots</small></button>
-        <button type="button" class="tile" id="tOnline" data-go="online"><b>Online</b><small>Mit Freunden</small></button>
-        <button type="button" class="tile" id="tGarage" data-go="garage"><b>Garage</b><small>Fahrer und Auto</small></button>
-        <button type="button" class="tile" id="tSettings" data-go="settings"><b>Einstellungen</b><small>Grafik, Steuerung, Ton</small></button>
-      </nav>
-    </div>
+    <h1 id="hmTitle" class="logo">ROCKET RENÉ</h1>
     <div class="hole" aria-hidden="true"></div>
-    <p class="hmWho" id="hmWho" aria-label="Aktuelle Auswahl"></p>
+    <nav class="tiles" aria-label="Hauptmenü">
+      <button type="button" class="tile sel" id="tPlay" data-go="play"><span class="ab" aria-hidden="true">A</span><span class="tx"><b>Spielen</b><small>Gegen Bots</small></span></button>
+      <button type="button" class="tile acc" id="tOnline" data-go="online"><span class="ab" aria-hidden="true">A</span><span class="tx"><b>Online</b><small>Mit Freunden</small></span></button>
+      <button type="button" class="tile" id="tGarage" data-go="garage"><span class="ab" aria-hidden="true">A</span><span class="tx"><b>Garage</b><small>Fahrer und Auto</small></span></button>
+      <button type="button" class="tile" id="tSettings" data-go="settings"><span class="ab" aria-hidden="true">A</span><span class="tx"><b>Einstellungen</b><small>Grafik, Steuerung, Ton</small></span></button>
+    </nav>
+    <div class="who" id="hmWho" aria-label="Aktuelle Auswahl"><span class="avatar" id="hmAv" aria-hidden="true">R</span><span class="wTx"><b id="hmName">René</b><small id="hmSub"></small></span></div>
   </section>
+
+  
 
   <!-- Lobby: dieselbe Seite für "Spielen" (offline) und "Online" -->
   <section id="pgLobby" class="page hidden" data-pg="lobby" aria-labelledby="lbTitle">
@@ -134,7 +134,6 @@
         <div class="dots" id="gaDots" aria-hidden="true"></div>
       </div>
       <button type="button" id="gaProg" class="btn ghost">Fortschritt sichern oder laden</button>
-      <div class="kbhint padhint"><kbd>◄</kbd><kbd>►</kbd> ändern · <kbd>LB</kbd><kbd>RB</kbd> Fahrer · <kbd>B</kbd> zurück</div>
     </section>
     <div class="hole" aria-hidden="true"></div>
   </section>
@@ -149,10 +148,17 @@
       <div id="stTabs" class="tabs" role="tablist"></div>
       <div id="stBody" class="stBody" role="tabpanel"></div>
       <button type="button" id="stReset" class="btn ghost">Zurücksetzen</button>
-      <div class="kbhint padhint"><kbd>◄</kbd><kbd>►</kbd> Wert ändern · <kbd>LB</kbd><kbd>RB</kbd> Reiter · <kbd>B</kbd> zurück</div>
     </section>
     <div class="hole" aria-hidden="true"></div>
   </section>
+  <!-- Hinweisleiste ganz unten -->
+  <div class="mbar" role="note">
+    <span class="hints">
+      <span class="kbhint"><kbd class="ky">Enter</kbd> Auswählen<span class="bk"> · <kbd class="ky">Esc</kbd> Zurück</span></span>
+      <span class="padhint"><kbd class="ky pb">A</kbd> Auswählen<span class="bk"><kbd class="ky pb">B</kbd> Zurück</span></span>
+    </span>
+    <span id="mbOnline" class="mbOnline"></span>
+  </div>
 </div>
 
 <template id="tpKeys">

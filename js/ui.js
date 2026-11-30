@@ -7,6 +7,7 @@ import {defaultConfig,buildRoster,canStart,PER_TEAM} from './teams.js';
 import {driverById} from './config/drivers.js';
 import {encodeProgress,decodeProgress,mergeProgress} from './savecode.js';
 import {createNav} from './lobby/logic.js';
+import {storedName} from './lobby/garage.js';
 
 /* ---------- HUD und Bildschirme ---------- */
 export const hud=$('#hud'),feed=$('#feed'),bnEl=$('#banner'),bnBig=$('#bnBig'),bnSmall=$('#bnSmall'),countEl=$('#count'),hintEl=$('#hint');
@@ -55,7 +56,13 @@ export function offlineRoster(){
 }
 const NO_START='Ein Team hätte keinen Spieler. Stelle "mit Bots füllen" auf Ja oder wähle ein anderes Team.';
 export function updStartHint(){const ok=canStart(offlineRoster());const e=$('#startHint');if(e)e.textContent=ok?'':NO_START;return ok;}
-export function updMenuLabel(){const e=$('#hmWho');if(e)e.textContent=driverById(prog.driver).name+' · '+skinById(prog.skin).name;}
+/* Spielerkarte auf der Startseite: Name groß, darunter "Fahrer · Auto", Kreis mit Initiale (Rand in der Fahrerfarbe) */
+export function updMenuLabel(){
+  const n=$('#hmName');if(!n)return;
+  const d=driverById(prog.driver),name=storedName()||d.name;
+  n.textContent=name;$('#hmSub').textContent=d.name+' · '+skinById(prog.skin).name;
+  const av=$('#hmAv');av.textContent=(name[0]||'R').toUpperCase();av.style.setProperty('--dc',d.farbe||'#fff');
+}
 /* Die Garage ist jetzt eine Menüseite (lobby/garage.js). showSkin bleibt nur, weil match.js openGarage() es noch aufruft */
 export function showSkin(){if(hooks.refresh)hooks.refresh();}
 export function updHud(dt){

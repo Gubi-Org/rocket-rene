@@ -185,48 +185,71 @@ body.padmode.touch #boardBtn{display:none}
    LAYOUT: links eine Spalte (Kacheln bzw. Liste), in der Mitte bleibt die 3D-Bühne frei (.hole), rechts bei der Lobby die Regeln
    Abstände: innen 12-16 px, zwischen den Blöcken 24 px; Rundung 14 px (Flächen) und 10 px (Bedienelemente); Tiefe nur durch Farbstufen
    Kein backdrop-filter: hinter dem Menü läuft der Canvas jeden Frame, Weichzeichnen würde auf dem iPad bremsen. */
-:root{--r:14px;--rc:10px;--panel:rgba(9,16,38,.86);--panel2:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--dim:rgba(244,247,255,.68)}
+:root{--r:6px;--rc:4px;--panel:rgba(8,12,22,.8);--panel2:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);--dim:rgba(244,247,255,.68);--hi:linear-gradient(100deg,#a6ecff,#46a8ff 58%,#1f86ff);--hiInk:#04132e;--slant:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);--bar:46px}
+.btn,.seg button{border-radius:var(--rc)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .panel{background:var(--panel);border-radius:var(--r);backdrop-filter:none;-webkit-backdrop-filter:none}
 .bdPanel{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(9,16,38,.9)}
 #menu.screen{display:block;padding:0;overflow:hidden;background:none;touch-action:pan-y}
 .page{position:absolute;inset:0;display:grid;gap:14px 24px;overflow:hidden;touch-action:pan-y;
-  padding:max(16px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
+  padding:max(16px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) calc(var(--bar) + 14px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
   background:linear-gradient(rgba(5,10,30,.6),rgba(5,10,30,0) 22%,rgba(5,10,30,0) 62%,rgba(5,10,30,.72));
   animation:pgIn .3s cubic-bezier(.2,.9,.3,1) both}
 @keyframes pgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .hole{grid-area:hole;min-height:0}
 .pgHead{grid-area:head;display:flex;align-items:center;gap:18px;min-height:52px}
-.pgTitle{font:400 clamp(26px,3.2vw,36px)/1 "Russo One",sans-serif;font-style:italic;margin:0}
+.pgTitle{font:400 clamp(26px,3.2vw,36px)/1 "Russo One",sans-serif;font-style:italic;margin:0;text-transform:uppercase;letter-spacing:.02em}
 .pgHead .chip{margin-left:auto}
-.btn.back{background:var(--panel);min-height:48px;padding:0 20px 0 14px;font-size:17px}
+.btn.back{background:var(--panel);min-height:46px;min-width:180px;padding:0 34px 0 16px;font-size:17px;text-transform:uppercase;text-align:left;clip-path:var(--slant);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.back:hover,.btn.back:focus-visible,body.padmode .btn.back:focus{background:var(--hi);color:var(--hiInk);outline:none;box-shadow:none;filter:none}
 .btn.back span{font-size:26px;line-height:1;margin-right:6px;vertical-align:-2px}
 .pgCol{min-height:0;display:flex;flex-direction:column;gap:14px;overflow:auto;overscroll-behavior:contain;align-self:start;max-height:100%}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
-.btn.ghost{background:transparent;border:1px solid var(--line);font-size:15px}
-.btn.big{min-height:64px;min-width:220px;padding:0 40px;font-size:24px}
+.card{background:var(--panel);border:1px solid var(--line);border-left:4px solid #46a8ff;border-radius:var(--r);padding:16px 18px}
+.btn.ghost{background:transparent;border:1px solid var(--line);font-size:14px;text-transform:uppercase;letter-spacing:.02em}
+.btn.big{min-height:64px;min-width:220px;padding:0 48px 0 40px;font-size:24px;text-transform:uppercase;clip-path:var(--slant)}
+.btn.big:focus-visible,body.padmode .btn.big:focus{outline:none;box-shadow:inset 0 0 0 4px #fff;filter:brightness(1.08)}
 .chip{font:800 italic 14px/1.2 "Exo 2",sans-serif;padding:8px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
 .chip.ok{border-color:rgba(126,224,161,.65)}.chip.warn{border-color:#ffd24a}.chip.wait{border-color:rgba(255,255,255,.4)}.chip.bad{border-color:#ff9a8a;color:#ffb0a4}
 
-/* Startseite */
-#pgHome{grid-template-columns:minmax(300px,440px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"col hole" "who who";
-  background:linear-gradient(90deg,rgba(5,10,30,.84),rgba(5,10,30,.4) 42%,rgba(5,10,30,0) 68%),linear-gradient(rgba(5,10,30,0) 70%,rgba(5,10,30,.6))}
-.hmCol{grid-area:col;display:flex;flex-direction:column;justify-content:center;gap:clamp(20px,4.5vh,44px);min-height:0;overflow:auto;padding:14px}
-.logo{grid-area:logo;font:400 clamp(34px,4.6vw,58px)/.95 "Russo One",sans-serif;font-style:italic;margin:0;text-shadow:-3px 3px 0 var(--blue),3px 6px 0 var(--orange)}
-.tiles{grid-area:tiles;display:flex;flex-direction:column;gap:12px}
-.hmWho{grid-area:who;margin:0;font:700 italic 15px/1.3 "Exo 2",sans-serif;color:var(--dim)}
-.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;width:100%;min-height:84px;padding:12px 26px;border:0;border-radius:var(--r);
-  background:var(--panel);box-shadow:inset 5px 0 0 var(--blue);color:var(--ink);text-align:left;cursor:pointer;touch-action:manipulation;transition:transform .15s,background-color .15s}
-.tile b{font:400 clamp(24px,2.8vw,30px)/1.1 "Russo One",sans-serif;font-style:italic}
-.tile small{font:600 italic 15px/1.3 "Exo 2",sans-serif;color:var(--dim)}
-.tile:hover{transform:translateX(6px);background-color:rgba(20,34,72,.94)}
-.tile:active{transform:translateX(2px) scale(.99)}
-.tile.go{background:linear-gradient(100deg,var(--orange),#ffb347);box-shadow:inset 5px 0 0 rgba(26,13,0,.35);color:#1a0d00}
-.tile.go small{color:rgba(26,13,0,.74)}
-.tile.go:hover{background-color:transparent;filter:brightness(1.06)}
-.stack{display:flex;flex-direction:column;gap:12px;margin-top:18px}
-.menuCard{width:min(440px,100%);padding:28px}
-.menuCard h2{margin:0}
+/* Startseite: Bühne füllt den Bildschirm, links unten die Balken, darunter Spielerkarte; ganz unten die Hinweisleiste */
+#pgHome{grid-template-columns:minmax(300px,340px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"tiles hole" "who hole";gap:16px 12px;
+  background:linear-gradient(90deg,rgba(5,10,30,.62),rgba(5,10,30,.18) 38%,rgba(5,10,30,0) 56%),linear-gradient(rgba(5,10,30,.35),rgba(5,10,30,0) 18%,rgba(5,10,30,0) 70%,rgba(5,10,30,.6))}
+.logo{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));margin:0;font:400 clamp(18px,2vw,24px)/1 "Russo One",sans-serif;font-style:italic;text-shadow:-2px 2px 0 var(--blue),2px 3px 0 var(--orange)}
+.tiles{grid-area:tiles;align-self:end;display:flex;flex-direction:column;gap:6px}
+.tile{display:flex;align-items:center;gap:10px;width:100%;height:54px;padding:0 34px 0 18px;border:0;border-radius:0;clip-path:var(--slant);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);text-align:left;cursor:pointer;touch-action:manipulation;transition:transform .16s,background-color .16s}
+.tile .tx{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.tile b{font:900 italic clamp(19px,1.6vw,22px)/1.1 "Exo 2",sans-serif;text-transform:uppercase;letter-spacing:.01em;white-space:nowrap}
+.tile small{display:none;font:700 italic 13px/1.1 "Exo 2",sans-serif;text-transform:uppercase;letter-spacing:.03em;margin-top:1px}
+.tile.acc{background:rgba(70,34,8,.84);box-shadow:inset 5px 0 0 var(--orange),inset 0 0 0 1px rgba(255,138,26,.3)}
+.ab{display:none;flex:none;width:26px;height:26px;border-radius:50%;place-items:center;background:#1f9d55;color:#fff;font:900 14px/1 "Exo 2",sans-serif;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+/* Gewählt (Maus, Fokus, Controller): leuchtender Blau-Cyan-Verlauf, gleitet leicht nach rechts, Untertitel sichtbar */
+.tile.sel,.tile:focus-visible,body.padmode .tile:focus,.stack .tile:hover{background:var(--hi);color:var(--hiInk);box-shadow:none;transform:translateX(12px);outline:none}
+.tile.sel small,.tile:focus-visible small,body.padmode .tile:focus small{display:block}
+body.padmode .tile.sel .ab,body.padmode .tile:focus .ab{display:grid}
+.tile:active{transform:translateX(6px)}
+.tile.go{background:linear-gradient(100deg,var(--orange),#ffb347);color:#1a0d00;box-shadow:none}
+.tile.go:focus-visible,body.padmode .tile.go:focus{background:var(--hi);color:var(--hiInk)}
+.who{grid-area:who;align-self:end;display:flex;align-items:center;gap:14px;min-height:64px;padding:6px 40px 6px 8px;max-width:340px;clip-path:var(--slant);background:linear-gradient(90deg,rgba(31,134,255,.4),var(--panel) 70%);box-shadow:inset 0 0 0 1px var(--line)}
+.avatar{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;font:400 24px/1 "Russo One",sans-serif;font-style:italic;box-shadow:0 0 0 3px var(--dc,#fff)}
+.wTx{display:flex;flex-direction:column;min-width:0}
+.wTx b{font:900 italic 22px/1.15 "Exo 2",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wTx small{font:700 italic 13px/1.2 "Exo 2",sans-serif;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stack{display:flex;flex-direction:column;gap:6px;margin-top:18px}
+.menuCard{width:min(380px,100%);padding:26px}
+.menuCard h2{margin:0;text-transform:uppercase}
+
+/* Hinweisleiste ganz unten */
+.mbar{position:absolute;left:0;right:0;bottom:0;z-index:2;height:calc(var(--bar) - 6px + env(safe-area-inset-bottom));padding:0 max(24px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(24px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:space-between;gap:16px;background:rgba(4,8,18,.9);border-top:1px solid rgba(80,170,255,.55);font:700 italic 14px/1 "Exo 2",sans-serif;color:var(--dim);pointer-events:none}
+.mbar .kbhint,.mbar .padhint{display:inline;margin:0;opacity:1;text-align:left}
+.mbar .padhint{display:none}
+body.padmode .mbar .padhint{display:inline}
+body.padmode .mbar .kbhint{display:none}
+body.touch:not(.padmode) .mbar .kbhint{display:none}
+#menu[data-page=home] .mbar .bk{display:none}
+.mbar .bk{margin-left:18px}
+.ky{font:800 12px "Exo 2",sans-serif;font-style:normal;background:rgba(255,255,255,.16);border-radius:3px;padding:2px 7px;margin-right:6px;color:var(--ink)}
+.ky.pb{display:inline-grid;place-items:center;width:22px;height:22px;padding:0;border-radius:50%;background:#1f9d55;box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
+.mbOnline{color:var(--ink)}
 
 /* Lobby */
 #pgLobby{grid-template-columns:minmax(270px,350px) minmax(0,1fr) minmax(270px,350px);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head head" "teams hole rules" "foot foot foot"}
@@ -234,13 +257,14 @@ body.padmode.touch #boardBtn{display:none}
 .lbTeams,#olEntry{grid-area:teams}
 .lbRules{grid-area:rules}
 .pgFoot{grid-area:foot;display:flex;align-items:center;justify-content:flex-end;gap:24px;min-height:64px}
+.pgFoot .btn.go{box-shadow:none}
 .startHint{flex:1;margin:0;text-align:right;font-weight:700;font-size:15px;color:#ffb36b}
-.lbTeam h3{font:400 15px/1 "Russo One",sans-serif;font-style:italic;margin:0 0 8px}
+.lbTeam h3{font:400 15px/1 "Russo One",sans-serif;font-style:italic;margin:0 0 8px;text-transform:uppercase}
 .lbTeam+.lbTeam{margin-top:2px}
 h3.tb,label.tb{color:#5fb0ff}h3.to,label.to{color:#ffa040}
 .slots{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .slots.blue{--tc:var(--blue)}.slots.orange{--tc:var(--orange)}
-.slot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:54px;padding:3px 4px 3px 16px;border-radius:var(--rc);background:var(--panel2);box-shadow:inset 4px 0 0 var(--tc)}
+.slot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:54px;padding:3px 4px 3px 16px;border-radius:0;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);background:var(--panel2);box-shadow:inset 4px 0 0 var(--tc)}
 .slot.me{background:rgba(255,255,255,.17)}
 .slot.empty{background:rgba(255,255,255,.03)}
 .slot.empty .sName{opacity:.55;font-weight:700}
@@ -251,7 +275,9 @@ h3.tb,label.tb{color:#5fb0ff}h3.to,label.to{color:#ffa040}
 .lbSpec{font-size:14px;color:var(--dim);margin:0}
 .rules{display:flex;flex-direction:column}
 .rule{display:flex;flex-direction:column;gap:6px;margin:0 0 16px}
-.rule label{font-weight:800;font-size:14px;color:var(--dim)}
+.rule label{font-weight:800;font-size:14px;color:var(--dim);text-transform:uppercase;letter-spacing:.03em}
+.seg button.on{background:var(--hi);color:var(--hiInk)}
+.seg button.to.on{background:var(--orange);color:#1a0d00}
 .rule.inline{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
 .rule.inline label{flex:1}
 .rules .seg{display:flex}
@@ -259,7 +285,7 @@ h3.tb,label.tb{color:#5fb0ff}h3.to,label.to{color:#ffa040}
 .rules .rule.inline .seg button{padding:0 16px}
 .lbNote{font-size:14px;color:var(--dim);margin:0 0 12px;max-width:none}
 .seg button:disabled{opacity:.5;cursor:default}
-.seg button.on:disabled{opacity:.9;background:rgba(31,134,255,.6)}.seg button.to.on:disabled{background:rgba(255,138,26,.7)}
+.seg button.on:disabled{opacity:.9}.seg button.to.on:disabled{background:rgba(255,138,26,.7)}
 .more{align-self:flex-start;min-height:44px}
 #lbMore{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 #lbMore .rule{margin-bottom:0}
@@ -303,7 +329,8 @@ h3.tb,label.tb{color:#5fb0ff}h3.to,label.to{color:#ffa040}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;flex:none;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tab{font:800 italic 16px "Exo 2",sans-serif;color:var(--dim);background:transparent;border:0;border-bottom:3px solid transparent;border-radius:var(--rc) var(--rc) 0 0;min-height:48px;padding:0 16px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
-.tab.on{color:var(--ink);border-bottom-color:var(--orange)}
+.tab{text-transform:uppercase}
+.tab.on{color:var(--ink);border-bottom-color:#46a8ff}
 .stBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:4px}
 .stRow{display:flex;flex-direction:column;gap:8px;padding:16px 0}
 .stRow+.stRow{border-top:1px solid var(--line)}
@@ -328,8 +355,6 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 input[type=range]:focus-visible,body.padmode input[type=range]:focus{outline:3px solid #fff;outline-offset:3px;border-radius:8px}
 
 /* Fokus gut sichtbar: weißer Ring + blauer Glow (Orange beim Hauptknopf); beim Controller immer, sonst per Tastatur */
-.tile:focus-visible,.tab:focus-visible,.switch:focus-visible,body.padmode .tile:focus,body.padmode .tab:focus,body.padmode .switch:focus{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px rgba(31,134,255,.55),0 0 26px 8px rgba(31,134,255,.5)}
-.tile.go:focus-visible,body.padmode .tile.go:focus{box-shadow:0 0 0 7px rgba(255,138,26,.6),0 0 28px 8px rgba(255,138,26,.55)}
 .tab:focus-visible,body.padmode .tab:focus{outline-offset:-3px;box-shadow:none}
 
 /* Dialoge */
@@ -344,9 +369,10 @@ input[type=range]:focus-visible,body.padmode input[type=range]:focus{outline:3px
   .page{overflow:auto;overflow-x:hidden;align-content:start;grid-template-rows:none;grid-auto-rows:auto;gap:14px;-webkit-overflow-scrolling:touch}
   .hole{min-height:min(36vh,380px)}
   .pgCol{overflow:visible;align-self:stretch;max-height:none}
-  #pgHome{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"logo" "hole" "tiles" "who"}
-  .hmCol{display:contents}
-  .logo{padding-top:4px}
+  #pgHome{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"hole" "tiles" "who";overflow:hidden;gap:12px}
+  #pgHome .hole{min-height:0}
+  #pgHome .tiles{width:min(100%,420px);justify-self:center;align-self:end}
+  #pgHome .who{justify-self:center;width:min(100%,420px);max-width:none;align-self:end}
   #pgLobby,#pgLobby[data-state=entry]{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"head" "hole" "foot" "teams" "rules"}
   #pgLobby[data-state=entry]{grid-template-areas:"head" "hole" "teams"}
   #pgGarage,#pgSettings{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"head" "hole" "col"}
@@ -354,14 +380,15 @@ input[type=range]:focus-visible,body.padmode input[type=range]:focus{outline:3px
   .pgFoot{flex-wrap:wrap;justify-content:stretch}
   .pgFoot .btn.big{flex:1 1 100%}
   .startHint{flex:1 1 100%;text-align:center;order:2}
-  #pgHome{background:linear-gradient(rgba(5,10,30,.5),rgba(5,10,30,0) 24%,rgba(5,10,30,0) 50%,rgba(5,10,30,.7))}
+  #pgHome{background:linear-gradient(rgba(5,10,30,.4),rgba(5,10,30,0) 18%,rgba(5,10,30,0) 46%,rgba(5,10,30,.78) 74%)}
 }
 @media(max-height:520px) and (min-aspect-ratio:1/1){
   .page{gap:8px 18px;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
-  .card{padding:10px 12px}.tile{min-height:60px;padding:8px 22px}.tile small{display:none}
-  .hmCol{gap:12px}.logo{font-size:30px}.tiles{gap:8px}
+  .card{padding:10px 12px}.tile{height:46px}.tiles{gap:5px}.who{min-height:52px}.avatar{width:40px;height:40px;font-size:20px}
   .pgHead{min-height:44px}.btn.back{min-height:44px}
   .slot{min-height:48px}.rule{margin-bottom:10px}.btn.big{min-height:52px;font-size:20px}.pgFoot{min-height:52px}
   .roomCode{font-size:38px;margin-bottom:6px}
 }
-@media(prefers-reduced-motion:reduce){.page{animation:none}.tile,.switch i,.switch i::after{transition:none}.tile:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.page{animation:none}.tile,.switch i,.switch i::after{transition:none}.tile.sel,.tile:focus-visible,body.padmode .tile:focus,.stack .tile:hover{transform:none}}
+
+.tab:focus-visible,.switch:focus-visible,body.padmode .switch:focus{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px rgba(31,134,255,.55)}

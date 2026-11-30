@@ -105,6 +105,10 @@ function init(){
     if(e.target.closest('[data-back]'))goBack();
   });
   for(const s of m.querySelectorAll('.seg[data-lb]')){segs[s.dataset.lb]=s;s.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)onSeg(s.dataset.lb,b.dataset.v);});}
+  /* Balken-Liste: der gewählte Balken (Maus, Fokus) leuchtet, Startauswahl ist SPIELEN */
+  const tiles=[...m.querySelectorAll('.tiles .tile')];
+  const mark=t=>{for(const x of tiles)x.classList.toggle('sel',x===t);};
+  for(const t of tiles){t.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')mark(t);});t.addEventListener('focus',()=>mark(t));}
   initGarage({onProfile:pushProfile,onPreview:()=>render(),onExport:openExport});
   /* Lobby */
   $('#lbStart').onclick=()=>{if(src&&src.start()===false)toast('Start nicht möglich');};
@@ -174,9 +178,11 @@ function renderSlots(st,host){
 /* ---------- Gesamtanzeige ---------- */
 function render(){
   updMenuLabel();
+  const ol=$('#mbOnline');
   if(!src)return;
   const st=src.state();if(!st)return;
   const p=nav.current();
+  ol.textContent=src.online?'Raum '+(src.code||'')+' · '+st.players.length+(st.players.length===1?' Spieler':' Spieler'):'';
   if(isLobbyPage(p))renderLobby(st,p);
   /* Bühne: Lobby alle Spieler, sonst nur ich (Garage mit der angesehenen Auswahl) */
   const all=stageEntries(st,src.myPid);
