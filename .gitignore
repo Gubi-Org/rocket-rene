@@ -1,0 +1,12 @@
+# Private Arbeitsnotizen (Repo ist öffentlich)
+NOTIZEN.md
+
+# Editor / lokale Werkzeuge
+.claude/
+.vscode/
+.idea/
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
+node_modules/

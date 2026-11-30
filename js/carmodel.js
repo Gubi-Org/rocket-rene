@@ -1,0 +1,115 @@
+import * as THREE from '../vendor/three/three.module.js';
+import {CARH} from './config/constants.js';
+import {rnd} from './util.js';
+import {scene,cv,mat,addMesh} from './render.js';
+import {rene} from './car.js';
+
+/* ---------- Figuren ---------- */
+export function person(o){
+  const g=new THREE.Group();const M=c=>mat(c,{roughness:.7});
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.48,.6,.95,14),M(o.top));torso.position.y=.5;g.add(torso);
+  const hood=new THREE.Mesh(new THREE.SphereGeometry(.42,14,10,0,Math.PI*2,0,Math.PI/2),M(o.top));hood.position.set(0,.95,-.2);hood.rotation.x=-.5;g.add(hood);
+  if(o.strings)for(const s of[-1,1]){const st=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.35,5),M(0xeeeeee));st.position.set(s*.13,.82,.5);st.rotation.x=.25;g.add(st);}
+  const headG=new THREE.Group();headG.position.y=1.48;g.add(headG);
+  headG.add(new THREE.Mesh(new THREE.SphereGeometry(.56,24,18),M(o.skin)));
+  for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),M(0x111111));e.position.set(s*.2,.06,.51);headG.add(e);
+    const b=new THREE.Mesh(new THREE.BoxGeometry(.2,.04,.04),M(o.hair));b.position.set(s*.2,.2,.5);b.rotation.z=-s*.15;headG.add(b);}
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.18,.04,.04),M(0x6a2f25));mouth.position.set(.05,-.2,.53);headG.add(mouth);
+  if(o.curly){const hm=M(o.hair);let n=0;while(n<40){const th=rnd(0,Math.PI*2),ph=rnd(0,1.3);const x=Math.sin(ph)*Math.cos(th)*.56,y=Math.cos(ph)*.56+.05,z=Math.sin(ph)*Math.sin(th)*.56;if(z>.2&&y<.4)continue;const b=new THREE.Mesh(new THREE.SphereGeometry(rnd(.16,.24),8,6),hm);b.position.set(x,y,z);headG.add(b);n++;}}
+  else{const hr=new THREE.Mesh(new THREE.SphereGeometry(.6,20,12,0,Math.PI*2,0,Math.PI*.4),M(o.hair));hr.rotation.x=-.3;hr.position.y=.04;headG.add(hr);}
+  const arms=[];
+  for(const s of[-1,1]){const p=new THREE.Group();p.position.set(s*.55,.85,0);const a=new THREE.Mesh(new THREE.CylinderGeometry(.13,.12,.75,8),M(o.top));a.position.y=-.35;p.add(a);const hd=new THREE.Mesh(new THREE.SphereGeometry(.14,8,6),M(o.skin));hd.position.y=-.75;p.add(hd);g.add(p);arms.push(p);}
+  const wheel=new THREE.Mesh(new THREE.TorusGeometry(.32,.05,8,20),M(0x1a1a1a));wheel.position.set(0,.55,.78);wheel.rotation.x=-.5;g.add(wheel);
+  let tip=null;
+  if(o.cig){const cg=new THREE.Group();cg.position.set(.14,-.2,.52);cg.rotation.set(.25,.35,0);
+    const cig=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.42,8),M(0xf4f1ea));cig.rotation.x=Math.PI/2;cig.position.z=.21;cg.add(cig);
+    const filt=new THREE.Mesh(new THREE.CylinderGeometry(.037,.037,.1,8),M(0xd59a4a));filt.rotation.x=Math.PI/2;filt.position.z=.04;cg.add(filt);
+    tip=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xff5a1a}));tip.position.z=.43;cg.add(tip);headG.add(cg);}
+  g.scale.setScalar(o.scale);
+  return{g,arms,headG,tip};
+}
+const REN={top:0x17171b,skin:0xe6b592,hair:0x2a1a10,curly:true,cig:true,strings:true,scale:.82};
+const JUL={top:0xf0f0f0,skin:0xe9bb98,hair:0x6b4a2b,curly:false,cig:false,strings:false,scale:1};
+
+/* ---------- Auto-Modelle ---------- */
+const box=(body,sx,sy,sz,m,x,y,z,rx=0)=>addMesh(body,new THREE.BoxGeometry(sx,sy,sz),m,x,y,z,rx);
+function wheelSet(body,list,r,w,tire,rim){const wheels=[],wg=new THREE.CylinderGeometry(r,r,w,20),rg=new THREE.CylinderGeometry(r*.58,r*.58,w+.02,12),tm=mat(tire,{roughness:.7}),rm=mat(rim,{metalness:.8,roughness:.3});
+  for(const [x,y,z] of list){const g=new THREE.Group();g.position.set(x,y,z);const spin=new THREE.Group();const t=new THREE.Mesh(wg,tm);t.rotation.z=Math.PI/2;const rr=new THREE.Mesh(rg,rm);rr.rotation.z=Math.PI/2;const sp=new THREE.Mesh(new THREE.BoxGeometry(w+.04,r*1.05,r*.2),rm);spin.add(t,rr,sp);g.add(spin);body.add(g);wheels.push({w:g,spin,front:z>0});}
+  return wheels;}
+const W4=(x,y,z)=>[[x,y,z],[-x,y,z],[x,y,-z],[-x,y,-z]];
+/* Texturen mit Zufall bzw. Schrift: erst nach dem Laden der Schriften bauen (initCarAssets) */
+let filterTex=null,leerTex=null;
+export function initCarAssets(){
+  filterTex=cv(128,128,g=>{g.fillStyle='#cf8a3e';g.fillRect(0,0,128,128);for(let i=0;i<400;i++){g.fillStyle=Math.random()<.5?'#a8662a':'#e8b06a';g.fillRect(Math.random()*128,Math.random()*128,2,2);}});
+  leerTex=cv(256,128,g=>{g.fillStyle='#f2c230';g.fillRect(0,0,256,128);g.fillStyle='#1b2130';g.font='900 italic 80px "Exo 2", sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('LEER',128,68);});
+}
+export const BUILD={
+  standard(body,col=0x1f7df0,acc=0x0d0f14){
+    const pm=mat(col,{roughness:.35,metalness:.45}),am=mat(acc,{roughness:.5,metalness:.2}),dm=mat(0x15171c,{roughness:.6});
+    box(body,2.2,.55,4.1,pm,0,.68,0);box(body,2.0,.3,1.5,pm,0,1.0,1.3,.16);box(body,2.26,.2,4.16,am,0,.46,0);box(body,2.0,.5,1.1,pm,0,1.1,-1.5);
+    box(body,.12,.45,.2,dm,.7,1.5,-1.85);box(body,.12,.45,.2,dm,-.7,1.5,-1.85);box(body,2.45,.1,.65,am,0,1.75,-1.95,-.12);
+    box(body,1.9,.55,.06,new THREE.MeshStandardMaterial({color:0x9fd0ff,transparent:true,opacity:.35,roughness:.05}),0,1.35,.62,-.5);
+    const hl=new THREE.MeshBasicMaterial({color:0xfff6d0}),tl=new THREE.MeshBasicMaterial({color:0xff2a2a});
+    for(const s of[-1,1]){box(body,.45,.14,.05,hl,s*.68,.8,2.06);box(body,.45,.12,.05,tl,s*.68,.85,-2.06);}
+    addMesh(body,new THREE.CylinderGeometry(.28,.34,.4,12),dm,0,.75,-2.15,Math.PI/2);
+    return{wheels:wheelSet(body,W4(1.15,.58,1.35),.58,.48,0x15171c,0xcfd5de),flameAt:[.75,-2.35],flameCol:col===0x1f7df0?0x6fc3ff:0xffa040,perAt:[0,.8,-.3,1]};
+  },
+  kippe(body,gold=false){
+    const paper=gold?mat(0xe0b44a,{metalness:.85,roughness:.25,emissive:0x3a2a00}):mat(0xf6f3ec,{roughness:.8});
+    const filt=gold?mat(0xfff8e6,{roughness:.6}):new THREE.MeshStandardMaterial({map:filterTex,roughness:.8});
+    const cyl=(r,len,m,z)=>addMesh(body,new THREE.CylinderGeometry(r,r,len,28),m,0,.98,z,Math.PI/2);
+    cyl(.8,2.9,paper,.45);cyl(.81,1.1,filt,-1.55);cyl(.815,.09,gold?mat(0xffffff):mat(0xd9b24a,{metalness:.7}),-.98);cyl(.79,.16,mat(0x6b6b6b,{roughness:1}),1.98);
+    const ember=new THREE.Mesh(new THREE.SphereGeometry(.78,20,12),new THREE.MeshStandardMaterial({color:0xff5a10,emissive:0xff3a00,emissiveIntensity:1.5}));ember.scale.set(1,1,.22);ember.position.set(0,.98,2.07);body.add(ember);
+    addMesh(body,new THREE.CircleGeometry(.48,20),mat(0x111111),0,1.785,.15,-Math.PI/2);
+    return{wheels:wheelSet(body,W4(.84,.42,1.3),.42,.3,0x15171c,gold?0xe0b44a:0xcfd5de),flameAt:[.98,-2.15],flameCol:gold?0xffd54a:0xff7a2a,perAt:[0,1.15,.15,.7],extra:{ember}};
+  },
+  rucksack(body){
+    const navy=mat(0x2b3445,{roughness:.85}),lite=mat(0x3d4a63,{roughness:.85}),yel=mat(0xf2c230,{metalness:.4,roughness:.4});
+    box(body,2.3,1.3,3.8,navy,0,.98,0);box(body,2.0,.34,3.5,navy,0,1.78,0);
+    box(body,1.7,.9,.45,lite,0,.88,2.1);box(body,1.5,.05,.05,yel,0,1.21,2.34);box(body,.08,.22,.04,yel,.5,1.1,2.35);
+    for(const s of[-1,1]){box(body,.3,.7,1.2,lite,s*1.3,.85,0);
+      const st=addMesh(body,new THREE.TorusGeometry(.55,.09,6,14,Math.PI),lite,s*.55,1.05,-1.92);st.rotation.set(0,Math.PI/2,-Math.PI/2);
+      addMesh(body,new THREE.PlaneGeometry(1.2,.6),new THREE.MeshStandardMaterial({map:leerTex,roughness:.7}),s*1.46,1.05,-.2,0,s*Math.PI/2);}
+    addMesh(body,new THREE.CircleGeometry(.55,20),mat(0x0b0d12),0,1.96,-.2,-Math.PI/2);
+    return{wheels:wheelSet(body,W4(1.15,.5,1.35),.5,.4,0x15171c,0xcfd5de),flameAt:[.9,-2.05],flameCol:0x9be15d,perAt:[0,1.35,-.2,.8]};
+  },
+  bobby(body){
+    const red=mat(0xe31d1d,{roughness:.3,metalness:.1}),wht=mat(0xffffff,{roughness:.4}),blk=mat(0x111111);
+    box(body,1.6,.55,2.9,red,0,.8,-.1);
+    const nose=addMesh(body,new THREE.SphereGeometry(.8,20,14),red,0,.85,1.3);nose.scale.set(1,.62,.9);
+    box(body,.9,.28,1.0,blk,0,1.2,-.7);box(body,.9,.5,.15,red,0,1.4,-1.25);
+    addMesh(body,new THREE.CylinderGeometry(.07,.07,.75,8),wht,0,1.3,1.0,-.3);
+    addMesh(body,new THREE.CylinderGeometry(.06,.06,1.1,8),wht,0,1.65,.9,0,0,Math.PI/2);
+    for(const s of[-1,1])addMesh(body,new THREE.SphereGeometry(.13,10,8),new THREE.MeshBasicMaterial({color:0xfff2a0}),s*.45,.95,1.95);
+    return{wheels:wheelSet(body,W4(.86,.45,1.15),.45,.36,0x111111,0xffffff),flameAt:[.8,-1.65],flameCol:0xff4a4a,perAt:[0,1.2,-.55,.88]};
+  },
+  feuerzeug(body){
+    const plast=new THREE.MeshStandardMaterial({color:0xff6a00,transparent:true,opacity:.62,roughness:.15});
+    const fuel=new THREE.MeshStandardMaterial({color:0xffc080,transparent:true,opacity:.5,roughness:.1});
+    const metal=mat(0xc9ced6,{metalness:.9,roughness:.25});
+    box(body,1.9,1.2,3.0,plast,0,1.0,-.5);box(body,1.6,.55,2.7,fuel,0,.72,-.5);box(body,1.95,1.25,1.0,metal,0,1.02,1.5);
+    addMesh(body,new THREE.CylinderGeometry(.3,.3,.55,14),mat(0x555a62,{metalness:.8,roughness:.4}),0,1.8,1.25,0,0,Math.PI/2);
+    box(body,.36,.18,.36,metal,0,1.73,1.8);
+    const topFlame=new THREE.Group();topFlame.position.set(0,1.85,1.8);body.add(topFlame);
+    const c1=new THREE.Mesh(new THREE.ConeGeometry(.24,1.1,12),new THREE.MeshBasicMaterial({color:0xff8a1a,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));c1.position.y=.55;topFlame.add(c1);
+    const c2=new THREE.Mesh(new THREE.ConeGeometry(.11,.55,10),new THREE.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));c2.position.y=.3;topFlame.add(c2);
+    return{wheels:wheelSet(body,W4(1.05,.45,1.25),.45,.36,0x15171c,0xcfd5de),flameAt:[.9,-2.05],flameCol:0xff9a1a,perAt:[0,1.58,-.9,.75],extra:{topFlame}};
+  },
+  goldkippe(body){return BUILD.kippe(body,true);}
+};
+export function buildModel(skin,isJulius){
+  const root=new THREE.Group(),body=new THREE.Group();body.position.y=-CARH;root.add(body);
+  const r=isJulius?BUILD.standard(body,0xff7a12,0xffffff):BUILD[skin](body);
+  const per=person(isJulius?JUL:REN);per.g.position.set(r.perAt[0],r.perAt[1],r.perAt[2]);per.g.scale.multiplyScalar(r.perAt[3]);body.add(per.g);
+  const flame=new THREE.Group();flame.position.set(0,r.flameAt[0],r.flameAt[1]);body.add(flame);
+  const f1=new THREE.Mesh(new THREE.ConeGeometry(.34,1.9,12),new THREE.MeshBasicMaterial({color:r.flameCol,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));f1.rotation.x=-Math.PI/2;f1.position.z=-.95;flame.add(f1);
+  const f2=new THREE.Mesh(new THREE.ConeGeometry(.17,1.1,10),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));f2.rotation.x=-Math.PI/2;f2.position.z=-.55;flame.add(f2);flame.visible=false;
+  body.traverse(o=>{if(o.isMesh&&o.material.blending!==THREE.AdditiveBlending&&!o.material.transparent)o.castShadow=true;});
+  scene.add(root);
+  return{root,body,wheels:r.wheels,flame,per,flameCol:r.flameCol,extra:r.extra||{},skin};
+}
+export function makeTag(text,col){const t=cv(512,128,(g,w,h)=>{g.font='italic 900 66px "Exo 2", sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=12;g.strokeStyle='rgba(0,0,0,.65)';g.strokeText(text,w/2,h/2);g.fillStyle=col;g.fillText(text,w/2,h/2);});
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));s.scale.set(5,1.25,1);s.renderOrder=10;scene.add(s);return s;}
+export const tags=[];
+export function buildTags(){tags.push(makeTag('Rene','#9fd0ff'),makeTag('Julius','#ffb36b'));}
+export function setSkin(id){scene.remove(rene.model.root);rene.model=buildModel(id,false);}
