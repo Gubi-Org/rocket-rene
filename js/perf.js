@@ -1,6 +1,6 @@
-/* Bildrate messen, FPS-Anzeige und automatische Qualität (nur Touch-Geräte).
+/* Bildrate messen, FPS-Anzeige (auf allen Geräten) und automatische Qualität (nur Touch-Geräte).
    Läuft mit eigenem requestAnimationFrame-Zähler, die Spielschleife (main.js) bleibt unberührt. Der Zähler läuft nur, solange die Anzeige
-   an ist oder die automatische Qualität etwas tun darf (Touch-Gerät, Einstellung an). Gestartet wird er von settings.js (loadSettings/Schalter).
+   an ist (jedes Gerät) oder die automatische Qualität etwas tun darf (Touch-Gerät, Einstellung an). Gestartet wird er von settings.js (loadSettings/Schalter).
    Die Entscheidungslogik (makeAutoQuality) ist reine Rechnung ohne DOM und wird in tests/einstellungen.test.mjs geprüft. */
 import {G} from './state.js';
 import {LEVELS,getQuality} from './textures.js';
@@ -75,12 +75,13 @@ function ownNote(text){
   }catch(x){}
 }
 
+/* Anzeige-Element: Aussehen steht in css/style.css (#fpsMeter, pointer-events:none). Fehlt der body noch (sehr früher Aufruf), wird später neu versucht. */
 function meterEl(){
-  if(meter||typeof document==='undefined')return meter;
+  if(meter||typeof document==='undefined'||!document.body)return meter;
   try{
-  meter=document.createElement('div');meter.id='fpsMeter';
-  meter.style.cssText='position:fixed;top:max(6px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:60;pointer-events:none;padding:3px 7px;border-radius:6px;background:rgba(8,14,34,.55);color:#cfe3ff;font:700 12px/1.2 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;display:none';
-  document.body.appendChild(meter);
+    meter=document.createElement('div');meter.id='fpsMeter';meter.setAttribute('aria-hidden','true');
+    meter.style.display='none';
+    document.body.appendChild(meter);
   }catch(e){meter=null;}
   return meter;
 }
@@ -92,7 +93,10 @@ function tick(now){
   const dt=last?now-last:0;last=now;
   if(dt>0&&dt<=AUTO.maxDtMs)avg+=(dt-avg)*.06; // gleitender Mittelwert der Frame-Zeit
   auto.frame(dt,AUTO_STATES.includes(G.state));
-  if(showFps&&now-shown>500){shown=now;const m=meterEl();if(m){const f=1000/avg;m.textContent=Math.round(f)+' FPS';m.style.color=f<45?'#ffb347':'#cfe3ff';}}
+  if(showFps&&now-shown>500){
+    shown=now;const m=meterEl();
+    if(m){const f=1000/avg;m.textContent=Math.round(f)+' FPS';m.classList.toggle('low',f<45);if(m.style.display!=='block')m.style.display='block';}
+  }
 }
 function ensureLoop(){
   if(typeof requestAnimationFrame!=='function')return;

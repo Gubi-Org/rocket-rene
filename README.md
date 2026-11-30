@@ -18,6 +18,7 @@ https://rocketrene.gubicraft.de/ (auch: https://gubi-org.github.io/rocket-rene/)
 | Drift / Air Roll | `Shift` | `X` |
 | Air Roll links / rechts | `Q` `E` | `LB` `RB` |
 | Ball-Cam an/aus | Leertaste | `Y` |
+| FPS-Anzeige an/aus | `F3` | – |
 | Quick Chat · Pause · Ton | `1`-`4` · `Esc` · `M` | `Start` |
 
 **Touch (iPad):** Mit dem linken Daumen irgendwo links auflegen und ziehen. Nach oben, links oder rechts gibt Gas und lenkt, nach unten fährt René rückwärts. Ein Tipp springt, zweimal tippen ist Doppelsprung. Boost gedrückt halten, Drift halten. Am besten das iPad quer halten.
@@ -41,6 +42,10 @@ Bis zu 6 Spieler, 1v1 bis 3v3, direkt zwischen den Browsern (WebRTC über PeerJS
 5. **Nach dem Spiel:** Der Host startet "Nochmal" (gleiche Aufstellung) oder geht zurück in die Lobby. Alle anderen können "Nochmal" wünschen.
 
 **Wichtig für den Host:** Der Host-Tab muss **offen und sichtbar** bleiben, solange gespielt wird. Der Host rechnet das ganze Spiel; ist sein Tab im Hintergrund, steht das Spiel (die Mitspieler sehen "Host pausiert"). Also: Link teilen, dann gleich zurück in den Tab. Die Verbindung selbst bricht dabei nicht ab (Lebenszeichen laufen über Timer, in der Lobby 30 s, im Spiel 12 s Toleranz). Ein **Mitspieler darf kurz den Tab wechseln**: sein Auto fährt dann neutral weiter, er fliegt nicht raus.
+
+**Verbindung testen:** Auf der Online-Seite (und im Raum unter "Mehr") prüft der Knopf, ob der Verbindungsserver erreichbar ist und WebRTC (STUN/TURN) in deinem Netz klappt. Grün = bereit, Gelb = könnte Probleme geben, Rot = wahrscheinlich blockiert (dann Handy-Hotspot probieren).
+
+**FPS-Anzeige:** Einstellungen, Grafik, oder `F3` (PC). Läuft auf allen Geräten; die automatische Qualität gibt es nur auf Touch.
 
 Quick Chat (`1`-`4`) und Scoreboard (`Tab`) funktionieren online wie offline. Siege, Tore und Spiele zählen für den Fortschritt, dazu die "Online-Spiele" für Online-Skins.
 

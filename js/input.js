@@ -9,7 +9,7 @@ import {playEmote} from './emotes.js';
 import {toMenu,togglePause} from './match.js';
 import {PAD,pickPad,listPads,markPadUsed,forgetPad,readPad,rumble,radialDeadzone,applySensitivity} from './gamepad.js';
 import {menuUpdate,swallowed} from './menunav.js';
-import {getSetting} from './settings.js';
+import {getSetting,setSetting} from './settings.js';
 
 /* ---------- Eingabe ---------- */
 export const touchEl=$('#touch');
@@ -50,6 +50,8 @@ export function initInput(){
   addEventListener('keydown',e=>{
     /* In Textfeldern (Export-Dialog) soll normal getippt werden */
     if(e.target&&e.target.closest&&e.target.closest('textarea,input')){if(e.code==='Escape'&&exportOpen())closeExport();return;}
+    /* F3 schaltet die FPS-Anzeige um (gespeichert); der Browser-Standard (Suche) wird unterdrückt */
+    if(e.code==='F3'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();if(!e.repeat)setSetting('fps',!getSetting('fps'));return;}
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
     if(e.code==='Tab'&&CHAT_STATES.includes(G.state))e.preventDefault(); // Tab hält das Scoreboard, nicht den Fokus wechseln
     if(e.repeat)return;keys[e.code]=true;

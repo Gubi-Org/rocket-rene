@@ -65,6 +65,7 @@
         <button type="button" id="lbJoin" class="btn">Beitreten</button>
       </div>
       <p id="lbOnMsg" class="xmsg" role="status"></p>
+      <div class="connTest"><button type="button" id="lbTest" class="btn ghost" data-test>Verbindung testen</button><div id="lbTestRes" class="testRes hidden" role="status" aria-live="polite"></div></div>
     </section>
 
     <!-- Spielerliste mit Teams -->
@@ -103,6 +104,7 @@
         <button type="button" id="lbMoreBtn" class="btn ghost more" aria-expanded="false" aria-controls="lbMore">Mehr</button>
         <div id="lbMore" class="hidden">
           <div class="rule"><label>Mein Team</label><div class="seg" data-lb="team"><button type="button" data-v="0" class="tb">Blau</button><button type="button" data-v="1" class="to">Orange</button></div></div>
+          <div class="rule connTest"><label>Verbindung</label><button type="button" id="lbTest2" class="btn ghost" data-test>Verbindung testen</button><div id="lbTestRes2" class="testRes hidden" role="status" aria-live="polite"></div></div>
         </div>
       </div>
     </section>
@@ -176,6 +178,7 @@
     <span>Ball-Cam an/aus</span><span><kbd>Leertaste</kbd></span><span class="pad"><kbd>Y</kbd></span>
     <span>Quick Chat</span><span><kbd>1</kbd>-<kbd>4</kbd></span><span class="pad"><kbd>Steuerkreuz</kbd></span>
     <span>Scoreboard</span><span><kbd>Tab</kbd> halten</span><span class="pad"><kbd>Back</kbd> halten</span>
+    <span>FPS-Anzeige an/aus</span><span><kbd>F3</kbd></span><span class="pad">–</span>
     <span>Pause · Ton</span><span><kbd>Esc</kbd> · <kbd>M</kbd></span><span class="pad"><kbd>Start</kbd></span>
     <span>Menüs</span><span>Pfeile, Enter, Esc</span><span class="pad"><kbd>A</kbd> OK · <kbd>B</kbd> zurück</span>
   </div>
