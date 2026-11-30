@@ -32,7 +32,7 @@ export function inviteLink(baseUrl,code){return String(baseUrl).split('#')[0]+'#
 /* Client -> Host */
 export const C2H={HELLO:'hello',INPUT:'input',PROFILE:'profile',TEAM:'team',READY:'ready',CHAT:'chat',PING:'ping',REMATCH:'rematch'};
 /* Host -> Client */
-export const H2C={WELCOME:'welcome',REJECT:'reject',LOBBY:'lobby',START:'start',SNAP:'snap',EVENT:'event',PONG:'pong',END:'end',BYE:'bye'};
+export const H2C={WELCOME:'welcome',REJECT:'reject',LOBBY:'lobby',START:'start',SNAP:'snap',EVENT:'event',PONG:'pong',END:'end',BYE:'bye',HOSTSTATE:'hoststate'};
 export const REJECT_REASONS=['version','full','closed','invalid'];
 export const BYE_REASONS=['hostLeft','kicked','teamEmpty','closed'];
 
@@ -68,7 +68,8 @@ const SPEC={
     event:  {max:1024, req:{e:str(32,1)}},
     pong:   {max:128,  req:{t:num(0,1e12)},opt:{h:num(0,1e12)}},
     end:    {max:2048, req:{}},
-    bye:    {max:256,  req:{reason:oneOf(BYE_REASONS)}}
+    bye:    {max:256,  req:{reason:oneOf(BYE_REASONS)}},
+    hoststate:{max:128, req:{hidden:bool}}  /* Tab des Hosts ist im Hintergrund (Spiel steht, Verbindung lebt) */
   }
 };
 

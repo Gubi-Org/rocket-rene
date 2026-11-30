@@ -26,13 +26,13 @@ for(const ev of ['goal','count','go','overtime','demo','hit','pad','jump','match
 
 const r1=v=>Math.round(v*10)/10;
 
-export function createHost({profile={},code=null,link=null,now=()=>performance.now()/1000,game={},ui={},random=Math.random,state,onClosed}={}){
+export function createHost({profile={},code=null,link=null,now=()=>performance.now()/1000,game={},ui={},random=Math.random,state,onClosed,tickEvery=NET.tickEvery}={}){
   const S=state||{G:GG,cars:CARS,ball:BALL,pads:PADS};
   const room=createRoom({hostProfile:{pid:HOST_PID,name:profile.name,driver:cleanDriver(profile.driver),skin:cleanSkin(profile.skin)}});
   const peers=new Map();      // pid -> Eintrag (nach hello)
   const pending=new Set();    // Verbindungen ohne hello
   const listeners=new Set();
-  let nextId=1,tick=0,snapAcc=0,matchActive=false,closed=false,lastSeed=0;
+  let nextId=1,tick=0,snapAcc=0,matchActive=false,closed=false,lastSeed=0,hidden=false,timer=null;
   const t0=now();
   const hostTime=()=>now()-t0;
 
@@ -68,6 +68,7 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
     if(!res.ok){reject(entry,res.reject.reason,res.reject.msg);return;}
     pending.delete(entry);entry.pid=pid;resetInputState(entry);peers.set(pid,entry);
     entry.link.send({type:'welcome',pid,room:room.lobbyState()});
+    if(hidden)entry.link.send({type:'hoststate',hidden:true});
     if(room.phase==='game'){
       /* Beitritt im Spiel: gleich in die laufende Partie (übernimmt einen Bot oder schaut zu) */
       entry.link.send({type:'start',slots:room.roster(),cfg:room.cfg,seed:lastSeed});
@@ -161,13 +162,28 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
     broadcastLobby();
   }
 
-  /* ---- Snapshots + Zeitüberwachung (jeder Frame) ---- */
+  /* ---- Zeitüberwachung (Timer, unabhängig vom Render-Loop) ----
+     Jede Nachricht eines Clients setzt lastSeen (inkl. ping alle 1 s). Stille länger als das Timeout (Lobby 30 s, Spiel 12 s) = Spieler weg.
+     Läuft per setInterval und zusätzlich in jedem frame(); mehrfaches Aufrufen schadet nicht. */
+  function tickWatch(){
+    if(closed)return;
+    const t=now(),limit=matchActive?NET.silenceTimeoutGame:NET.silenceTimeoutLobby;
+    for(const [pid,e] of [...peers])if(t-e.lastSeen>limit)dropPlayer(pid);
+    for(const e of [...pending])if(t-e.since>10){pending.delete(e);e.link.close();}
+  }
+  /* Tab des Hosts versteckt/sichtbar: Clients informieren (Spiel steht, solange rAF pausiert) */
+  function setHidden(h){
+    h=!!h;if(h===hidden||closed)return;
+    hidden=h;broadcast({type:'hoststate',hidden:h});
+  }
+  if(tickEvery>0&&typeof setInterval==='function'){timer=setInterval(tickWatch,tickEvery*1000);if(timer&&timer.unref)timer.unref();}
+
+  /* ---- Snapshots (jeder Frame) ---- */
   function frame(dt){
     if(closed)return;
-    const t=now();
-    for(const [pid,e] of [...peers])if(t-e.lastSeen>NET.silenceTimeout)dropPlayer(pid);
-    for(const e of [...pending])if(t-e.since>10){pending.delete(e);e.link.close();}
+    tickWatch();
     if(!matchActive)return;
+    const t=now();
     for(const [c,e] of remoteCars())if(t-e.inputAt>NET.inputNeutralAfter)neutralInput(c.input);
     snapAcc+=dt;
     const step=1/NET.snapRate;
@@ -201,6 +217,7 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
 
   function close(reason='hostLeft'){
     if(closed)return;closed=true;matchActive=false;
+    if(timer){clearInterval(timer);timer=null;}
     if(active===api)active=null;
     for(const e of peers.values())e.link.send({type:'bye',reason});
     const links=[...peers.values()].map(e=>e.link).concat([...pending].map(e=>e.link));
@@ -228,9 +245,9 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
   };
 
   const api={
-    source,room,addLink,frame,close,onGameEvent,
+    source,room,addLink,frame,tick:tickWatch,setHidden,close,onGameEvent,
     /* Anbindung an das Spiel (G.net) */
-    net:{role:'host',frame,inMatch:()=>false,rematch:startOrRematch,toLobby,leave:()=>close('hostLeft'),sendChat:null,localChat:i=>doChat(HOST_PID,i)},
+    net:{role:'host',frame,setHidden,inMatch:()=>false,rematch:startOrRematch,toLobby,leave:()=>close('hostLeft'),sendChat:null,localChat:i=>doChat(HOST_PID,i)},
     get matchActive(){return matchActive;},
     peerCount:()=>peers.size
   };

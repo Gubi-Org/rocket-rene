@@ -123,8 +123,6 @@ function renderPick(){
   if(ok){st.textContent=sel?'Ausgewählt':'Freigeschaltet';st.className='ok';}
   else{const n=needProgress(s);st.textContent='Gesperrt: '+s.req+' ('+n.cur+' / '+n.max+')';st.className='lock';}
   $('#lbName').placeholder=d.name;
-  const me=src&&src.state()&&src.state().players.find(p=>p.pid===src.myPid);
-  $('#lbSNote').classList.toggle('hidden',!(me&&me.team===1));
 }
 
 /* ---------- Aufstellung: Zeilen einmal bauen, danach nur aktualisieren ---------- */
@@ -202,6 +200,7 @@ function renderOnline(online){
     $('#lbRoomCode').textContent=src.code||'';
     const link=src.link||(src.code?roomLink(src.code,location.href.split('#')[0]):'');
     const l=$('#lbLink');if(l.value!==link)l.value=link;
+    $('#lbHostNote').classList.toggle('hidden',!src.isHost);
   }
 }
 

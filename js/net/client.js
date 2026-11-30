@@ -38,11 +38,11 @@ const isNum=v=>typeof v==='number'&&Number.isFinite(v);
 const cleanText=(s,n)=>typeof s==='string'?s.replace(/[\u0000-\u001f\u007f<>]/g,'').slice(0,n):'';
 const cleanCol=c=>typeof c==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(c)?c:'#ffffff';
 
-export function createClient({link,profile={},now=()=>performance.now()/1000,state,emit=EMIT,game={},ui={},onClosed,helloTimeout=8}){
+export function createClient({link,profile={},now=()=>performance.now()/1000,state,emit=EMIT,game={},ui={},onClosed,helloTimeout=8,tickEvery=NET.tickEvery}){
   const S=state||{G:GG,cars:CARS,ball:BALL,pads:PADS};
   const listeners=new Set();
   let pid=null,lobby=null,status='connecting',rtt=null,closed=false;
-  let matchOn=false,over=false,buf=null,seq=0,jumpSeq=0,lastSend=-99,lastPing=-99,lastRecv=now();
+  let matchOn=false,over=false,buf=null,seq=0,jumpSeq=0,lastSend=-99,lastPing=-99,lastRecv=now(),lastSnap=-99,hostHidden=false,timer=null;
   let readyRes,readyRej,welcomed=false;
   const ready=new Promise((res,rej)=>{readyRes=res;readyRej=rej;});
   ready.catch(()=>{}); // Fehler gehen an den Aufrufer; kein "unhandled rejection", falls niemand wartet
@@ -54,7 +54,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
   const helloTimer=typeof setTimeout==='function'?setTimeout(()=>{if(!welcomed&&!closed){fail(userError('timeout',MSG.noAnswer));}},helloTimeout*1000):null;
   function fail(err){
     if(helloTimer)clearTimeout(helloTimer);
-    if(closed)return;closed=true;status='closed';matchOn=false;
+    if(closed)return;closed=true;if(timer){clearInterval(timer);timer=null;}status='closed';matchOn=false;
     try{link.close();}catch(e){}
     readyRej(err);
     notify();
@@ -62,7 +62,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
   /* Verbindung beenden (msg = Meldung für den Spieler oder null) */
   function end(msg){
     if(helloTimer)clearTimeout(helloTimer);
-    if(closed)return;closed=true;status='closed';matchOn=false;
+    if(closed)return;closed=true;if(timer){clearInterval(timer);timer=null;}status='closed';matchOn=false;
     try{link.close();}catch(e){}
     notify();
     if(onClosed)onClosed(msg);
@@ -83,10 +83,11 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
       case 'start':onStart(m);break;
       case 'snap':{
         if(!matchOn||!buf)break;
-        const w=decodeSnapshot(m);if(w)buf.push(w,now());
+        const w=decodeSnapshot(m);if(w){buf.push(w,now());lastSnap=now();}
         break;}
       case 'event':onEvent(m);break;
       case 'pong':if(isNum(m.t)){rtt=Math.max(0,(now()-m.t)*1000);notify();}break;
+      case 'hoststate':hostHidden=!!m.hidden;notify();break;
       case 'end':onEnd(m);break;
       case 'bye':end(MSG[m.reason]||MSG.hostLeft);break;
     }
@@ -96,7 +97,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     const slots=m.slots.map(cleanSlot).filter(Boolean);
     if(!slots.length)return;
     buf=new SnapBuffer({delay:.1});
-    matchOn=true;over=false;seq=0;jumpSeq=0;lastSend=-99;
+    matchOn=true;over=false;seq=0;jumpSeq=0;lastSend=-99;lastSnap=now();
     if(game.startMatch)game.startMatch(slots,pid,m.cfg||{});
   }
 
@@ -174,12 +175,24 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     send(makeInput(seq++,t,inp,jumpSeq));
   }
 
+  /* ---- Keepalive, Ping, Timeout (Timer, unabhängig vom Render-Loop) ----
+     Der Ping alle 1 s ist zugleich das Lebenszeichen für den Host; die pong-Antwort für uns. Jede Nachricht des Hosts setzt lastRecv.
+     Stille länger als das Timeout (Lobby 30 s, Spiel 12 s) = Verbindung weg. Läuft per setInterval und zusätzlich in jedem frame(). */
+  function tickWatch(){
+    if(closed)return;
+    const t=now();
+    if(t-lastRecv>(matchOn?NET.silenceTimeoutGame:NET.silenceTimeoutLobby)){end(MSG.lost);return;}
+    if(welcomed&&t-lastPing>=NET.pingEvery){lastPing=t;send({type:'ping',t});}
+  }
+  /* Host pausiert: sein Tab ist im Hintergrund (er meldet es) oder es kommen keine Snapshots mehr, obwohl die Verbindung lebt */
+  const hostPaused=()=>!closed&&matchOn&&(hostHidden||now()-lastSnap>NET.snapStaleAfter);
+  if(tickEvery>0&&typeof setInterval==='function'){timer=setInterval(()=>{const was=hostPaused();tickWatch();if(!closed&&hostPaused()!==was)notify();},tickEvery*1000);if(timer&&timer.unref)timer.unref();}
+
   /* ---- jeder Frame ---- */
   function frame(){
     if(closed)return;
     const t=now();
-    if(t-lastRecv>NET.silenceTimeout){end(MSG.lost);return;}
-    if(t-lastPing>=NET.pingEvery){lastPing=t;send({type:'ping',t});}
+    tickWatch();if(closed)return;
     if(!matchOn||!buf)return;
     const w=buf.sample(t);
     if(w)applyWorld(w);
@@ -195,6 +208,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     get status(){return status;},
     state:()=>lobby,
     ping:()=>rtt==null?null:Math.round(rtt),
+    hostPaused,
     onChange(fn){listeners.add(fn);return()=>listeners.delete(fn);},
     setProfile(p){return send({type:'profile',name:cleanText(p.name,20)||'Spieler',driver:cleanDriver(p.driver||profile.driver),skin:cleanSkin(p.skin||profile.skin)});},
     setTeam:t=>send({type:'team',team:t===1?1:0}),
@@ -217,7 +231,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
   send({type:'hello',version:GAME_VERSION,protocol:PROTOCOL,name:profile.name||'Spieler',driver:cleanDriver(profile.driver),skin:cleanSkin(profile.skin)});
 
   const api={
-    source,ready,frame,leave,
+    source,ready,frame,tick:tickWatch,leave,
     net:{role:'client',frame,inMatch:()=>matchOn,rematch:requestRematch,toLobby,leave,sendChat:i=>send({type:'chat',i}),localChat:null},
     get matchOn(){return matchOn;},get pid(){return pid;}
   };

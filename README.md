@@ -40,9 +40,11 @@ Bis zu 6 Spieler, 1v1 bis 3v3, direkt zwischen den Browsern (WebRTC über PeerJS
 4. **Während des Spiels:** Der Host rechnet das ganze Spiel, die anderen schicken ihre Eingaben und sehen den Spielstand des Hosts. Verlässt jemand das Spiel, übernimmt ein Bot (wenn das Team Bots haben darf) oder der Platz bleibt leer. Wer später beitritt, ersetzt einen Bot oder schaut zu. Bleibt ein Team ganz ohne Spieler, endet das Spiel.
 5. **Nach dem Spiel:** Der Host startet "Nochmal" (gleiche Aufstellung) oder geht zurück in die Lobby. Alle anderen können "Nochmal" wünschen.
 
+**Wichtig für den Host:** Der Host-Tab muss **offen und sichtbar** bleiben, solange gespielt wird. Der Host rechnet das ganze Spiel; ist sein Tab im Hintergrund, steht das Spiel (die Mitspieler sehen "Host pausiert"). Also: Link teilen, dann gleich zurück in den Tab. Die Verbindung selbst bricht dabei nicht ab (Lebenszeichen laufen über Timer, in der Lobby 30 s, im Spiel 12 s Toleranz). Ein **Mitspieler darf kurz den Tab wechseln**: sein Auto fährt dann neutral weiter, er fliegt nicht raus.
+
 Quick Chat (`1`-`4`) und Scoreboard (`Tab`) funktionieren online wie offline. Siege, Tore und Spiele zählen für den Fortschritt, dazu die "Online-Spiele" für Online-Skins.
 
-**Technik:** Host-Spiel mit 120 Hz, Snapshots ca. 30 pro Sekunde, Clients zeigen mit etwa 100 ms Verzögerung (Interpolation). Es gibt bewusst **keine Client-Vorhersage**: Das eigene Auto reagiert mit Ping plus ca. 100 ms Verzögerung, dafür sehen alle dasselbe. Alle Adressen und Zeiten stehen in `js/config/net.js`.
+**Technik:** Host-Spiel mit 120 Hz, Snapshots ca. 30 pro Sekunde, Clients zeigen mit etwa 100 ms Verzögerung (Interpolation). Es gibt bewusst **keine Client-Vorhersage**: Das eigene Auto reagiert mit Ping plus ca. 100 ms Verzögerung, dafür sehen alle dasselbe. Alle Adressen und Zeiten (auch Ping/Timeout) stehen in `js/config/net.js`.
 
 **Bei Verbindungsproblemen:**
 - Beide Seiten die gleiche Spielversion? Bei "Andere Spielversion" die Seite neu laden (`Strg+F5`, im Safari neu laden).

@@ -67,15 +67,21 @@ export async function showOfflineLobby(){
 }
 
 /* ---- Ping-Anzeige (unten rechts) ---- */
-let pingEl=null,offPing=null,pingT=0;
+let pingEl=null,hintEl=null,offPing=null,pingT=0,offVis=null;
 function bindPing(src){
   unbindPing();
   pingEl=document.createElement('div');pingEl.id='netPing';
   pingEl.setAttribute('aria-live','off');
   Object.assign(pingEl.style,{position:'fixed',right:'10px',bottom:'8px',zIndex:'40',font:'600 12px/1.2 system-ui,sans-serif',padding:'3px 8px',borderRadius:'10px',background:'rgba(8,12,20,.6)',color:'#fff',pointerEvents:'none',letterSpacing:'.02em'});
   document.body.appendChild(pingEl);
+  /* Hinweis oben mittig: Host-Tab im Hintergrund bzw. keine Snapshots (Spiel steht, Verbindung lebt) */
+  hintEl=document.createElement('div');hintEl.id='netHint';hintEl.setAttribute('role','status');
+  Object.assign(hintEl.style,{position:'fixed',left:'50%',top:'64px',transform:'translateX(-50%)',zIndex:'40',font:'700 15px/1.3 system-ui,sans-serif',padding:'8px 14px',borderRadius:'12px',background:'rgba(255,138,26,.92)',color:'#1a0d00',pointerEvents:'none',textAlign:'center',maxWidth:'90vw',display:'none'});
+  hintEl.textContent='Host pausiert: Der Tab des Hosts ist im Hintergrund.';
+  document.body.appendChild(hintEl);
   const render=()=>{
     if(!pingEl)return;
+    if(hintEl)hintEl.style.display=!src.isHost&&src.hostPaused&&src.hostPaused()&&src.status!=='closed'?'':'none';
     pingEl.style.display=G.state==='menu'||G.state==='garage'?'none':''; /* in der Lobby zeigt die Lobby-Oberfläche den Status selbst */
     let text,col;
     if(src.status==='closed'){text='Getrennt';col='#ff6b6b';}
@@ -84,8 +90,13 @@ function bindPing(src){
     pingEl.textContent=text;pingEl.style.color=col;
   };
   render();offPing=src.onChange(render);pingT=setInterval(render,500);
+  /* Host: Tab versteckt -> Clients informieren (die Verbindung bleibt, nur das Spiel steht) */
+  if(src.isHost&&G.net&&G.net.setHidden){
+    const net=G.net,vis=()=>net.setHidden(document.visibilityState==='hidden');
+    document.addEventListener('visibilitychange',vis);offVis=()=>document.removeEventListener('visibilitychange',vis);
+  }
 }
-function unbindPing(){if(offPing)offPing();offPing=null;clearInterval(pingT);pingT=0;if(pingEl)pingEl.remove();pingEl=null;}
+function unbindPing(){if(offVis)offVis();offVis=null;if(offPing)offPing();offPing=null;clearInterval(pingT);pingT=0;if(pingEl)pingEl.remove();pingEl=null;if(hintEl)hintEl.remove();hintEl=null;}
 
 /* ---- Spiel-Anbindung ---- */
 const game={

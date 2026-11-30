@@ -59,7 +59,7 @@ function mkClient(host,name,{version}={}){
   const [cl,hl]=linkPair();
   host.addLink(hl);
   const api=createClient({
-    link:cl,profile:{name,driver:'rene',skin:'standard'},now,state,
+    link:cl,profile:{name,driver:'rene',skin:'standard'},now,state,tickEvery:0,
     emit:(n,...a)=>log.events.push([n,...a]),
     game:{
       startMatch(slots,pid,cfg){
@@ -81,7 +81,7 @@ function mkClient(host,name,{version}={}){
 async function setup({mode='2v2',fill=[true,true],clients=['Anna','Ben'],len=120}={}){
   wire.length=0;T+=1000;
   const hlog={starts:0,aborts:[],reskins:0,drops:0,chats:[],toasts:[]};
-  const host=createHost({profile:{name:'Host',driver:'rene',skin:'standard'},code:'ABCDE',now,game:hostGame(hlog),ui:{chat:(n,t,c)=>hlog.chats.push([n,t,c]),toast:t=>hlog.toasts.push(t)},random:()=>.25});
+  const host=createHost({tickEvery:0,profile:{name:'Host',driver:'rene',skin:'standard'},code:'ABCDE',now,game:hostGame(hlog),ui:{chat:(n,t,c)=>hlog.chats.push([n,t,c]),toast:t=>hlog.toasts.push(t)},random:()=>.25});
   const list=[];
   for(const n of clients){const c=mkClient(host,n);flush();await c.api.ready;list.push(c);}
   host.source.setConfig({mode,fill,matchLen:len});flush();
@@ -131,7 +131,7 @@ const keysOf=l=>l.map(s=>s.team+':'+s.idx+':'+s.kind+':'+(s.pid||'')).join(',');
 /* ===== 2. Versionsabweichung -> reject ===== */
 {
   wire.length=0;
-  const host=createHost({profile:{name:'Host'},now,game:hostGame({starts:0,aborts:[],reskins:0,drops:0})});
+  const host=createHost({tickEvery:0,profile:{name:'Host'},now,game:hostGame({starts:0,aborts:[],reskins:0,drops:0})});
   const [c,h]=linkPair();host.addLink(h);
   const got=[];c.onData(m=>got.push(m));
   c.send({type:'hello',version:'0.0.1',protocol:PROTOCOL,name:'Alt',driver:'rene',skin:'standard'});flush();
@@ -314,11 +314,14 @@ const keysOf=l=>l.map(s=>s.team+':'+s.idx+':'+s.kind+':'+(s.pid||'')).join(',');
   const [A,B]=list;host.source.start();flush();
   const keyA=carKey(hostCar(A.api.pid));
   /* A meldet sich nicht mehr, B pingt weiter */
-  for(let i=0;i<8;i++){T+=1;B.api.frame();flush();host.frame(1/60);flush();}
-  assert.ok(cars.find(x=>carKey(x)===keyA).isBot,'nach 5 s ohne Nachricht übernimmt ein Bot');
+  for(let i=0;i<10;i++){T+=1;B.api.frame();flush();host.frame(1/60);flush();}
+  assert.ok(!cars.find(x=>carKey(x)===keyA).isBot,'im Spiel noch kein Rauswurf nach 10 s Stille (Timeout 12 s)');
+  for(let i=0;i<4;i++){T+=1;B.api.frame();flush();host.frame(1/60);flush();}
+  assert.ok(cars.find(x=>carKey(x)===keyA).isBot,'nach 12 s ohne Nachricht übernimmt ein Bot');
   assert.equal(host.room.playerCount(),2);
   /* Host schweigt -> Client meldet Verbindungsverlust */
-  T+=6;B.api.frame();
+  T+=11;B.api.frame();assert.equal(B.log.closed,undefined,'11 s Stille im Spiel: noch verbunden');
+  T+=2;B.api.frame();
   assert.match(B.log.closed,/Verbindung zum Host verloren/);
   host.close();flush();
 }
@@ -357,6 +360,47 @@ const keysOf=l=>l.map(s=>s.team+':'+s.idx+':'+s.kind+':'+(s.pid||'')).join(',');
   const snaps=seen.filter(o=>o.type==='snap');assert.ok(snaps.length>=5,'~30 Snapshots/s ('+snaps.length+' in 0,2 s)');
   for(const s of snaps){assert.ok(validateFromHost(s).ok);assert.ok(JSON.stringify(s).length<3000,'klein genug');}
   assert.ok(validateFromClient({type:'hello',version:GAME_VERSION,protocol:PROTOCOL,name:'n',driver:'rene',skin:'standard'}).ok);
+  host.close();flush();
+}
+
+/* ===== 13. Keepalive ohne frame() (Hintergrund-Tab: rAF pausiert, nur Timer laufen) ===== */
+{
+  const {host,list}=await setup({mode:'1v1',fill:[false,false],clients:['Anna','Ben']});
+  const [A,B]=list;
+  /* Lobby: 20 s lang nur tick() auf beiden Seiten (alle 0,5 s), kein frame() */
+  for(let i=0;i<40;i++){T+=.5;A.api.tick();B.api.tick();flush();host.tick();flush();}
+  assert.equal(host.room.playerCount(),3,'Lobby: kein Spieler nach 20 s ohne frame() entfernt');
+  assert.equal(A.log.closed,undefined,'Client A noch verbunden');assert.equal(B.log.closed,undefined,'Client B noch verbunden');
+  assert.ok(A.src.ping()!=null,'Ping wird auch ohne frame() gemessen');
+  /* Funkstille: B schweigt (kein tick, keine Pings), A lebt weiter: Host wirft B erst nach dem Lobby-Timeout von 30 s raus */
+  for(let i=0;i<48;i++){T+=.5;A.api.tick();flush();host.tick();flush();}
+  assert.equal(host.room.playerCount(),3,'B nach 24 s Stille noch im Raum (Timeout 30 s)');
+  for(let i=0;i<14;i++){T+=.5;A.api.tick();flush();host.tick();flush();}
+  assert.equal(host.room.playerCount(),2,'B nach über 30 s Stille entfernt, A bleibt');
+  /* Host schweigt (kein tick, antwortet nicht): A meldet nach 30 s Verbindungsverlust */
+  T+=29;A.api.tick();assert.equal(A.log.closed,undefined,'29 s: noch verbunden');
+  T+=2;A.api.tick();assert.match(A.log.closed,/Verbindung zum Host verloren/);
+  host.close();flush();
+}
+
+/* ===== 14. Host pausiert (Tab versteckt) im Spiel ===== */
+{
+  const {host,list}=await setup({mode:'1v1',fill:[false,false],clients:['Anna','Ben']});
+  const [A,B]=list;host.source.start();flush();
+  run(host,list,.3);
+  assert.equal(A.src.hostPaused(),false,'läuft: kein Hinweis');
+  host.setHidden(true);flush();
+  assert.equal(A.src.hostPaused(),true,'Host meldet: Tab im Hintergrund');
+  /* 8 s ohne frame() (rAF steht), nur Timer: niemand fliegt raus, Hinweis bleibt */
+  for(let i=0;i<16;i++){T+=.5;A.api.tick();B.api.tick();flush();host.tick();flush();}
+  assert.equal(A.log.closed,undefined);assert.equal(B.log.closed,undefined);
+  assert.equal(host.room.playerCount(),3,'alle noch im Raum');
+  host.setHidden(false);flush();
+  run(host,list,.2);
+  assert.equal(A.src.hostPaused(),false,'Host zurück: Hinweis weg');
+  /* ohne hoststate: keine Snapshots mehr > 1,5 s trotz lebender Verbindung -> ebenfalls pausiert */
+  for(let i=0;i<4;i++){T+=.5;A.api.tick();flush();host.tick();flush();}
+  assert.equal(A.src.hostPaused(),true,'keine Snapshots mehr -> Host pausiert');
   host.close();flush();
 }
 

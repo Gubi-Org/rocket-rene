@@ -21,7 +21,12 @@ export const NET={
   snapRate:30,         /* Snapshots pro Sekunde (Host -> Clients) */
   inputRate:60,        /* Eingaben pro Sekunde (Client -> Host), höchstens */
   inputNeutralAfter:.5,/* s ohne Eingabe: Auto bekommt neutrale Eingaben */
-  silenceTimeout:5,    /* s ohne jede Nachricht: Verbindung gilt als weg */
-  pingEvery:1,         /* s */
+  /* Lebenszeichen laufen über einen Timer (setInterval), NICHT über requestAnimationFrame: Ein Tab im Hintergrund oder ein verdecktes Fenster
+     pausiert rAF, Timer laufen dort aber weiter (gedrosselt auf ca. 1 pro Sekunde). Jede empfangene Nachricht zählt als Lebenszeichen. */
+  tickEvery:.5,        /* s: Takt von Ping/Keepalive und Timeout-Prüfung (Hintergrund-Tabs drosseln auf ~1 s, das reicht) */
+  silenceTimeoutLobby:30, /* s ohne jede Nachricht in der Lobby: Verbindung gilt als weg (großzügig: Tab wechseln, Link teilen) */
+  silenceTimeoutGame:12,  /* s ohne jede Nachricht im Spiel (Hintergrund-Timer ~1 s, dazu Netz-Ruckler) */
+  pingEvery:1,         /* s: Ping des Clients = Keepalive + Latenzmessung; der Host antwortet mit pong */
+  snapStaleAfter:1.5,  /* s ohne Snapshot im Spiel (bei lebender Verbindung): Client zeigt "Host pausiert" */
   chatCooldown:1.2     /* s je Spieler (Host prüft) */
 };
