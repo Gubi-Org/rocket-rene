@@ -30,6 +30,28 @@ Menüs: Steuerkreuz oder linker Stick bewegt den Fokus, **A** bestätigt, **B** 
 
 iPad (Bluetooth oder USB-C): Safari meldet den Controller erst nach dem Verbinden **und** einem ersten Tastendruck. Danach blendet das Spiel die Touch-Knöpfe aus; eine Berührung bringt sie zurück. Vibration gibt es nur, wenn Browser und Controller sie anbieten (auf dem iPad meist nicht). Sie lässt sich in den Einstellungen (`vibration`) ausschalten.
 
+## Online spielen
+
+Bis zu 6 Spieler, 1v1 bis 3v3, direkt zwischen den Browsern (WebRTC über PeerJS).
+
+1. **Raum erstellen:** In der Lobby "Raum erstellen". Es erscheint ein 5-stelliger **Raumcode** (z. B. `K7M2Q`) und ein **Einladungslink** (`...#raum-K7M2Q`).
+2. **Beitreten:** Die anderen öffnen den Link, oder sie geben den Code in der Lobby unter "Raum beitreten" ein.
+3. **Aufstellung:** Der Host stellt Modus, Spielzeit und Schwierigkeit ein. Jedes Team kann mit **Bots aufgefüllt** werden (pro Team an/aus). Ohne Bots geht auch 2 gegen 1, wenn jedes Team mindestens einen Spieler hat.
+4. **Während des Spiels:** Der Host rechnet das ganze Spiel, die anderen schicken ihre Eingaben und sehen den Spielstand des Hosts. Verlässt jemand das Spiel, übernimmt ein Bot (wenn das Team Bots haben darf) oder der Platz bleibt leer. Wer später beitritt, ersetzt einen Bot oder schaut zu. Bleibt ein Team ganz ohne Spieler, endet das Spiel.
+5. **Nach dem Spiel:** Der Host startet "Nochmal" (gleiche Aufstellung) oder geht zurück in die Lobby. Alle anderen können "Nochmal" wünschen.
+
+Quick Chat (`1`-`4`) und Scoreboard (`Tab`) funktionieren online wie offline. Siege, Tore und Spiele zählen für den Fortschritt, dazu die "Online-Spiele" für Online-Skins.
+
+**Technik:** Host-Spiel mit 120 Hz, Snapshots ca. 30 pro Sekunde, Clients zeigen mit etwa 100 ms Verzögerung (Interpolation). Es gibt bewusst **keine Client-Vorhersage**: Das eigene Auto reagiert mit Ping plus ca. 100 ms Verzögerung, dafür sehen alle dasselbe. Alle Adressen und Zeiten stehen in `js/config/net.js`.
+
+**Bei Verbindungsproblemen:**
+- Beide Seiten die gleiche Spielversion? Bei "Andere Spielversion" die Seite neu laden (`Strg+F5`, im Safari neu laden).
+- Manche **Schul- und Firmen-WLANs blockieren WebRTC**. Dann hilft ein **Handy-Hotspot** (am besten bei allen) oder ein anderes WLAN.
+- "Raum nicht gefunden": Code prüfen, der Host muss die Seite offen lassen (der Raum verschwindet, wenn der Host die Seite schließt).
+- Verbindung hängt: Seite neu laden, neuen Raum erstellen.
+
+**Hinweis:** Der Verbindungsaufbau läuft über den **öffentlichen PeerJS-Server** und öffentliche STUN/TURN-Server, ohne Garantie auf Verfügbarkeit. Wer einen eigenen Server oder TURN-Server hat, trägt ihn in `js/config/net.js` ein.
+
 ## Maßstab
 
 Ball, Arena und Boost-Pads stehen im Größenverhältnis von Rocket League. Es gibt einen Umrechnungsfaktor `UU = 2,6 / 91,25` (in `js/config/constants.js`): Der Ballradius von 91,25 Unreal Units (uu) ist 2,6 Spiel-Einheiten, also ist 1 Spiel-Einheit = 91,25 / 2,6 ≈ 35,1 uu ≈ 35 cm. Alle Rohwerte in uu stehen in `js/config/rl.js`, die Spielwerte werden daraus abgeleitet.
