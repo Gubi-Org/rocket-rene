@@ -6,6 +6,9 @@ import {register} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 
+/* Canvas-Attrappe: textures.js zeichnet auf document.createElement('canvas'); hier ohne DOM, alle Zeichenbefehle sind Leerlauf */
+const ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:(k==='measureText'?()=>({width:0}):String(k).startsWith('create')?()=>({addColorStop(){}}):()=>{}),set:(t,k,v)=>{t[k]=v;return true;}});
+globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
 const root=path.resolve(import.meta.dirname,'..');
 const three=pathToFileURL(path.join(root,'vendor/three/three.module.js')).href;
 const stubRender=`import * as THREE from '${three}';
@@ -62,6 +65,13 @@ for(const skin of [...skins.filter(k=>k!=='orange'),'orange']){
   assert.ok(fp.z<bb.min.z+.8*HB.L*.25,skin+' Flamme hinten');
 }
 
+/* Team Orange: gewählter Skin bleibt (gleiche Passung), nur die Flamme wird orange; Standard wird orange lackiert */
+for(const k of skins){
+  const a=buildModel(k,'rene'),b=buildModel(k,'rene',true);
+  assert.equal(b.skin,k,k+' bleibt im Team Orange');assert.ok(Math.abs(a.scale-b.scale)<1e-9||k==='standard',k+' gleiche Passung');
+  if(k!=='standard')assert.equal(b.flameCol,0xff8a1a,k+' orange Flamme');else assert.equal(b.flameCol,0xffa040);
+  let mc=0;b.shell.traverse(o=>{if(o.isMesh)mc++;});assert.ok(mc>3,k+' orange gebaut');
+}
 /* --- Fahrer: jeder Fahrer baut fehlerfrei in jedem Auto-Typ (Auswahl), Fahrer sitzt im Auto --- */
 const {DRIVERS}=await import('../js/config/drivers.js');
 const {person}=M;
