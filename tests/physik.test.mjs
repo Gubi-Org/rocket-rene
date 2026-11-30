@@ -74,7 +74,7 @@ run('anstoss',()=>{place(rene,0,-64);place(julius,0,64);},10);
 run('seite',()=>{place(rene,-24,-54);place(julius,24,54);},10);
 
 // 3) Frontal mit Boost, damit es eine Demo gibt (Tempo über SUPER)
-run('frontal',()=>{place(rene,0,-30,0);place(julius,0,30,Math.PI);},4,()=>{
+run('frontal',()=>{place(rene,0,-40,0);place(julius,0,40,Math.PI);},5,()=>{
   for(const c of cars){c.input.boost=true;c.input.throttle=1;c.input.steer=0;c.input.pitch=0;}
 });
 
