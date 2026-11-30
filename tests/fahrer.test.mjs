@@ -8,8 +8,8 @@ import {encodeProgress,decodeProgress,mergeProgress,COUNTERS} from '../js/saveco
 
 /* --- Fahrer-Config --- */
 const FRISUREN=['kurz','locken','stachelig','seitenscheitel','glatze','lang','mittelscheitel','wuschel','wellig'],ARTEN=['hoodie','tshirt','jacke','hemd'],ACC=['zigarette','cap','brille','brille-eckig','sonnenbrille','kopfhoerer','uhr','handy','laptop','keins'];
-assert.ok(DRIVERS.length>=5);
-assert.deepEqual(DRIVERS.slice(0,5).map(d=>d.id),['rene','julius','tristan','ben','raul']);
+assert.ok(DRIVERS.length>=6);
+assert.deepEqual(DRIVERS.slice(0,6).map(d=>d.id),['rene','julius','tristan','ben','raul','sigma']);
 const ids=new Set();
 for(const d of DRIVERS){
   assert.match(d.id,/^[a-z0-9]+$/,'id nur ASCII: '+d.id);assert.ok(!ids.has(d.id));ids.add(d.id);
@@ -41,6 +41,12 @@ for(const d of DRIVERS){
   for(const d of DRIVERS)for(const id of ['tristan','raul','julius','ben'])if(d.id===id)assert.ok(d.look.haut>=0xc29a6e&&d.look.haut<=0xf3d9c8);
   assert.ok(D('tristan').look.haut>=D('raul').look.haut,'Tristan heller als Raúl');
 }
+/* Sigma-Bot: Bot-Fahrer mit Roboterkopf und Sonnenbrille, 4 kurze Quick Chats, Jubel und Frust */
+{const d=driverById('sigma');assert.equal(d.name,'Sigma-Bot');assert.equal(d.bot,true);assert.equal(d.look.kopf,'roboter');
+  assert.ok([].concat(d.look.accessoire).includes('sonnenbrille'));assert.equal(d.look.frisur,'glatze');assert.ok(isDriverId('sigma'));
+  assert.deepEqual(d.quickChats.map(q=>q.text),['Berechnet.','Sigma-Move.','Fehler im System.','Gut gespielt, Mensch.']);
+  assert.ok(d.quickChats.every(q=>q.text.length<=24));assert.ok(EMOTE_NAMEN.includes(d.jubel.anim)&&d.frust.anim==='kopfschuetteln');
+  for(const x of DRIVERS)if(x.id!=='sigma')assert.ok(!x.bot&&x.look.kopf===undefined);}
 assert.equal(driverById('gibtsnicht').id,'rene');assert.ok(isDriverId('raul'));assert.ok(!isDriverId('raúl'));
 assert.ok(EMOTE_NAMEN.length>=5);
 

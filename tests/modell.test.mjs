@@ -90,6 +90,14 @@ for(const a of ['zigarette','cap','brille','brille-eckig','sonnenbrille','kopfho
 assert.ok(stat({joint:true}).p.jointTip);assert.equal(stat({joint:false}).p.jointTip,null);assert.equal(stat({}).p.jointTip,null);
 assert.equal(stat({joint:false}).p.g.children.length,stat({}).p.g.children.length);
 assert.ok(stat({joint:true}).p.headG.children.length>stat({joint:false}).p.headG.children.length);
+/* Sigma-Bot: Roboterkopf (eckig, Antenne), Sonnenbrille als Balken, keine Haare, nicht rund */
+{const sg=DRIVERS.find(d=>d.id==='sigma'),p=person(sg.look);let bar=0,rund=0,box=0,haare=0;
+  p.headG.traverse(o=>{if(!o.isMesh)return;if(o.userData.sonnenbrille)bar++;if(o.geometry.type==='BoxGeometry')box++;if(o.geometry.type==='SphereGeometry'&&o.geometry.parameters.radius>=.5)rund++;
+    if(o.material.color&&o.material.color.getHex()===new THREE.Color(sg.look.haare).getHex())haare++;});
+  assert.equal(bar,1,'Sonnenbrille als ein breiter Balken');assert.equal(rund,0,'kein runder Kopf');assert.ok(box>=5,'kantiger Kopf');assert.equal(haare,0,'keine Haare');
+  const bb=new THREE.Box3().setFromObject(p.headG),sz=bb.getSize(new THREE.Vector3());assert.ok(sz.y>1.3,'Antenne ragt über den Kopf: '+sz.y);
+  let m=0;p.g.traverse(o=>{if(o.isMesh)m++;});assert.ok(m<80,'Sigma-Bot Low-Poly: '+m);
+  assert.ok(!stat({sonnenbrille:0,accessoire:'sonnenbrille'}).p.headG.children.some(o=>o.userData.sonnenbrille),'menschlicher Kopf: normale Sonnenbrille');}
 /* Raúl ist deutlich größer als alle anderen */
 const gr=id=>DRIVERS.find(d=>d.id===id).look.groesse;
 for(const d of DRIVERS)if(d.id!=='raul')assert.ok(gr('raul')>=d.look.groesse*1.25,'Raúl deutlich größer als '+d.id);

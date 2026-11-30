@@ -7,7 +7,9 @@
 
    Erlaubte Werte
    - farbe:        Namens- und Chatfarbe, z. B. '#9fd0ff'
-   - look.haut:    Hautfarbe, Zahl wie 0xe6b592
+   - look.kopf:    optional. 'mensch' (Standard, runder Kopf mit Augen und Haaren) | 'roboter' (kantiger Metallkopf
+                   mit Antenne, ohne Haare; Sonnenbrille über look.accessoire:'sonnenbrille')
+   - look.haut:    Hautfarbe, Zahl wie 0xe6b592 (beim Roboter die Metallfarbe der Hände)
    - look.statur:  'normal' (Standard) | 'breit' (breiterer Oberkörper, kräftigere Arme)
    - look.haare:   Haarfarbe (auch die Augenbrauen)
    - look.frisur:  'kurz' | 'locken' | 'stachelig' | 'seitenscheitel' | 'glatze' | 'lang'
@@ -109,7 +111,24 @@ export const DRIVERS=[
       {text:'Rrrrrunde gehört mir.'}
     ],
     jubel:{anim:'arme-hoch', spruch:'Rrrrrichtig!'}, /* zeigt dabei das Handy hoch */
-    frust:{anim:'schulterzucken'} /* TODO: Frust-Spruch nicht angegeben (bisher kein Spruch) */ }
+    frust:{anim:'schulterzucken'} /* TODO: Frust-Spruch nicht angegeben (bisher kein Spruch) */ },
+
+  /* SIGMA-BOT: der Computer-Gegner (und Mitspieler). bot:true = wird von der KI gesteuert, aber auch als Fahrer wählbar.
+     Name und Look sind hier frei änderbar. Gibt es mehrere Bots im Spiel, heißen sie "Sigma-Bot 1", "Sigma-Bot 2", ...
+     Look: kantiger Roboterkopf aus Metall mit Antenne, dunkle Sonnenbrille als breiter Balken, keine Haare, dunkler Anzug. */
+  { id:'sigma', name:'Sigma-Bot', farbe:'#9aa8ff', bot:true,
+    look:{ kopf:'roboter', haut:0x8c96a8 /* Metall (Hände) */, haare:0x111111, frisur:'glatze',
+      oberteil:0x1b2030 /* dunkler Anzug */, oberteilArt:'jacke', kordeln:false,
+      groesse:1.0, accessoire:'sonnenbrille', akzent:0x45d9ff /* Reißverschluss/Antennenlicht */ },
+    /* genau 4 Quick Chats: hier die Sprüche ändern */
+    quickChats:[
+      {text:'Berechnet.'},
+      {text:'Sigma-Move.', anim:'arme-hoch'},
+      {text:'Fehler im System.', anim:'kopfschuetteln'},
+      {text:'Gut gespielt, Mensch.'}
+    ],
+    jubel:{anim:'arme-hoch', spruch:['Sigma-Move.','Berechnet.']},
+    frust:{anim:'kopfschuetteln', spruch:['Fehler im System.','Neustart nötig.']} }
 ];
 export const driverById=id=>DRIVERS.find(d=>d.id===id)||DRIVERS[0];
 export const isDriverId=id=>DRIVERS.some(d=>d.id===id);

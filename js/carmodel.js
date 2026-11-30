@@ -49,6 +49,19 @@ function frisur(headG,M,art,hairCol){
     for(const s of[-1,1]){const sd=new THREE.Mesh(new THREE.BoxGeometry(.2,.8,.5),hm);sd.position.set(s*.52,-.1,-.2);headG.add(sd);}}
   else kappe(); /* 'kurz' und alles Unbekannte */
 }
+/* Roboterkopf (look.kopf:'roboter'): kantiger Metallkasten mit abgeschrägter Oberkante, Antenne mit Leuchtpunkt,
+   Ohr-Schrauben, Mundgitter. Low-Poly: nur Boxen und wenige Zylinder. Die Sonnenbrille kommt über look.accessoire. */
+function robotKopf(headG,L,M){
+  const metall=mat(0x7d8799,{metalness:.6,roughness:.4}),dunkel=mat(0x3a4150,{metalness:.5,roughness:.5}),leucht=new THREE.MeshBasicMaterial({color:L.akzent!==undefined?L.akzent:0x45d9ff});
+  const kopf=new THREE.Mesh(new THREE.BoxGeometry(.98,.9,.9),metall);headG.add(kopf);
+  const dach=new THREE.Mesh(new THREE.BoxGeometry(.82,.12,.74),metall);dach.position.y=.5;headG.add(dach); /* abgesetzte Oberkante statt runder Kante */
+  const hals=new THREE.Mesh(new THREE.CylinderGeometry(.2,.24,.2,8),dunkel);hals.position.y=-.52;headG.add(hals);
+  for(const s of[-1,1]){const o=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.1,8),dunkel);o.rotation.z=Math.PI/2;o.position.set(s*.53,-.02,0);headG.add(o);}
+  const mund=new THREE.Mesh(new THREE.BoxGeometry(.42,.08,.04),dunkel);mund.position.set(0,-.25,.46);headG.add(mund);
+  for(let i=-1;i<=1;i++){const z=new THREE.Mesh(new THREE.BoxGeometry(.03,.1,.05),metall);z.position.set(i*.12,-.25,.465);headG.add(z);}
+  const mast=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.34,5),dunkel);mast.position.y=.73;headG.add(mast);
+  const kn=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),leucht);kn.position.y=.93;headG.add(kn);
+}
 export function person(look){
   const L=Object.assign({haut:0xe6b592,haare:0x2a1a10,frisur:'kurz',oberteil:0x17171b,oberteilArt:'hoodie',kordeln:false,groesse:1,accessoire:'keins',joint:false,statur:'normal'},look);
   const g=new THREE.Group();const M=c=>mat(c,{roughness:.7});
@@ -70,11 +83,15 @@ export function person(look){
   /* Mittelscheitel: Haarfarbe als sRGB-Wert angeben (r128 liest Hex sonst als linear; dunkle Haare wirkten grau, Braun beige) */
   const haarCol=L.frisur==='mittelscheitel'?new THREE.Color(L.haare).convertSRGBToLinear().getHex():L.haare;
   const headG=new THREE.Group();headG.position.y=1.48;g.add(headG);
+  const roboter=L.kopf==='roboter';
+  if(roboter)robotKopf(headG,L,M);
+  else{
   headG.add(new THREE.Mesh(new THREE.SphereGeometry(.56,24,18),M(L.haut)));
   for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),M(0x111111));e.position.set(s*.2,.06,.51);headG.add(e);
     const b=new THREE.Mesh(new THREE.BoxGeometry(.2,.04,.04),M(haarCol));b.position.set(s*.2,.2,.5);b.rotation.z=-s*.15;headG.add(b);}
   const mouth=new THREE.Mesh(new THREE.BoxGeometry(.18,.04,.04),M(0x6a2f25));mouth.position.set(.05,-.2,.53);headG.add(mouth);
   frisur(headG,M,FRISUREN.includes(L.frisur)?L.frisur:'kurz',haarCol);
+  }
   const arms=[];
   for(const s of[-1,1]){const p=new THREE.Group();p.position.set(s*ARMX,.85,0);if(breit)p.scale.set(1.25,1,1.25);
     if(art==='tshirt'){const a=new THREE.Mesh(new THREE.CylinderGeometry(.13,.125,.3,8),M(L.oberteil));a.position.y=-.15;p.add(a);const u=new THREE.Mesh(new THREE.CylinderGeometry(.115,.1,.5,8),M(L.haut));u.position.y=-.5;p.add(u);}
@@ -105,7 +122,12 @@ export function person(look){
       for(const [w,h,x,y] of [[fw,t,0,fh/2],[fw,t,0,-fh/2],[t,fh,-fw/2,0],[t,fh,fw/2,0]]){const f=new THREE.Mesh(new THREE.BoxGeometry(w,h,.05),bm);f.position.set(cx+x,cy+y,z);headG.add(f);}
       const bg=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.4),bm);bg.position.set(s*.46,.12,.33);headG.add(bg);}
     const br=new THREE.Mesh(new THREE.BoxGeometry(.12,.05,.05),bm);br.position.set(0,.12,.55);headG.add(br);}
-  if(has('sonnenbrille')){const sm=M(0x0d0d10);
+  if(has('sonnenbrille')&&roboter){
+    /* Roboter: ein breiter dunkler Balken quer über die Vorderseite des Kopfes, leicht glänzend */
+    const sm=mat(0x0a0a0e,{roughness:.2,metalness:.5});
+    const bar=new THREE.Mesh(new THREE.BoxGeometry(.98,.24,.07),sm);bar.position.set(0,.1,.5);bar.userData.sonnenbrille=true;headG.add(bar);
+    for(const s of[-1,1]){const bg=new THREE.Mesh(new THREE.BoxGeometry(.05,.07,.5),sm);bg.position.set(s*.49,.14,.25);headG.add(bg);}}
+  else if(has('sonnenbrille')){const sm=M(0x0d0d10);
     for(const s of[-1,1]){const l=new THREE.Mesh(new THREE.BoxGeometry(.32,.2,.05),sm);l.position.set(s*.2,.06,.54);l.rotation.z=-s*.08;headG.add(l);}
     const br=new THREE.Mesh(new THREE.BoxGeometry(.9,.04,.05),sm);br.position.set(0,.13,.53);headG.add(br);}
   if(has('kopfhoerer')){const km=M(L.akzent!==undefined?L.akzent:0x2b2f3a);

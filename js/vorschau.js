@@ -69,7 +69,7 @@ function vergleichKachel(){
   const ASP=16/6,fov=30,t=Math.tan(fov*Math.PI/360),cam=new THREE.PerspectiveCamera(fov,ASP,.05,80);
   const dist=Math.max((breite/2+gap*.6)/(t*ASP),(hm/2*1.25)/t);cam.position.set(0,hm*.5,dist);cam.lookAt(0,hm*.45,0);cam.updateMatrixWorld(true);
   const k=el('div','kachel breit'),view=el('div','view breitview'),fuss=el('div','fuss');
-  fuss.append(el('h3','','Größenvergleich'),el('p','','Alle Fahrer stehend im Maßstab des Spiels: René klein, Raúl sehr groß, Ben breit.'));
+  fuss.append(el('h3','','Größenvergleich'),el('p','','Alle Fahrer stehend im Maßstab des Spiels: René klein, Raúl sehr groß, Ben breit, Sigma-Bot mit Roboterkopf.'));
   k.append(view,fuss);document.getElementById('vergleich').append(k);
   const v=new THREE.Vector3();
   for(const f of figuren){v.set(f.x,0,0).project(cam);
