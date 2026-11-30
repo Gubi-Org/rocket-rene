@@ -35,7 +35,7 @@ for(const d of DRIVERS){
   assert.equal(D('raul').look.frisur,'mittelscheitel');assert.equal(D('raul').look.haare,0x111111);assert.ok(acc('raul').includes('handy'));
   assert.ok(D('raul').look.groesse>=1.3&&D('raul').look.groesse<=1.45);assert.equal(D('raul').jubel.anim,'arme-hoch');assert.equal(D('raul').jubel.spruch,'Rrrrrichtig!');assert.equal(D('raul').frust.anim,'schulterzucken');
   assert.deepEqual(D('raul').quickChats.map(q=>q.text),['Rrrrrichtig gut!','Rrrrrrrr, Torrrr!','Was für ein Rrrrrettungsschuss!','Rrrrrunde gehört mir.']);
-  assert.equal(D('julius').look.frisur,'tolle');assert.equal(D('julius').look.haare,0xe3c068);assert.ok(acc('julius').includes('brille')&&acc('julius').includes('laptop'));assert.equal(D('julius').look.joint,true);assert.ok(!acc('julius').includes('joint'));
+  assert.equal(D('julius').look.frisur,'tolle');assert.equal(D('julius').look.haare,0xe0b064);assert.ok(acc('julius').includes('brille')&&acc('julius').includes('laptop'));assert.equal(D('julius').look.joint,true);assert.ok(!acc('julius').includes('joint'));
   assert.equal(D('julius').jubel.anim,'tanzen');assert.equal(D('julius').jubel.spruch,'Chochochocho!');assert.equal(D('julius').frust.anim,'kopfschuetteln');assert.equal(D('julius').look.groesse,1);
   assert.equal(D('ben').look.statur,'breit');assert.equal(D('ben').look.frisur,'wellig');assert.equal(D('ben').look.groesse,1);assert.equal(D('ben').jubel.anim,'arme-hoch');assert.equal(D('ben').frust.anim,'facepalm');
   assert.deepEqual(D('ben').quickChats.map(q=>q.text),['Läuft.','Das war knapp.','Nochmal!','Gute Verteidigung.']);

@@ -55,7 +55,7 @@ export const DRIVERS=[
   /* Angegeben: weiße Haut, Brille, sehr wuselige blonde Haare mit Tolle über der Stirn, Laptop unter dem Arm, Joint, Größe normal */
   { id:'julius', name:'Julius', farbe:'#ffb36b',
     /* haut 0xf0d3bf = weiß/hell; haare 0xe3c068 = blond */
-    look:{ haut:0xf0d3bf, haare:0xe3c068, frisur:'tolle',
+    look:{ haut:0xf0d3bf, haare:0xe0b064, frisur:'tolle',
       oberteil:0xf0f0f0, oberteilArt:'hoodie', kordeln:false, /* TODO: Oberteil nicht angegeben (Platzhalter: weißer Hoodie) */
       groesse:1.0, accessoire:['brille','laptop'], akzent:0x222831,
       joint:true /* dicker Joint im Mundwinkel mit leichtem Rauch; zum Entfernen auf false setzen */ },

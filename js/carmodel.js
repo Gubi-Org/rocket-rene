@@ -96,7 +96,7 @@ export function person(look){
     const leiste=new THREE.Mesh(new THREE.BoxGeometry(.12,.86,.03),M(hell));leiste.position.set(0,.5,.555);leiste.rotation.x=-.126;g.add(leiste);
     for(let i=0;i<5;i++){const kn=new THREE.Mesh(new THREE.SphereGeometry(.035,6,4),mat(0xf4f4f0,{roughness:.22,metalness:.1,envMap:getEnv(),envMapIntensity:.6}));const y=.88-i*.17;kn.position.set(0,y,.585-(y-.5)*.13);g.add(kn);}}
   /* Mittelscheitel: Haarfarbe als sRGB-Wert angeben (r128 liest Hex sonst als linear; dunkle Haare wirkten grau, Braun beige) */
-  const haarCol=L.frisur==='mittelscheitel'?new THREE.Color(L.haare).convertSRGBToLinear().getHex():L.haare;
+  const haarCol=(L.frisur==='mittelscheitel'||L.frisur==='tolle'||L.frisur==='wuschel')?new THREE.Color(L.haare).convertSRGBToLinear().getHex():L.haare;
   const headG=new THREE.Group();headG.position.y=1.48;g.add(headG);
   const roboter=L.kopf==='roboter';
   if(roboter)robotKopf(headG,L,M);
