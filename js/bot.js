@@ -95,6 +95,8 @@ export function bot(c,dt,lvl){
   if(c.onSurf&&c.vel.length()<2){ai.stuck+=dt;if(ai.stuck>.8){ai.rev=.7;ai.stuck=0;}}else ai.stuck=0;
   if(ai.rev>0){ai.rev-=dt;inp.throttle=-1;inp.steer*=-1;inp.boost=false;}
   inp.jumpHeld=false;
+  /* Liegt das Auto ohne Räder an der Fläche (Dach/Seite, RocketSim-Verhalten): Eingaben weg, alle 0,35 s springen = Auto-Flip richtet es auf (physics.js autoFlip) */
+  if(!c.onSurf&&c.contact){ai.turt=(ai.turt||0)+dt;inp.steer=0;inp.throttle=0;inp.boost=false;if(ai.turt>.35){ai.turt=0;inp.jumpPressed=true;}}else ai.turt=0;
   tB.copy(ball.pos).sub(c.pos);const bd=tB.length();tB.applyQuaternion(tq2);const bang=Math.atan2(-tB.x,tB.z),bh=Math.hypot(ball.pos.x-c.pos.x,ball.pos.z-c.pos.z);
   if(ai.js===0&&c.onSurf&&c.n.y>.8){
     /* Flip (Dodge) nur, wenn er sich lohnt: Angreifer, Ball nah und vor dem Auto in Richtung Gegnertor, Pause zwischen zwei Flips */

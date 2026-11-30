@@ -3,8 +3,8 @@
    Autos wie in RocketSim (MIT, github.com/ZealanL/RocketSim; Werte in config/rl.js und config/handling.js, Maßstab UU): Der Boden ist ein Abstandsfeld (sdf),
    das Auto sitzt als Punkt (Ursprung = Schwerpunkt) CARH über der Fläche; Fahren, Lenken, Sprung, Flip (Drehmoment) und Luftsteuerung rechnen mit den RL-Zahlen.
    Hitbox = orientierte Box (CAR_HB) für Ball und Autos. Eine Physik für Offline, Online und Bots, ohne Zufall. */
-import {GW,GOALZ,UU,R,BALL_RA,BALL_MAX,BALL_REST_SPD,BGRAV,CARH,CAR_HB,CAR_WHEELS,CAR_REACH,BOOSTSPD,GRAV,DT} from './config/constants.js';
-import {PAD_CYL_HEIGHT,BOOST_SPAWN,CAR_RESPAWN_Z,BALL_DRAG,BALL_MASS,CAR_MASS,BALL_FRICTION,BALL_RESTITUTION,ARENA_FRICTION,ARENA_RESTITUTION,BALL_MAX_ANG_SPEED,CARBALL_FRICTION,CARBALL_RESTITUTION,BALL_HIT_Z_SCALE,BALL_HIT_FWD_SCALE,BALL_HIT_MAX_REL_SPEED,BALL_HIT_CURVE,BALL_HIT_MIN_TICKS} from './config/rl.js';
+import {GW,GOALZ,UU,R,BALL_RA,BALL_MAX,BALL_REST_SPD,BGRAV,CARH,CAR_HB,CAR_WHEELS,CAR_REACH,CAR_RAYS,BOOSTSPD,GRAV,DT} from './config/constants.js';
+import {PAD_CYL_HEIGHT,BOOST_SPAWN,CAR_RESPAWN_Z,BALL_DRAG,BALL_MASS,CAR_MASS,BALL_FRICTION,BALL_RESTITUTION,ARENA_FRICTION,ARENA_RESTITUTION,BALL_MAX_ANG_SPEED,CARBALL_FRICTION,CARBALL_RESTITUTION,BALL_HIT_Z_SCALE,BALL_HIT_FWD_SCALE,BALL_HIT_MAX_REL_SPEED,BALL_HIT_CURVE,BALL_HIT_MIN_TICKS,CAR_AUTOFLIP_IMPULSE,CAR_AUTOFLIP_TORQUE,CAR_AUTOFLIP_TIME,CAR_AUTOFLIP_NORMZ_THRESH,CAR_AUTOFLIP_ROLL_THRESH,CARWORLD_FRICTION,CARWORLD_RESTITUTION} from './config/rl.js';
 import {RESPAWN_SPOTS_BLUE,RESPAWN_SPOTS_ORANGE,kickoffSpots} from './config/kickoff.js';
 import {UP,V,clamp} from './util.js';
 import {sdf,normalAt} from './sdf.js';
@@ -20,7 +20,7 @@ import {H,curve,steerYawRate} from './config/handling.js';
 const aF=V(),aU=V(),aR=V(),aW=V();
 function alignTo(c,n){upOf(c,tv3);if(tv3.dot(n)>.99999)return;c.q.premultiply(tq.setFromUnitVectors(tv3,n)).normalize();}
 /* Landung: Auto richtet sich an der Fläche aus (Dach-Landung kommt später) und sitzt danach CARH über ihr */
-function land(c,n){c.onSurf=true;c.n.copy(n);alignTo(c,n);c.hasFlipped=false;c.flipT=0;c.jumping=false;c.ang.set(0,0,0);c.squash=.25;
+function land(c,n){c.onSurf=true;c.n.copy(n);alignTo(c,n);c.hasFlipped=false;c.flipT=0;c.jumping=false;c.didJump=0;c.autoFlipT=0;c.contact=0;c.ang.set(0,0,0);c.squash=.25;
   c.pos.addScaledVector(n,CARH-sdf(c.pos.x,c.pos.y,c.pos.z));const vn=c.vel.dot(n);if(vn<0)c.vel.addScaledVector(n,-vn);}
 /* Wie weit der Ursprung mindestens von einer Fläche mit der Normalen n entfernt sein muss, damit weder Hitbox noch Räder sie schneiden
    (Stützfunktion von Box und Radkugeln in Richtung zur Fläche; ein flach stehendes Auto ergibt genau CARH) */
@@ -35,6 +35,13 @@ function reach(c,n){
    Während das Flip-Drehmoment (0,65 s) wirkt, ist die Luftsteuerung aus; nur Nick-Eingabe gegen die Flip-Richtung schwächt das Nick-Moment um (1−|Eingabe|) und schaltet sie ein (Flip-Cancel).
    Pitch-Eingabe ist bis 0,95 s nach dem Flip gesperrt. */
 function airTorque(c,dt){
+  if(c.autoFlipT>0){ // Auto-Flip (RS _UpdateAutoFlip): Winkeltempo wächst um 50 rad/s² um die Längsachse (dann auf 5,5 rad/s begrenzt), Luftsteuerung aus
+    fwd(c,aF);c.ang.addScaledVector(aF,CAR_AUTOFLIP_TORQUE*c.autoFlipS*dt);const m=c.ang.length();if(m>H.MAX_ANG)c.ang.multiplyScalar(H.MAX_ANG/m);
+    c.autoFlipT=Math.max(0,c.autoFlipT-dt);
+  }else airControl(c,dt);
+  const w=c.ang.length();if(w>1e-6)c.q.premultiply(tq.setFromAxisAngle(tv.copy(c.ang).divideScalar(w),w*dt)).normalize();
+}
+function airControl(c,dt){
   const inp=c.input;
   aW.copy(c.ang).applyQuaternion(tq2.copy(c.q).invert());
   let ax=0,ay=0,az=0,doAir=true;
@@ -51,18 +58,22 @@ function airTorque(c,dt){
   aW.x+=ax*dt;aW.y+=ay*dt;aW.z+=az*dt;
   const m=aW.length();if(m>H.MAX_ANG)aW.multiplyScalar(H.MAX_ANG/m);
   c.ang.copy(aW).applyQuaternion(c.q);
-  const w=c.ang.length();if(w>1e-6)c.q.premultiply(tq.setFromAxisAngle(tv.copy(c.ang).divideScalar(w),w*dt)).normalize();
 }
 /* Flip oder Doppelsprung (RS _UpdateDoubleJumpOrFlip): Eingabe (nicken, lenken+roll) >= 0,5 -> Flip, sonst Doppelsprung nach oben.
    Flip-Impuls nur waagerecht: 500 uu/s · (vorwärts 1,0 | seitlich 1,9 | rückwärts 2,5 jeweils bis Höchsttempo wachsend), rückwärts zusätzlich × 16/15 */
 function startFlip(c){
   const inp=c.input,side=clamp(inp.steer+inp.roll,-1,1),pit=inp.pitch;
   c.canFlip=false;
-  if(Math.abs(side)+Math.abs(pit)>=H.FLIP_DEADZONE){
-    let dx=Math.abs(pit)<H.FLIP_COMP_DEAD?0:pit,dy=Math.abs(side)<H.FLIP_COMP_DEAD?0:side;
+  /* RS: Flip, wenn |gieren| + |nicken| + |rollen| >= 0,5 (Einzelbeträge, nicht die Summe lenken+roll); Powerslide macht aus Lenken Rollen */
+  const mag=(inp.slide?0:Math.abs(inp.steer))+Math.abs(pit)+Math.abs(inp.roll||(inp.slide?inp.steer:0));
+  if(mag>=H.FLIP_DEADZONE){
     c.hasFlipped=true;c.flipT=0;c.flipTx=0;c.flipTz=0;
-    if(dx!==0||dy!==0){
-      const m=Math.hypot(dx,dy);dx/=m;dy/=m;
+    /* Richtung = normalisiert (nicken, lenken+roll); das Drehmoment nimmt diese Richtung, der Impuls erst danach mit Komponenten < 0,1 auf 0 gesetzt (nicht neu normalisiert), wie RS */
+    if(Math.abs(side)>=H.FLIP_COMP_DEAD||Math.abs(pit)>=H.FLIP_COMP_DEAD){
+      const m=Math.hypot(pit,side);let dx=pit/m,dy=side/m;
+      c.flipTx=dx*H.FLIP_TORQUE_PITCH;c.flipTz=dy*H.FLIP_TORQUE_ROLL;
+      if(Math.abs(dx)<H.FLIP_COMP_DEAD)dx=0;if(Math.abs(dy)<H.FLIP_COMP_DEAD)dy=0;
+      if(dx!==0||dy!==0){
       const fs=c.vel.dot(fwd(c,aU));
       const f=fwd(c,aF);f.y=0;if(f.lengthSq()<.01)f.set(0,0,1).applyQuaternion(c.q).setY(0);if(f.lengthSq()<.01)f.set(0,0,1);f.normalize();
       const rt=aR.set(-f.z,0,f.x),ratio=Math.min(Math.abs(fs)/H.MAX_SPEED,1);
@@ -70,12 +81,13 @@ function startFlip(c){
       let vx=dx*H.FLIP_IMPULSE*(((back?H.FLIP_BACK:H.FLIP_FWD)-1)*ratio+1);const vy=dy*H.FLIP_IMPULSE*((H.FLIP_SIDE-1)*ratio+1);
       if(back)vx*=H.FLIP_BACK_X;
       c.vel.x+=f.x*vx+rt.x*vy;c.vel.z+=f.z*vx+rt.z*vy;
-      c.flipTx=dx*H.FLIP_TORQUE_PITCH;c.flipTz=dy*H.FLIP_TORQUE_ROLL;
+      }
     }
   }else c.vel.addScaledVector(upOf(c,aU),H.DOUBLEJUMP_IMPULSE);
   emit('jump',c);
 }
 export function updateCar(c,dt){
+  if(c.contact===undefined){c.contact=0;c.autoFlipT=0;c.autoFlipS=1;c.didJump=0;}
   const inp=c.input,wasBoost=c.boosting;c.boosting=false;c.stickCd-=dt;c.bumpCd-=dt;
   /* Supersonic: ab 2200 uu/s, hält bis 2100 uu/s höchstens 1 s lang (RS) */
   const spd0=c.vel.length();
@@ -90,7 +102,7 @@ export function updateCar(c,dt){
        Decke-nahe Flächen halten nicht; ohne Gas und Tempo fällt das Auto auch von Wänden (Haftfaktor < 0,5) */
     const held=hasGas||asp0>H.STOP_SPD;
     if(n.y+H.STICKY_BASE+(held?1-Math.abs(n.y):0)<=0||(!held&&n.y<H.NON_STICKY_HOLD)){
-      c.onSurf=false;c.vel.addScaledVector(n,H.WALL_PUSH);c.airT=0;c.canFlip=true;c.jumping=false;c.hasFlipped=false;c.flipT=0;c.stickCd=.35;c.ang.copy(n).multiplyScalar(c.yawW);
+      c.onSurf=false;c.vel.addScaledVector(n,H.WALL_PUSH);c.airT=0;c.canFlip=true;c.jumping=false;c.hasFlipped=false;c.flipT=0;c.stickCd=.35;c.didJump=0;c.ang.copy(n).multiplyScalar(c.yawW);
     }
   }
   if(c.onSurf){
@@ -119,13 +131,13 @@ export function updateCar(c,dt){
     c.vel.y-=GRAV*dt;const gn=c.vel.dot(n);c.vel.addScaledVector(n,-gn);
     const sv=c.vel.length();if(sv>H.MAX_SPEED)c.vel.multiplyScalar(H.MAX_SPEED/sv);
     c.fs=fs;
-    if(inp.jumpPressed){c.onSurf=false;c.vel.addScaledVector(n,H.JUMP_IMPULSE);c.jumping=true;c.jumpT=0;c.airT=0;c.canFlip=true;c.hasFlipped=false;c.flipT=0;c.stickCd=.2;c.ang.copy(n).multiplyScalar(c.yawW);inp.jumpPressed=false;emit('jump',c);}
+    if(inp.jumpPressed){c.onSurf=false;c.vel.addScaledVector(n,H.JUMP_IMPULSE);c.jumping=true;c.didJump=1;c.jumpT=0;c.airT=0;c.canFlip=true;c.hasFlipped=false;c.flipT=0;c.stickCd=.2;c.ang.copy(n).multiplyScalar(c.yawW);inp.jumpPressed=false;emit('jump',c);}
     else{
       const sp1=c.vel.length();c.pos.addScaledVector(c.vel,dt);
       const s2=sdf(c.pos.x,c.pos.y,c.pos.z);normalAt(c.pos,tN);
       if(tN.dot(n)>.6){c.pos.addScaledVector(tN,CARH-s2);n.copy(tN);alignTo(c,n);const vn=c.vel.dot(n);c.vel.addScaledVector(n,-vn);const l=c.vel.length();if(l>1e-4)c.vel.multiplyScalar(sp1/l);}
       else if(s2<CARH){c.pos.addScaledVector(tN,CARH-s2);const vn=c.vel.dot(tN);if(vn<0)c.vel.addScaledVector(tN,-1.3*vn);}
-      if(s2>CARH*2){c.onSurf=false;c.airT=0;c.canFlip=true;c.jumping=false;c.hasFlipped=false;c.flipT=0;c.ang.copy(n).multiplyScalar(c.yawW);} // Abfallen ohne Sprung: Flip bleibt erlaubt (RL)
+      if(s2>CARH*2){c.onSurf=false;c.airT=0;c.canFlip=true;c.jumping=false;c.didJump=0;c.hasFlipped=false;c.flipT=0;c.ang.copy(n).multiplyScalar(c.yawW);} // Abfallen ohne Sprung: Flip bleibt erlaubt (RL)
       return;
     }
   }
@@ -136,8 +148,9 @@ export function updateCar(c,dt){
     if(pre||(inp.jumpHeld&&c.jumpT<H.JUMP_HOLD_T-1e-9)){c.vel.addScaledVector(upOf(c,aU),H.JUMP_HOLD_ACC*(pre?H.JUMP_PRE_SCALE:1)*dt);c.jumpT+=dt;}
     else c.jumping=false;
   }
-  if(!c.jumping)c.airT+=dt; // Flip-Fenster zählt ab Ende des Haltens
-  if(inp.jumpPressed&&c.canFlip&&!c.jumping&&c.airT<H.FLIP_WINDOW)startFlip(c);
+  if(!c.jumping&&c.didJump)c.airT+=dt; // Flip-Fenster zählt ab Ende des Haltens; ohne Sprung (abgefallen) läuft es nicht ab (RS airTimeSinceJump = 0, wenn hasJumped nicht gesetzt)
+  if(inp.jumpPressed&&c.contact&&!c.jumping&&!c.autoFlipT&&autoFlip(c))inp.jumpPressed=false;
+  if(inp.jumpPressed&&c.canFlip&&!c.jumping&&!c.autoFlipT&&c.airT<H.FLIP_WINDOW)startFlip(c);
   /* senkrechtes Tempo wird beim Flip gedämpft (0,15–0,65 s, nach 0,21 s nur beim Fallen), RS FLIP_Z_DAMP */
   if(c.hasFlipped&&c.flipT>=H.FLIP_DAMP_FROM&&c.flipT<H.FLIP_TORQUE_T&&(c.vel.y<0||c.flipT<H.FLIP_DAMP_UNTIL_FALL))c.vel.y*=Math.pow(H.FLIP_DAMP_FACTOR,dt/DT);
   airTorque(c,dt);
@@ -148,11 +161,46 @@ export function updateCar(c,dt){
   c.vel.y-=GRAV*dt;
   const s=c.vel.length();if(s>H.MAX_SPEED)c.vel.multiplyScalar(H.MAX_SPEED/s);
   c.pos.addScaledVector(c.vel,dt);
-  const s2=sdf(c.pos.x,c.pos.y,c.pos.z);
+  const s2=sdf(c.pos.x,c.pos.y,c.pos.z);let touch=false;
   if(s2<CAR_REACH){normalAt(c.pos,tN);const rc=reach(c,tN);
     if(s2<rc){c.pos.addScaledVector(tN,rc-s2);
-      if(c.stickCd<=0&&c.vel.dot(tN)<=.5)land(c,tN);
-      else{const vn=c.vel.dot(tN);if(vn<0)c.vel.addScaledVector(tN,-vn);}}}
+      /* Landung nur auf den Rädern (RS isOnGround = mindestens 3 Radstrahlen treffen; bis 60° Schräglage kippen die Räder in RL ohnehin auf den Boden, daher gilt das auch); sonst liegt das Auto an der Fläche (Dach/Seite) und kann sich per Sprung aufrichten */
+      if(c.stickCd<=0&&c.vel.dot(tN)<=.5&&(upOf(c,aU).dot(tN)>=LAND_TILT||wheelsDown(c,tN,rc)>=3)){land(c,tN);return;}
+      touch=true;worldContact(c,tN,dt);}}
+  c.contact=touch?CONTACT_HOLD:Math.max(0,c.contact-dt); // Restzeit: Berührung flackert, wenn das Auto sich dreht; RS nimmt ebenfalls den Kontakt des Vorticks
+}
+const wX=V(),wU=V(),wF=V(),LAND_TILT=.5,CONTACT_HOLD=.1;
+/* Wie viele der vier Radstrahlen (RS rayCast: Anbindung + Strahllänge) die Fläche mit Normale n treffen, wenn der Ursprung s über ihr liegt */
+function wheelsDown(c,n,s){
+  wX.set(1,0,0).applyQuaternion(c.q);wU.set(0,1,0).applyQuaternion(c.q);wF.set(0,0,1).applyQuaternion(c.q);
+  const dn=wU.dot(n);if(dn<.1)return 0;
+  let k=0;for(const w of CAR_RAYS){const h=s+w.f*wF.dot(n)+w.s*wX.dot(n)+w.y*dn;if(h/dn<=w.len)k++;}
+  return k;
+}
+/* Kontakt der Hitbox mit der Arena ohne Räder: Stoß (Restitution 0,3 über der Ruheschwelle) und Coulomb-Reibung 0,3 (RS CARWORLD_*). Ohne Eingabe kippt das Auto auf die nächste Seite
+   (Näherung für die Schwerkraft am Schwerpunkt, die der Punkt-Körper nicht kennt) und die Drehung klingt ab */
+function worldContact(c,n,dt){
+  const vn=c.vel.dot(n);
+  if(vn<0){const e=-vn>BALL_REST_SPD?CARWORLD_RESTITUTION:0,jn=-(1+e)*vn;c.vel.addScaledVector(n,jn);
+    tv.copy(c.vel).addScaledVector(n,-c.vel.dot(n));const vt=tv.length();if(vt>1e-9)c.vel.addScaledVector(tv,-Math.min(vt,CARWORLD_FRICTION*jn)/vt);}
+  c.n.copy(n);
+  const i=c.input;if(c.autoFlipT>0||i.pitch||i.steer||i.roll)return;
+  c.ang.multiplyScalar(Math.exp(-6*dt));
+  let best=0,sg=1;const ax=[wX.set(1,0,0).applyQuaternion(c.q),wU.set(0,1,0).applyQuaternion(c.q),wF.set(0,0,1).applyQuaternion(c.q)];let bk=0;
+  for(let k=0;k<2;k++){const d=ax[k].dot(n);if(Math.abs(d)>best||k===0&&best===0){best=Math.abs(d);sg=d>=0?-1:1;bk=k;}}   // Fläche der Box, die zur Arena zeigt: Dach/Räder oder Seite (auf der Nase oder dem Heck steht ein Auto nicht)
+  const e=Math.acos(Math.min(1,best));if(e<1e-3)return;
+  tv.copy(ax[bk]).multiplyScalar(sg);tv2.crossVectors(tv,tv3.copy(n).negate());const l=tv2.length();if(l<1e-6)return;
+  c.q.premultiply(tq.setFromAxisAngle(tv2.divideScalar(l),Math.min(e,Math.min(4,10*e)*dt))).normalize();
+}
+/* Sprung beim Liegen auf dem Dach/der Seite (RS _UpdateAutoFlip, verallgemeinert: überall, wo das Auto ohne Räder an der Fläche liegt): Stoß weg von der Fläche (RS: 200 uu/s gegen Auto-Oben)
+   und Drehung um die Längsachse (50 rad/s², Dauer 0,4 s · Winkel/π) zur Fläche hin */
+function autoFlip(c){
+  const n=c.n;upOf(c,aU);const d=aU.dot(n);if(d>=.5)return false;
+  const rn=-wX.set(1,0,0).applyQuaternion(c.q).dot(n);                 // lokal +x = links, also rechts · n = -x · n
+  c.autoFlipS=Math.abs(rn)<1e-3?(c.autoFlipS||1):Math.sign(rn);
+  c.autoFlipT=CAR_AUTOFLIP_TIME*(Math.acos(clamp(d,-1,1))/Math.PI);
+  if(d<-.5)c.vel.addScaledVector(aU,-CAR_AUTOFLIP_IMPULSE*UU);else c.vel.addScaledVector(n,CAR_AUTOFLIP_IMPULSE*UU);
+  emit('jump',c);return true;
 }
 /* ---------- Ball ----------
    Starre Vollkugel (Trägheit 2/5·m·r², Bullet-Kugel wie RocketSim) mit Drehung ball.angVel.
@@ -302,12 +350,15 @@ export function carCar(a,b){
   const rv=b.vel.dot(n)-a.vel.dot(n);if(rv<0){const j=-(1+H.CARCAR_E)*rv/2;a.vel.addScaledVector(n,-j);b.vel.addScaledVector(n,j);}
   if(ab)addBump(b,dvAB);if(ba)addBump(a,dvBA);
 }
+/* Felder, die updateCar zwischen zwei Schritten braucht (Online-Vorhersage kopiert damit den Host-Zustand). Nur Vector3, Quaternion, Bool und Zahlen. */
+export const CAR_SIM_FIELDS=['pos','vel','q','ang','n','onSurf','boosting','boost','boostT','sup','superT','jumping','jumpT','airT','canFlip','hasFlipped','flipT','flipTx','flipTz',
+  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact'];
 export function demo(victim,killer){
   victim.dead=H.DEMO_RESPAWN;victim.deathPos.copy(victim.pos);killer.demos++;
   emit('demo',victim,killer); // Explosion, Sound, Wackeln, Chat, Schulterzucken
 }
 export function place(c,x,z,yaw){c.pos.set(x,CARH,z);c.vel.set(0,0,0);c.q.setFromAxisAngle(UP,yaw===undefined?Math.atan2(-x,-z):yaw);c.vq.copy(c.q);c.n.set(0,1,0);c.onSurf=true;
-  c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;
+  c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;c.didJump=0;c.autoFlipT=0;c.autoFlipS=1;c.contact=0;
   c.ang.set(0,0,0);c.boost=BOOST_SPAWN;c.dead=0;c.ai.js=0;c.ai.t=0;c.stickCd=0;}
 /* Respawn nach Demo an einem der 4 RL-Plätze (rl.js). RL würfelt; hier reihum, damit die Physik deterministisch bleibt (Online).
    Das Auto fällt aus 36 uu Höhe auf die Räder (RS CAR_RESPAWN_Z) */

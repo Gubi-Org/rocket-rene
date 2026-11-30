@@ -183,6 +183,8 @@ function lenken(c,dx,dz,gas){fw.set(0,0,1).applyQuaternion(c.q);const l=Math.hyp
         const tt=t-tImp;
         if(mode==='rueckwaerts'&&tt<1.2){rene.input.throttle=-1;rene.input.boost=false;rene.input.steer=0;}
         else{lenken(rene,-rene.pos.x*.3,-sz,1);}
+        /* Liegt das Auto ohne Räder an der Fläche (Dach/Seite, RocketSim-Verhalten), richtet es sich per Sprung auf (Auto-Flip), wie ein Mensch es täte */
+        if(!rene.onSurf&&rene.contact&&tt>1.5){rene.input.steer=0;rene.input.throttle=0;if(Math.round(tt/DT)%100===0)rene.input.jumpPressed=true;}
         if(tOut===null&&sz*rene.pos.z<B-u(150))tOut=tt;
         if(tt>12)break;
       }

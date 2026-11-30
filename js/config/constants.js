@@ -24,6 +24,8 @@ export const CAR_WHEELS=RL.CAR_WHEELS.map(([f,s,r])=>({f:f*UU,s:s*UU,r:r*UU,y:-C
 export const CAR_REACH=Math.max(
   Math.hypot(CAR_HB.offF+CAR_HB.L/2,CAR_HB.W/2,CAR_HB.offU+CAR_HB.H/2),
   ...CAR_WHEELS.map(w=>Math.hypot(w.f,w.s,w.y)+w.r));
+/* Rad-Strahlen (lokal): Anbindung f/s/y (y = über dem Ursprung), len = Strahllänge nach unten */
+export const CAR_RAYS=RL.CAR_WHEEL_RAYS.map(([f,s,l])=>({f:f*UU,s:s*UU,y:RL.CAR_WHEEL_HARDPOINT_Z*UU,len:l*UU}));
 export const MAXSPD=RL.DRIVE_CURVE[RL.DRIVE_CURVE.length-1][0]*UU;        // Höchsttempo ohne Boost (1410 uu/s)
 export const BOOSTSPD=RL.CAR_MAX_SPEED*UU,SUPER=RL.SUPERSONIC_START*UU;   // Höchsttempo (2300 uu/s), Supersonic ab 2200 uu/s
 export const GRAV=RL.CAR_GRAVITY*UU,DT=1/120;

@@ -112,6 +112,19 @@ export const AIR_TORQUE=[130,95,400];      // Pitch, Yaw, Roll
 export const AIR_DAMPING=[30,20,50];
 export const AIR_TORQUE_SCALE=2*Math.PI/65536*1000;   // = 0,0958738 (rad/s² je Einheit)
 export const CAR_MAX_ANG_SPEED=5.5;        // rad/s
+/* ---------- Auto: Auto-Flip (Dach-Landung), Welt-Kontakt (RS RLConst.h, Car.cpp _UpdateAutoFlip) ---------- */
+export const CAR_AUTOFLIP_IMPULSE=200;     // uu/s entgegen Auto-Oben (bei Dach-Lage also nach oben weg)
+export const CAR_AUTOFLIP_TORQUE=50;       // rad/s² um die Längsachse, zählt auf die Winkelgeschwindigkeit (die dann auf 5,5 rad/s begrenzt wird)
+export const CAR_AUTOFLIP_TIME=0.4;        // s bei Roll = π, sonst anteilig (0,4 · |Roll|/π)
+export const CAR_AUTOFLIP_NORMZ_THRESH=Math.SQRT1_2;   // Kontakt-Normale: Boden muss flach genug sein (Z-Anteil > 0,707)
+export const CAR_AUTOFLIP_ROLL_THRESH=2.8; // rad: nur bei fast umgedrehtem Auto
+export const CARWORLD_FRICTION=0.3;        // RS CARWORLD_COLLISION_FRICTION (Auto-Hitbox gegen Arena)
+export const CARWORLD_RESTITUTION=0.3;     // RS CARWORLD_COLLISION_RESTITUTION
+/* Rad-Strahlen (RS Car.cpp _BulletSetup, btVehicleRL.cpp rayCast): Anbindung vorn/hinten bei z = 20,755 über dem Ursprung; Strahllänge = Federweg-Ruhelänge + Radius - 0,05 (SUSPENSION_SUBTRACTION);
+   Ruhelänge Octane vorn 38,755, hinten 37,055 (CarConfig.cpp FRONT/BACK_WHEEL_SUS_REST). Zählt, welche Räder Boden haben (isOnGround = mindestens 3). */
+export const CAR_WHEEL_RAYS=[[51.25,25.9,38.755+12.5-0.05],[51.25,-25.9,38.755+12.5-0.05],[-33.75,29.5,37.055+15-0.05],[-33.75,-29.5,37.055+15-0.05]]; // [vorwärts, seitlich, Länge]
+export const CAR_WHEEL_HARDPOINT_Z=20.755;
+
 /* ---------- Auto: Rempler und Demo (RS Arena.cpp _BtCallback_OnCarCarCollision, RLConst BUMP_*) ---------- */
 export const BUMP_COOLDOWN=0.25;           // s je Angreifer/Opfer-Paar
 export const BUMP_MIN_FORWARD_DIST=64.5;   // uu: Kontaktpunkt am Angreifer weiter vorn als das (vom Ursprung aus)
