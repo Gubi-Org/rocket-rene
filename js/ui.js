@@ -1,15 +1,12 @@
 import {$} from './util.js';
 import {G} from './state.js';
-import {SKINS} from './config/skins.js';
-import {prog,saveProg,unlocked,skinById} from './progress.js';
-import {sfx,updateEngine} from './audio.js';
-import {cars,rene,localCar} from './car.js';
+import {prog,saveProg,skinById} from './progress.js';
+import {updateEngine} from './audio.js';
+import {cars,localCar} from './car.js';
 import {defaultConfig,buildRoster,canStart,PER_TEAM} from './teams.js';
-import {DRIVERS,driverById} from './config/drivers.js';
+import {driverById} from './config/drivers.js';
 import {encodeProgress,decodeProgress,mergeProgress} from './savecode.js';
-import {ball} from './ball.js';
-import {place} from './physics.js';
-import {setLook} from './carmodel.js';
+import {createNav} from './lobby/logic.js';
 
 /* ---------- HUD und Bildschirme ---------- */
 export const hud=$('#hud'),feed=$('#feed'),bnEl=$('#banner'),bnBig=$('#bnBig'),bnSmall=$('#bnSmall'),countEl=$('#count'),hintEl=$('#hint');
@@ -19,9 +16,14 @@ export function chat(who,msg,col){const d=document.createElement('div');d.classN
 let toastT=0;
 export function toast(text){const e=$('#toast');if(!e)return;e.textContent=text;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),3200);}
 export function banner(big,small,col,dur=2){bnBig.textContent=big;bnBig.style.color=col;bnSmall.textContent=small;bnEl.classList.add('show');G.bnT=dur;}
-/* hooks.hide: die Lobby (lobby/lobby.js) meldet sich hier ab, sobald ein Bildschirm-Wechsel die Menüs schließt (Spielstart, Garage) */
-export const hooks={hide:null};
-export function hideScreens(){for(const id of['#menu','#end','#pause','#garage','#xport','#notice','#help']){const e=$(id);if(e)e.classList.add('hidden');}if(hooks.hide)hooks.hide();}
+/* hooks.hide: die Lobby (lobby/lobby.js) meldet sich hier ab, sobald ein Bildschirm-Wechsel die Menüs schließt (Spielstart).
+   hooks.back: eine Seite zurück (Zurück-Knopf, Esc, B); hooks.refresh: Anzeigen der Menüseiten auffrischen (nach Fortschritt-Import).
+   nav: welche Menüseite offen ist (Startseite, Spielen, Online, Garage, Einstellungen), siehe createNav in lobby/logic.js */
+export const hooks={hide:null,back:null,refresh:null};
+export const nav=createNav('home');
+export const menuPage=()=>nav.current();
+export function menuBack(){return hooks.back?hooks.back():false;}
+export function hideScreens(){for(const id of['#menu','#end','#pause','#xport','#notice']){const e=$(id);if(e)e.classList.add('hidden');}if(hooks.hide)hooks.hide();}
 /* Namen im Scoreboard und Menü-Knopf */
 /* Hat ein Team genau ein Auto, steht dessen Name im Spielstand, sonst "BLAU" / "ORANGE" */
 export function applyNames(){
@@ -53,20 +55,9 @@ export function offlineRoster(){
 }
 const NO_START='Ein Team hätte keinen Spieler. Stelle "mit Bots füllen" auf Ja oder wähle ein anderes Team.';
 export function updStartHint(){const ok=canStart(offlineRoster());const e=$('#startHint');if(e)e.textContent=ok?'':NO_START;return ok;}
-export function updMenuLabel(){const e=$('#curSkin');if(e)e.textContent=driverById(prog.driver).name+' · '+skinById(prog.skin).name;}
-/* Garage */
-export function showSkin(){
-  const s=SKINS[G.gIdx],ok=unlocked(s);
-  const d=driverById(prog.driver);setLook(s.id,d.id);
-  $('#dName').textContent=d.name;$('#dName').style.color=d.farbe;
-  place(rene,0,0,0);ball.mesh.visible=false;
-  $('#gName').textContent=s.name;$('#gDesc').textContent=s.desc;
-  const st=$('#gState');
-  if(ok){st.textContent=prog.skin===s.id?'Ausgewählt':'Freigeschaltet';st.className='ok';$('#gBar').style.width='100%';}
-  else{const cur=Math.min(prog[s.need[0]],s.need[1]);st.textContent='Gesperrt: '+s.req+' ('+cur+' / '+s.need[1]+')';st.className='lock';$('#gBar').style.width=(cur/s.need[1]*100)+'%';}
-  const btn=$('#gSelect');btn.disabled=!ok||prog.skin===s.id;btn.textContent=prog.skin===s.id?'Ausgewählt':ok?'Auswählen':'Gesperrt';
-  $('#gDots').innerHTML=SKINS.map((k,i)=>`<span class="${i===G.gIdx?'cur':unlocked(k)?'':'lk'}"></span>`).join('');
-}
+export function updMenuLabel(){const e=$('#hmWho');if(e)e.textContent=driverById(prog.driver).name+' · '+skinById(prog.skin).name;}
+/* Die Garage ist jetzt eine Menüseite (lobby/garage.js). showSkin bleibt nur, weil match.js openGarage() es noch aufruft */
+export function showSkin(){if(hooks.refresh)hooks.refresh();}
 export function updHud(dt){
   const tl=G.overtime?Math.floor(G.timeLeft):Math.ceil(G.timeLeft);
   $('#tTxt').textContent=(G.overtime?'+':'')+Math.floor(tl/60)+':'+String(tl%60).padStart(2,'0');
@@ -82,18 +73,12 @@ export function updHud(dt){
 
 /* Buttons verdrahten (die Spielablauf-Funktionen kommen aus match.js und werden von main.js übergeben).
    Die Lobby-Bedienung selbst (Segmente, Fahrer, Auto, Start, Online) steckt in lobby/lobby.js. */
-export function bindUI({playOffline,rematch,toMenu,togglePause,openGarage}){
+export function bindUI({rematch,toMenu,togglePause}){
   G.cfg=Object.assign(defaultConfig(),{team:0});
   const on=(sel,fn)=>{const e=$(sel);if(e)e.onclick=fn;};
-  const stepDriver=n=>{const i=Math.max(0,DRIVERS.findIndex(d=>d.id===prog.driver));prog.driver=DRIVERS[(i+n+DRIVERS.length)%DRIVERS.length].id;saveProg();sfx.pad();updMenuLabel();showSkin();};
-  on('#dPrev',()=>stepDriver(-1));on('#dNext',()=>stepDriver(1));
   bindExport();
-  on('#gPrev',()=>{G.gIdx=(G.gIdx+SKINS.length-1)%SKINS.length;showSkin();});
-  on('#gNext',()=>{G.gIdx=(G.gIdx+1)%SKINS.length;showSkin();});
-  on('#gSelect',()=>{const s=SKINS[G.gIdx];if(!unlocked(s))return;prog.skin=s.id;saveProg();sfx.pad();showSkin();});
-  on('#gBack',toMenu);
   on('#again',rematch);on('#restart',rematch);on('#resume',togglePause);on('#toMenu',toMenu);on('#toMenu2',toMenu);
-  on('#toGarage',openGarage);on('#pauseBtn',togglePause);
+  on('#pauseBtn',togglePause);
   updMenuLabel();applyNames();
   toMenuFn=toMenu;
 }
@@ -103,7 +88,7 @@ export function backToLobby(){if(toMenuFn)toMenuFn();}
 
 /* ---------- Dialoge: Fortschritt, Hinweis, Steuerung ----------
    exportOpen() / closeExport() heißen noch so, weil input.js (Esc) und menunav.js (B) sie benutzen; sie gelten jetzt für jeden offenen Dialog. */
-const DIALOGS=['notice','help','xport'];
+const DIALOGS=['notice','xport'];
 let opener=null;
 const dlgOpen=id=>{const e=$('#'+id);return !!e&&!e.classList.contains('hidden');};
 export const exportOpen=()=>DIALOGS.some(dlgOpen);
@@ -126,7 +111,6 @@ export function showNotice({title='Hinweis',text='',buttons}={}){
   if(dlgOpen('xport'))closeDlg('xport');
   openDlg('notice');const f=wrap.querySelector('button');if(f)f.focus();
 }
-export function openHelp(){openDlg('help');const c=$('#hClose');if(c)c.focus();}
 export function openExport(){
   $('#xOut').value=encodeProgress(prog);$('#xIn').value='';xMsg($('#xCopyMsg'),'');xMsg($('#xMsg'),'');
   openDlg('xport');$('#xCopy').focus();
@@ -134,8 +118,7 @@ export function openExport(){
 function xMsg(el,text,kind){el.textContent=text;el.className='xmsg '+(kind||'');}
 function bindExport(){
   const out=$('#xOut'),inp=$('#xIn'),msgC=$('#xCopyMsg'),msgI=$('#xMsg');
-  $('#gProg').onclick=openExport;
-  $('#xClose').onclick=closeExport;$('#hClose').onclick=closeExport;
+  $('#xClose').onclick=closeExport;
   out.addEventListener('focus',()=>out.select());
   $('#xCopy').onclick=async()=>{
     const txt=out.value;
@@ -149,6 +132,6 @@ function bindExport(){
     if(!r.ok){xMsg(msgI,r.error,'err');return;}
     const notes=mergeProgress(prog,r.data);saveProg();
     xMsg(msgI,notes.length?'Übernommen. '+notes.join(' · '):'Nichts Neues: dein Stand ist schon gleich oder höher.','ok');
-    out.value=encodeProgress(prog);inp.value='';updMenuLabel();showSkin();
+    out.value=encodeProgress(prog);inp.value='';updMenuLabel();if(hooks.refresh)hooks.refresh();
   };
 }

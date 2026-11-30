@@ -34,6 +34,8 @@ const insts=new Map();        // id -> Platz
 const tpl=new Map();          // Auto-Vorlagen: key -> {m, refs}
 let holeEl=null,holeRect=null,holeDirty=true,holeAge=0;
 let camX=0,camD=70,viewKey='',lastShadow=null;
+let mode='team';              // 'team' (alle Spieler), 'solo' (nur ich, groß), 'garage' (wie solo, Auto dreht sich langsam)
+let offX=0,offY=0;            // weich nachgeführter Bildausschnitt (setViewOffset), springt nicht beim Seitenwechsel
 
 const reduced=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}};
 const lowQ=()=>SETTINGS.quality==='niedrig';
@@ -134,6 +136,8 @@ export function stageSet(list,myPid){entries=list||[];myId=myPid;dirty=true;hole
 /* Das Element, in dessen Rechteck die Figuren erscheinen sollen (der freie Bereich zwischen den Panels) */
 export function stageHole(el){holeEl=el;holeDirty=true;}
 export function stageOnEnter(fn){enterHook=fn;}
+/* Ansicht je Menüseite: Startseite/Einstellungen 'solo', Lobby 'team', Garage 'garage' */
+export function stageMode(m){if(m!==mode){mode=m;holeDirty=true;}}
 export const stageActive=()=>active;
 /* Kosten: Anzahl Plätze und Meshes unter der Bühne */
 export function stageStats(){let meshes=0,sprites=0;root.traverse(o=>{if(o.isMesh)meshes++;else if(o.isSprite)sprites++;});return{slots:insts.size,meshes,sprites,templates:tpl.size};}
@@ -165,9 +169,10 @@ function readHole(dt){
 /* Kamera: Abstand so, dass alle Figuren in das freie Rechteck passen; der Bildausschnitt wird dorthin verschoben (setViewOffset) */
 function frameCamera(dt){
   const W=innerWidth,H=innerHeight,b=layoutBounds(layout);
-  const worldW=Math.max(11,(b.maxX-b.minX)+7),worldH=5.6+(b.rows-1)*2.2;
+  const tight=mode!=='team';
+  const worldW=Math.max(tight?8.4:11,(b.maxX-b.minX)+7),worldH=(tight?5.2:5.6)+(b.rows-1)*2.2;
   const tanH=Math.tan(FOV*Math.PI/360);
-  const ppu=Math.min(holeRect.w*.94/worldW,holeRect.h*.94/worldH,H/(2*tanH*17));
+  const ppu=Math.min(holeRect.w*.94/worldW,holeRect.h*.94/worldH,H/(2*tanH*(tight?12:17)));
   const d=H/(2*tanH*ppu);
   const k=snap?1:1-Math.exp(-5*dt);
   camD+=(d-camD)*k;camX+=(b.cx-camX)*k;
@@ -177,7 +182,9 @@ function frameCamera(dt){
   camera.position.set(camX+Math.sin(sway)*camD,midY+camD*.07+.8,zc+Math.cos(sway)*camD);
   camera.lookAt(camX,midY,zc);
   camera.fov=FOV;
-  const ox=Math.round(W/2-holeRect.cx),oy=Math.round(H/2-holeRect.cy),key=ox+'|'+oy+'|'+W+'|'+H;
+  const tx=W/2-holeRect.cx,ty=H/2-holeRect.cy;
+  if(snap||calm()){offX=tx;offY=ty;}else{offX+=(tx-offX)*k;offY+=(ty-offY)*k;if(Math.abs(tx-offX)<.5)offX=tx;if(Math.abs(ty-offY)<.5)offY=ty;}
+  const ox=Math.round(offX),oy=Math.round(offY),key=ox+'|'+oy+'|'+W+'|'+H;
   if(key!==viewKey){viewKey=key;camera.setViewOffset(W,H,ox,oy,W,H);}
   else camera.updateProjectionMatrix();
 }
@@ -189,7 +196,7 @@ function animate(dt){
     else{inst.x=inst.tx;inst.z=inst.tz;inst.yaw=inst.tyaw;}
     inst.g.position.set(inst.x,0,inst.z);
     const f=inst.fig,ph=inst.ph;
-    if(inst.car)inst.car.rotation.y=inst.yaw+(still?0:Math.sin(t*.45+ph)*.16);
+    if(inst.car)inst.car.rotation.y=mode==='garage'&&!still?inst.yaw+t*.5:inst.yaw+(still?0:Math.sin(t*.45+ph)*.16);
     if(f){
       const per=f.per;
       per.g.scale.y=f.k*(1+(still?0:Math.sin(t*1.9+ph)*.012));

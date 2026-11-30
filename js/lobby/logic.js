@@ -95,3 +95,97 @@ export function startHint(state,{isHost=true}={}){
   const w=unreadyNames(state);
   return w.length?'Noch nicht bereit: '+w.join(', ')+'.':'';
 }
+
+/* ---------- Seiten-Navigation (Startseite -> Unterseiten -> zurück), ohne DOM ----------
+   Seiten: home, play (Lobby offline), online (Lobby/Raum), garage, settings. Die Garage (und die Einstellungen) merken sich, woher
+   man kam: zurück landet immer auf der vorherigen Seite, auf der Startseite tut "zurück" nichts. */
+export const PAGES=['home','play','online','garage','settings'];
+export function createNav(start='home'){
+  let stack=[PAGES.includes(start)?start:'home'];
+  const cur=()=>stack[stack.length-1];
+  return{
+    current:cur,
+    stack:()=>stack.slice(),
+    canBack:()=>stack.length>1,
+    /* Seite öffnen; ist sie schon im Stapel, wird bis dorthin zurückgegangen (kein Kreis). true bei Wechsel */
+    go(p){
+      if(!PAGES.includes(p)||p===cur())return false;
+      const i=stack.indexOf(p);
+      if(i>=0)stack.length=i+1;else stack.push(p);
+      return true;
+    },
+    /* Eine Seite zurück; null, wenn es keine gibt (Startseite) */
+    back(){if(stack.length<2)return null;stack.pop();return cur();},
+    /* Direkt auf eine Seite springen, Startseite darunter (z. B. Beitritt per Link) */
+    jump(p){if(!PAGES.includes(p))return false;stack=p==='home'?['home']:['home',p];return true;}
+  };
+}
+/* Welche Bühnen-Ansicht gehört zur Seite: Lobby alle Spieler, Garage die Auswahl groß, sonst ich allein */
+export function stageViewFor(page){return page==='play'||page==='online'?'team':page==='garage'?'garage':'solo';}
+/* Bühnen-Figuren je Seite: Lobby alle, sonst nur ich (Garage mit der angesehenen Auswahl) */
+export function stageEntriesFor(page,entries,myPid,preview){
+  if(page==='play'||page==='online')return entries;
+  const me=entries.find(e=>e.id===myPid)||entries.find(e=>e.me)||null;
+  if(!me)return [];
+  return [page==='garage'&&preview?Object.assign({},me,preview):me];
+}
+
+/* ---------- Einstellungsseite: Steuerelemente aus dem Schema (settings.js) ---------- */
+export const DEFAULT_TABS=[{id:'grafik',label:'Grafik'},{id:'steuerung',label:'Steuerung'},{id:'ton',label:'Ton'},{id:'tasten',label:'Tastenbelegung'}];
+export function normalizeTabs(tabs){
+  const list=(Array.isArray(tabs)?tabs:[]).map(t=>typeof t==='string'?{id:t,label:t[0].toUpperCase()+t.slice(1)}:{id:String(t&&(t.id||t.key)||''),label:String(t&&(t.label||t.title||t.id)||'')}).filter(t=>t.id);
+  return list.length?list:DEFAULT_TABS.slice();
+}
+/* Eintrag tolerant lesen: fehlende Felder werden aus dem Wert abgeleitet */
+export function normalizeItem(it){
+  const key=String(it&&(it.key||it.id||it.name)||'');
+  const value=it?it.value:undefined;
+  const opts=Array.isArray(it&&it.options)?it.options.map(o=>o&&typeof o==='object'?(()=>{const v=o.value!==undefined?o.value:o.v;return{value:v,label:String(o.label!=null?o.label:v)};})():{value:o,label:String(o)}):null;
+  let type=it&&it.type;
+  if(type!=='segment'&&type!=='toggle'&&type!=='range')type=typeof value==='boolean'?'toggle':opts&&opts.length?'segment':typeof value==='number'?'range':'toggle';
+  if(type==='segment'&&!(opts&&opts.length))type=typeof value==='boolean'?'toggle':'toggle';
+  const min=Number.isFinite(it&&it.min)?it.min:0,max=Number.isFinite(it&&it.max)?it.max:1;
+  const step=Number.isFinite(it&&it.step)&&it.step>0?it.step:(max-min)/20||.05;
+  return{key,tab:String(it&&it.tab||''),label:String(it&&it.label||key),type,options:type==='segment'?opts:null,min,max,step,unit:String(it&&it.unit||''),hint:String(it&&it.hint||''),order:Number.isFinite(it&&it.order)?it.order:0,value};
+}
+const decimals=step=>{const s=String(step);const i=s.indexOf('.');return i<0?0:s.length-i-1;};
+export const roundTo=(v,step)=>+Number(v).toFixed(Math.min(6,decimals(step)));
+export function formatRange(spec){
+  const v=spec.value;
+  if(spec.unit==='%'&&spec.max<=1)return Math.round(v*100)+' %';
+  return roundTo(v,spec.step)+(spec.unit?' '+spec.unit:'');
+}
+/* Beschreibung des Steuerelements: kind 'seg' (Segmente), 'switch' (Schalter) oder 'range' (Schieberegler) */
+export function controlSpec(item){
+  const n=normalizeItem(item);
+  if(n.type==='segment')return Object.assign({},n,{kind:'seg'});
+  if(n.type==='range'){
+    const v=Math.min(n.max,Math.max(n.min,Number.isFinite(n.value)?n.value:n.min));
+    const s=Object.assign({},n,{kind:'range',value:v});s.text=formatRange(s);return s;
+  }
+  return Object.assign({},n,{kind:'switch',value:!!n.value});
+}
+/* Nächster Wert bei links (-1) / rechts (+1): Segmente rücken weiter (am Rand Stopp), Schalter links = aus / rechts = an, Regler um einen Schritt */
+export function stepValue(spec,dir){
+  if(spec.kind==='seg'){
+    const i=spec.options.findIndex(o=>o.value===spec.value),j=Math.max(0,Math.min(spec.options.length-1,(i<0?0:i)+dir));
+    return spec.options[j].value;
+  }
+  if(spec.kind==='switch')return dir>0;
+  return roundTo(Math.min(spec.max,Math.max(spec.min,spec.value+dir*spec.step)),spec.step);
+}
+/* Rückfall, falls settings.js (noch) keine Reiter-Felder kennt: Einträge aus SCHEMA mit den bisherigen Namen */
+const KNOWN={
+  quality:{tab:'grafik',label:'Grafikqualität',type:'segment',options:[{value:'niedrig',label:'Niedrig'},{value:'mittel',label:'Mittel'},{value:'hoch',label:'Hoch'}],order:10},
+  followWall:{tab:'steuerung',label:'Kamera folgt der Wand',type:'toggle',order:10},
+  vibration:{tab:'steuerung',label:'Controller-Vibration',type:'toggle',order:20}
+};
+export function fallbackItems(schema,values,tab){
+  const out=[];
+  for(const k of Object.keys(schema||{})){
+    const base=KNOWN[k]||{tab:'steuerung',label:k,order:100};
+    if(base.tab!==tab)continue;
+    out.push(normalizeItem(Object.assign({key:k},base,{value:values?values[k]:schema[k].def})));
+  }
+  return out.sort((a,b)=>a.order-b.order);
+}

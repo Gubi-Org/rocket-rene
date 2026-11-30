@@ -30,91 +30,155 @@
   <div id="hint"><b>W/S</b> Gas · <b>A/D</b> Lenken · <b>Rechtsklick/J</b> Springen · <b>Linksklick/K</b> Boost<br><b>Shift</b> Drift/Air Roll · <b>Leertaste</b> Ball-Cam · <b>1-4</b> Quick Chat · <b>Tab</b> Scoreboard · <b>H</b> Hilfe aus<br>Fahr mit Tempo in die Rampen, dann geht es die Wand hoch.</div>
 </div>
 
-<div id="menu" class="screen lobby" aria-label="Lobby">
-  <header class="lbHead">
-    <h1 class="lbTitle">ROCKET RENÉ</h1>
-    <span id="lbConn" class="chip" role="status">Offline · gegen Bots</span>
-  </header>
+<div id="menu" class="screen lobby" data-page="home" aria-label="Menü">
 
-  <section class="panel lbPanel lbTeams" aria-labelledby="lbTeamsH">
-    <h2 id="lbTeamsH">Aufstellung</h2>
-    <div class="lbTeam">
-      <h3 class="tb">Team Blau</h3>
-      <ul id="lbSlots0" class="slots blue"></ul>
+  <!-- Startseite: nur vier Kacheln, dahinter die 3D-Bühne -->
+  <section id="pgHome" class="page" data-pg="home" aria-labelledby="hmTitle">
+    <div class="hmCol">
+      <h1 id="hmTitle" class="logo">ROCKET RENÉ</h1>
+      <nav class="tiles" aria-label="Hauptmenü">
+        <button type="button" class="tile go" id="tPlay" data-go="play"><b>Spielen</b><small>Gegen Bots</small></button>
+        <button type="button" class="tile" id="tOnline" data-go="online"><b>Online</b><small>Mit Freunden</small></button>
+        <button type="button" class="tile" id="tGarage" data-go="garage"><b>Garage</b><small>Fahrer und Auto</small></button>
+        <button type="button" class="tile" id="tSettings" data-go="settings"><b>Einstellungen</b><small>Grafik, Steuerung, Ton</small></button>
+      </nav>
     </div>
-    <div class="lbTeam">
-      <h3 class="to">Team Orange</h3>
-      <ul id="lbSlots1" class="slots orange"></ul>
-    </div>
-    <p id="lbSpec" class="lbSpec hidden"></p>
-    <p id="startHint" class="startHint" role="status"></p>
-    <div class="opt"><label>Mein Team</label><div class="seg" data-lb="team"><button type="button" data-v="0" class="tb">Blau</button><button type="button" data-v="1" class="to">Orange</button></div></div>
-    <div class="lbOnline">
-      <div id="lbOffBox">
-        <button type="button" id="lbOnBtn" class="btn" aria-expanded="false" aria-controls="lbOnPanel">Online spielen</button>
-        <div id="lbOnPanel" class="hidden">
-          <button type="button" id="lbCreate" class="btn go sm">Raum erstellen</button>
-          <div class="lbJoin">
-            <label for="lbCode" class="sr">Raumcode</label>
-            <input id="lbCode" type="text" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" inputmode="text">
-            <button type="button" id="lbJoin" class="btn">Beitreten</button>
-          </div>
-          <p id="lbOnMsg" class="xmsg" role="status"></p>
-        </div>
+    <div class="hole" aria-hidden="true"></div>
+    <p class="hmWho" id="hmWho" aria-label="Aktuelle Auswahl"></p>
+  </section>
+
+  <!-- Lobby: dieselbe Seite für "Spielen" (offline) und "Online" -->
+  <section id="pgLobby" class="page hidden" data-pg="lobby" aria-labelledby="lbTitle">
+    <header class="pgHead">
+      <button type="button" class="btn back" data-back><span aria-hidden="true">‹</span> Zurück</button>
+      <h2 id="lbTitle" class="pgTitle">Spielen</h2>
+      <span id="lbConn" class="chip hidden" role="status"></span>
+    </header>
+
+    <!-- Online ohne Raum -->
+    <section id="olEntry" class="pgCol card hidden" aria-label="Online-Raum">
+      <button type="button" id="lbCreate" class="btn go big">Raum erstellen</button>
+      <p class="or"><span>oder Code eingeben</span></p>
+      <div class="lbJoin">
+        <label for="lbCode" class="sr">Raumcode</label>
+        <input id="lbCode" type="text" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" inputmode="text">
+        <button type="button" id="lbJoin" class="btn">Beitreten</button>
       </div>
-      <div id="lbRoomBox" class="hidden">
+      <p id="lbOnMsg" class="xmsg" role="status"></p>
+    </section>
+
+    <!-- Spielerliste mit Teams -->
+    <section id="lbTeamsBox" class="pgCol card lbTeams" aria-label="Spieler">
+      <div class="lbTeam">
+        <h3 class="tb">Team Blau</h3>
+        <ul id="lbSlots0" class="slots blue"></ul>
+      </div>
+      <div class="lbTeam">
+        <h3 class="to">Team Orange</h3>
+        <ul id="lbSlots1" class="slots orange"></ul>
+      </div>
+      <p id="lbSpec" class="lbSpec hidden"></p>
+      <button type="button" id="lbGarage" class="btn ghost">Auto und Fahrer ändern</button>
+    </section>
+
+    <div class="hole" aria-hidden="true"></div>
+
+    <!-- Regeln und Raum -->
+    <section id="lbRulesBox" class="pgCol lbRules" aria-label="Spiel">
+      <div id="lbRoomBox" class="card roomBox hidden">
         <div class="lbCodeL">Raumcode</div>
         <div id="lbRoomCode" class="roomCode" aria-live="polite"></div>
         <div class="lbLink"><input id="lbLink" type="text" readonly aria-label="Link zum Raum" spellcheck="false"><button type="button" id="lbCopy" class="btn">Kopieren</button></div>
         <span id="lbCopyMsg" class="xmsg" role="status"></span>
-        <p id="lbHostNote" class="hostNote hidden"><b>Lass diesen Tab offen, solange ihr spielt.</b> Link teilen und gleich zurückkommen.</p>
-        <button type="button" id="lbLeave" class="btn">Raum verlassen</button>
+        <p id="lbHostNote" class="hostNote hidden"><b>Tab offen lassen,</b> solange ihr spielt.</p>
+        <button type="button" id="lbLeave" class="btn ghost">Raum verlassen</button>
       </div>
-    </div>
+      <div class="card rules">
+        <p id="lbRulesNote" class="lbNote hidden">Nur der Host ändert die Regeln.</p>
+        <div class="rule"><label>Modus</label><div class="seg" data-lb="mode"><button type="button" data-v="1v1">1v1</button><button type="button" data-v="2v2">2v2</button><button type="button" data-v="3v3">3v3</button></div></div>
+        <div class="rule"><label>Spielzeit</label><div class="seg" data-lb="len"><button type="button" data-v="120">2 Min</button><button type="button" data-v="180">3 Min</button><button type="button" data-v="300">5 Min</button></div></div>
+        <div class="rule"><label>Bot-Stärke</label><div class="seg" data-lb="diff"><button type="button" data-v="leicht">Leicht</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="profi">Profi</button></div></div>
+        <div class="rule inline"><label class="tb">Blau mit Bots füllen</label><div class="seg" data-lb="fill0"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div></div>
+        <div class="rule inline"><label class="to">Orange mit Bots füllen</label><div class="seg" data-lb="fill1"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div></div>
+        <button type="button" id="lbMoreBtn" class="btn ghost more" aria-expanded="false" aria-controls="lbMore">Mehr</button>
+        <div id="lbMore" class="hidden">
+          <div class="rule"><label>Mein Team</label><div class="seg" data-lb="team"><button type="button" data-v="0" class="tb">Blau</button><button type="button" data-v="1" class="to">Orange</button></div></div>
+        </div>
+      </div>
+    </section>
+
+    <footer id="lbFoot" class="pgFoot">
+      <p id="startHint" class="startHint" role="status"></p>
+      <button type="button" id="lbStart" class="btn go big">Anstoß</button>
+      <button type="button" id="lbReady" class="btn go big hidden" aria-pressed="false">Bereit</button>
+    </footer>
   </section>
 
-  <div id="lbHole" class="lbHole" aria-hidden="true"></div>
-
-  <section class="panel lbPanel lbRules" aria-labelledby="lbRulesH">
-    <h2 id="lbRulesH">Spiel</h2>
-    <p id="lbRulesNote" class="lbNote hidden">Nur der Host ändert die Spielregeln.</p>
-    <div class="opt"><label>Modus</label><div class="seg" data-lb="mode"><button type="button" data-v="1v1">1v1</button><button type="button" data-v="2v2">2v2</button><button type="button" data-v="3v3">3v3</button></div></div>
-    <div class="opt"><label>Spielzeit</label><div class="seg" data-lb="len"><button type="button" data-v="120">2 Min</button><button type="button" data-v="180">3 Min</button><button type="button" data-v="300">5 Min</button></div></div>
-    <div class="opt"><label>Bot-Stärke</label><div class="seg" data-lb="diff"><button type="button" data-v="leicht">Leicht</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="profi">Profi</button></div></div>
-    <div class="opt"><label>Blau mit Bots füllen</label><div class="seg" data-lb="fill0"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div></div>
-    <div class="opt"><label>Orange mit Bots füllen</label><div class="seg" data-lb="fill1"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div></div>
-    <h2 class="lbH2">Einstellungen</h2>
-    <div class="opt"><label>Kamera an der Wand</label><div class="seg" data-lb="wallcam"><button type="button" data-v="0">Fest</button><button type="button" data-v="1">Mitdrehen</button></div></div>
-    <div class="opt" id="lbQRow"><label>Grafikqualität</label><div class="seg" data-lb="quality"><button type="button" data-v="niedrig">Niedrig</button><button type="button" data-v="mittel">Mittel</button><button type="button" data-v="hoch">Hoch</button></div></div>
-    <div class="row lbMore"><button type="button" id="toGarage" class="btn">Garage</button><button type="button" id="lbProg" class="btn">Fortschritt</button><button type="button" id="lbHelp" class="btn">Steuerung</button></div>
+  <!-- Garage: Fahrer, Auto, Name -->
+  <section id="pgGarage" class="page hidden" data-pg="garage" aria-labelledby="gaTitle">
+    <header class="pgHead">
+      <button type="button" class="btn back" data-back><span aria-hidden="true">‹</span> Zurück</button>
+      <h2 id="gaTitle" class="pgTitle">Garage</h2>
+    </header>
+    <section class="pgCol card gaPanel" aria-label="Auswahl">
+      <div class="field"><label for="gaName">Dein Name</label><input id="gaName" type="text" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="René"></div>
+      <div class="pick">
+        <span class="gl">Fahrer</span>
+        <div class="gsel"><button type="button" class="btn arrow" id="gaDPrev" aria-label="Vorheriger Fahrer">‹</button><div class="gname"><b id="gaDName">René</b></div><button type="button" class="btn arrow" id="gaDNext" aria-label="Nächster Fahrer">›</button></div>
+      </div>
+      <div class="pick">
+        <span class="gl">Auto</span>
+        <div class="gsel"><button type="button" class="btn arrow" id="gaSPrev" aria-label="Vorheriges Auto">‹</button><div class="gname"><b id="gaSName">René-Mobil</b><small id="gaSState"></small></div><button type="button" class="btn arrow" id="gaSNext" aria-label="Nächstes Auto">›</button></div>
+        <div class="bar" aria-hidden="true"><i id="gaBar"></i></div>
+        <p id="gaDesc" class="gaDesc"></p>
+        <div class="dots" id="gaDots" aria-hidden="true"></div>
+      </div>
+      <button type="button" id="gaProg" class="btn ghost">Fortschritt sichern oder laden</button>
+      <div class="kbhint padhint"><kbd>◄</kbd><kbd>►</kbd> ändern · <kbd>LB</kbd><kbd>RB</kbd> Fahrer · <kbd>B</kbd> zurück</div>
+    </section>
+    <div class="hole" aria-hidden="true"></div>
   </section>
 
-  <footer class="panel lbBar">
-    <div class="lbField"><label for="lbName">Dein Name</label><input id="lbName" type="text" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="René"></div>
-    <div class="gsel lbPick"><span class="gl">Fahrer</span><button type="button" class="btn arrow" id="lbDPrev" aria-label="Vorheriger Fahrer">‹</button><div class="gname"><b id="lbDName">René</b></div><button type="button" class="btn arrow" id="lbDNext" aria-label="Nächster Fahrer">›</button></div>
-    <div class="gsel lbPick"><span class="gl">Auto</span><button type="button" class="btn arrow" id="lbSPrev" aria-label="Vorheriges Auto">‹</button><div class="gname"><b id="lbSName">René-Mobil</b><small id="lbSState"></small></div><button type="button" class="btn arrow" id="lbSNext" aria-label="Nächstes Auto">›</button></div>
-    <div class="lbMain"><button type="button" id="lbStart" class="btn go">Anstoß</button><button type="button" id="lbReady" class="btn go hidden" aria-pressed="false">Bereit</button></div>
-    <div class="kbhint padhint"><kbd>◄</kbd><kbd>►</kbd> Wert ändern · <kbd>LB</kbd><kbd>RB</kbd> Fahrer · <kbd>Y</kbd> Start / Bereit · <kbd>A</kbd> OK</div>
-  </footer>
+  <!-- Einstellungen: Reiter, Inhalt kommt aus settings.js -->
+  <section id="pgSettings" class="page hidden" data-pg="settings" aria-labelledby="stTitle">
+    <header class="pgHead">
+      <button type="button" class="btn back" data-back><span aria-hidden="true">‹</span> Zurück</button>
+      <h2 id="stTitle" class="pgTitle">Einstellungen</h2>
+    </header>
+    <section class="pgCol card stPanel" aria-label="Einstellungen">
+      <div id="stTabs" class="tabs" role="tablist"></div>
+      <div id="stBody" class="stBody" role="tabpanel"></div>
+      <button type="button" id="stReset" class="btn ghost">Zurücksetzen</button>
+      <div class="kbhint padhint"><kbd>◄</kbd><kbd>►</kbd> Wert ändern · <kbd>LB</kbd><kbd>RB</kbd> Reiter · <kbd>B</kbd> zurück</div>
+    </section>
+    <div class="hole" aria-hidden="true"></div>
+  </section>
 </div>
 
-<div id="garage" class="screen garageWrap hidden">
-  <div class="panel gpanel">
-    <div class="gsel"><span class="gl">Fahrer</span><button class="btn arrow" id="dPrev" aria-label="Vorheriger Fahrer">‹</button><div class="gname"><h2 id="dName">René</h2></div><button class="btn arrow" id="dNext" aria-label="Nächster Fahrer">›</button></div>
-    <div class="gsel"><span class="gl">Auto</span><button class="btn arrow" id="gPrev" aria-label="Vorheriges Auto">‹</button><div class="gname"><h2 id="gName">René-Mobil</h2><div id="gState"></div></div><button class="btn arrow" id="gNext" aria-label="Nächstes Auto">›</button></div>
-    <p id="gDesc" class="sub"></p>
-    <div class="bar"><i id="gBar"></i></div>
-    <div class="row" style="justify-content:center"><button class="btn go" id="gSelect">Auswählen</button><button class="btn" id="gProg">Fortschritt</button><button class="btn" id="gBack">Zurück</button></div>
-    <div class="dots" id="gDots"></div>
-    <div class="kbhint"><kbd>←</kbd><kbd>→</kbd> Auto · <kbd>↑</kbd><kbd>↓</kbd> Fahrer · <kbd>Esc</kbd> zurück</div>
-    <div class="kbhint padhint"><kbd>◄</kbd><kbd>►</kbd> Auto · <kbd>LB</kbd><kbd>RB</kbd> Fahrer · <kbd>X</kbd> Auswählen · <kbd>B</kbd> zurück</div>
+<template id="tpKeys">
+  <p class="stSoon"><b>Kommt bald:</b> Tasten und Controller umbelegen.</p>
+  <div class="tlist"><b>Linker Daumen:</b> irgendwo links auflegen und ziehen. Nach oben, links oder rechts gibt Gas und lenkt, nach unten fährt das Auto rückwärts. In der Luft neigst du es damit.<br><b>Sprung:</b> einmal tippen springt, zweimal ist Doppelsprung, zweimal mit Stick in eine Richtung ist ein Flip.<br><b>Boost:</b> halten. <b>Drift:</b> halten, in der Luft ist das Air Roll. <b>Cam:</b> Ball-Cam an oder aus. <b>II</b> oben rechts pausiert. Am besten das iPad quer halten.</div>
+  <div class="ctrl">
+    <span class="h">Aktion</span><span class="h">Tastatur + Maus</span><span class="h pad">Controller</span>
+    <span>Gas / Rückwärts</span><span><kbd>W</kbd> <kbd>S</kbd></span><span class="pad"><kbd>RT</kbd> <kbd>LT</kbd></span>
+    <span>Lenken, in der Luft neigen</span><span><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd></span><span class="pad"><kbd>Linker Stick</kbd></span>
+    <span>Springen (2x = Doppelsprung)</span><span><kbd>Rechtsklick</kbd> oder <kbd>J</kbd></span><span class="pad"><kbd>A</kbd></span>
+    <span>Flip: 2x springen + Richtung</span><span><kbd>J</kbd> + <kbd>W</kbd>/<kbd>A</kbd>/<kbd>S</kbd>/<kbd>D</kbd></span><span class="pad"><kbd>A</kbd> + Stick</span>
+    <span>Boost (halten)</span><span><kbd>Linksklick</kbd> oder <kbd>K</kbd></span><span class="pad"><kbd>B</kbd></span>
+    <span>Drift / Air Roll</span><span><kbd>Shift</kbd></span><span class="pad"><kbd>X</kbd></span>
+    <span>Air Roll links / rechts</span><span><kbd>Q</kbd> <kbd>E</kbd></span><span class="pad"><kbd>LB</kbd> <kbd>RB</kbd></span>
+    <span>Ball-Cam an/aus</span><span><kbd>Leertaste</kbd></span><span class="pad"><kbd>Y</kbd></span>
+    <span>Quick Chat</span><span><kbd>1</kbd>-<kbd>4</kbd></span><span class="pad"><kbd>Steuerkreuz</kbd></span>
+    <span>Scoreboard</span><span><kbd>Tab</kbd> halten</span><span class="pad"><kbd>Back</kbd> halten</span>
+    <span>Pause · Ton</span><span><kbd>Esc</kbd> · <kbd>M</kbd></span><span class="pad"><kbd>Start</kbd></span>
+    <span>Menüs</span><span>Pfeile, Enter, Esc</span><span class="pad"><kbd>A</kbd> OK · <kbd>B</kbd> zurück</span>
   </div>
-</div>
+</template>
 
 <div id="xport" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="xTitle">
   <div class="panel xpanel">
     <h2 id="xTitle">Fortschritt mitnehmen</h2>
-    <p class="sub">Kopiere den Code auf ein anderes Gerät und füge ihn dort ein. Beim Übernehmen zählt pro Wert der höhere Stand, nichts geht verloren.</p>
+    <p class="sub">Kopiere den Code auf ein anderes Gerät und füge ihn dort ein. Pro Wert zählt der höhere Stand, nichts geht verloren.</p>
     <div class="xblock"><label for="xOut">Dein Code</label><textarea id="xOut" readonly rows="3" spellcheck="false"></textarea>
       <div class="row"><button class="btn" id="xCopy">Kopieren</button><span id="xCopyMsg" class="xmsg" role="status"></span></div></div>
     <div class="xblock"><label for="xIn">Code von einem anderen Gerät</label><textarea id="xIn" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="RR1-..."></textarea>
@@ -132,33 +196,10 @@
   </div>
 </div>
 
-<div id="help" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="hTitle">
-  <div class="panel xpanel hpanel">
-    <h2 id="hTitle">Steuerung</h2>
-    <div class="tlist"><b>Linker Daumen:</b> irgendwo links auflegen und ziehen. Nach oben, links oder rechts gibt Gas und lenkt, nach unten fährt dein Auto rückwärts. In der Luft neigst du damit das Auto.<br><b>Sprung:</b> einmal tippen springt, zweimal ist Doppelsprung, zweimal mit Stick in eine Richtung ist ein Flip. An der Wand springst du von der Wand weg.<br><b>Boost:</b> gedrückt halten. <b>Drift:</b> halten, in der Luft ist das Air Roll. <b>Cam:</b> Ball-Cam an oder aus. <b>Chat-Knopf</b> oben rechts: Quick Chat mit 4 Sprüchen.<br><b>II</b> oben rechts pausiert. Am besten das iPad quer halten.</div>
-    <div class="ctrl">
-      <span class="h">Aktion</span><span class="h">Tastatur + Maus</span><span class="h pad">Controller</span>
-      <span>Gas / Rückwärts</span><span><kbd>W</kbd> <kbd>S</kbd></span><span class="pad"><kbd>RT</kbd> <kbd>LT</kbd></span>
-      <span>Lenken, in der Luft neigen</span><span><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd></span><span class="pad"><kbd>Linker Stick</kbd></span>
-      <span>Springen (2x = Doppelsprung)</span><span><kbd>Rechtsklick</kbd> oder <kbd>J</kbd></span><span class="pad"><kbd>A</kbd></span>
-      <span>Flip: 2x springen + Richtung</span><span><kbd>J</kbd> + <kbd>W</kbd>/<kbd>A</kbd>/<kbd>S</kbd>/<kbd>D</kbd></span><span class="pad"><kbd>A</kbd> + Stick</span>
-      <span>Boost (halten)</span><span><kbd>Linksklick</kbd> oder <kbd>K</kbd></span><span class="pad"><kbd>B</kbd></span>
-      <span>Drift / Air Roll</span><span><kbd>Shift</kbd></span><span class="pad"><kbd>X</kbd></span>
-      <span>Air Roll links / rechts</span><span><kbd>Q</kbd> <kbd>E</kbd></span><span class="pad"><kbd>LB</kbd> <kbd>RB</kbd></span>
-      <span>Ball-Cam an/aus</span><span><kbd>Leertaste</kbd></span><span class="pad"><kbd>Y</kbd></span>
-      <span>Quick Chat</span><span><kbd>1</kbd>-<kbd>4</kbd></span><span class="pad"><kbd>Steuerkreuz</kbd> hoch / rechts / runter / links</span>
-      <span>Scoreboard</span><span><kbd>Tab</kbd> halten</span><span class="pad"><kbd>Back</kbd> / <kbd>Share</kbd> halten</span>
-      <span>Pause · Ton</span><span><kbd>Esc</kbd> · <kbd>M</kbd></span><span class="pad"><kbd>Start</kbd></span>
-      <span>Menüs</span><span>Maus oder Tippen</span><span class="pad"><kbd>Steuerkreuz</kbd> / <kbd>Stick</kbd> · <kbd>A</kbd> OK · <kbd>B</kbd> zurück</span>
-    </div>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="btn go" id="hClose">Schließen</button></div>
-  </div>
-</div>
-
 <div id="pause" class="screen hidden">
-  <div class="panel" style="width:min(440px,100%)">
+  <div class="panel card menuCard">
     <h2>Pause</h2>
-    <div class="row"><button class="btn go" id="resume">Weiter</button><button class="btn" id="restart">Neustart</button><button class="btn" id="toMenu">Zur Lobby</button></div>
+    <div class="stack"><button type="button" class="tile go" id="resume"><b>Weiter</b></button><button type="button" class="tile" id="restart"><b>Neustart</b></button><button type="button" class="tile" id="toMenu"><b>Zur Lobby</b></button></div>
   </div>
 </div>
 
@@ -168,7 +209,7 @@
     <div class="big"><span class="b" id="e0">0</span> : <span class="o" id="e1">0</span></div>
     <div class="stats" id="stats"></div>
     <div id="unlocks"></div>
-    <div class="row"><button class="btn go" id="again">Nochmal</button><button class="btn" id="toMenu2">Zur Lobby</button></div>
+    <div class="row endRow"><button type="button" class="btn go big" id="again">Nochmal</button><button type="button" class="btn big" id="toMenu2">Zur Lobby</button></div>
   </div>
 </div>
 

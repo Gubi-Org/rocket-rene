@@ -1,25 +1,34 @@
-/* Menüs mit dem Controller: Fokus bewegen (Steuerkreuz / linker Stick), A bestätigen, B zurück.
-   Wird jeden Frame aus input.js aufgerufen. Flankengesteuert: ein Druck = eine Aktion. Alles, was ein Menü benutzt hat,
-   steht in `swallowed`, bis der Knopf losgelassen wird; so rutscht z. B. das A von "Anstoß" nicht als Sprung ins Spiel. */
+/* Menüs mit Controller und Tastatur: Fokus bewegen (Steuerkreuz / linker Stick / Pfeiltasten), A bzw. Enter bestätigen, B bzw. Esc zurück.
+   Controller: menuUpdate() wird jeden Frame aus input.js aufgerufen. Flankengesteuert: ein Druck = eine Aktion. Alles, was ein Menü benutzt hat,
+   steht in `swallowed`, bis der Knopf losgelassen wird; so rutscht z. B. das A von "Anstoß" nicht als Sprung ins Spiel.
+   Beim Öffnen einer Seite bekommt das Hauptelement den Fokus (Spielen, Anstoß, Auto-Pfeil, aktiver Reiter ...). */
 import {$} from './util.js';
-import {G} from './state.js';
-import {closeExport,backToLobby} from './ui.js';
+import {closeExport,exportOpen,backToLobby,menuPage,menuBack} from './ui.js';
 import {togglePause} from './match.js';
 import {PAD,navDir,makeRepeater} from './gamepad.js';
 
 export const swallowed=new Array(17).fill(false);
 const prev=new Array(17).fill(false);
 const repeat=makeRepeater();
-let lastScreen=null;
+let lastKey=null;
 
 /* Welcher Bildschirm nimmt gerade Eingaben an (oberster zuerst), sonst null */
-const SCREENS=['notice','help','xport','garage','pause','end','menu'];
+const SCREENS=['notice','xport','pause','end','menu'];
 export function menuScreen(){
   for(const id of SCREENS){const e=$('#'+id);if(e&&!e.classList.contains('hidden'))return id;}
   return null;
 }
-const sel={notice:'#nBtns button',help:'#hClose',xport:'#xCopy',garage:'#gNext',pause:'#resume',end:'#again',menu:'#lbStart'};
-const focusables=root=>[...root.querySelectorAll('button')].filter(b=>!b.disabled&&b.getClientRects().length>0);
+/* Wurzel, in der der Fokus wandert: bei der Menü-Oberfläche nur die gerade offene Seite */
+const rootOf=screen=>screen==='menu'?($('#menu .page:not(.hidden)')||$('#menu')):$('#'+screen);
+/* Kandidaten für den Fokus beim Öffnen (der erste sichtbare, nicht gesperrte gewinnt) */
+const MAIN={
+  notice:['#nBtns button'],xport:['#xCopy'],pause:['#resume'],end:['#again'],
+  home:['#tPlay'],play:['#lbStart','#lbReady','#pgLobby .seg .on'],online:['#lbCreate','#lbStart','#lbReady'],
+  garage:['#gaSNext'],settings:['#stTabs .tab.on']
+};
+const focusables=root=>[...root.querySelectorAll('button,input[type=range]')].filter(b=>!b.disabled&&b.getClientRects().length>0);
+const keyOf=screen=>screen==='menu'?'menu:'+menuPage():screen;
+const mainList=screen=>MAIN[screen==='menu'?menuPage():screen]||[];
 
 /* Nächstes Element in Richtung dir (Mittelpunkte; Abweichung quer zählt stärker) */
 export function nearest(dir,cur,list){
@@ -36,21 +45,45 @@ export function nearest(dir,cur,list){
   return best;
 }
 function setFocus(el){if(el)try{el.focus();}catch(e){}}
+function defaultFocus(screen,list){
+  for(const sel of mainList(screen)){
+    const e=rootOf(screen).querySelector(sel);
+    if(e&&!e.disabled&&list.includes(e))return e;
+  }
+  return list[0]||null;
+}
+/* Von außen (lobby.js, nach einem Seitenwechsel): Hauptelement der offenen Seite fokussieren */
+export function focusMain(){
+  const screen=menuScreen();if(screen!=='menu')return;
+  const root=rootOf(screen);if(!root)return;
+  setFocus(defaultFocus(screen,focusables(root)));
+}
 
 function step(dir,root,cur){
   const horiz=dir==='left'||dir==='right';
   /* Segment-Umschalter: links/rechts wechselt den Wert (am Rand bleibt es stehen) */
   const seg=cur.closest('.seg');
-  if(seg&&horiz){const kids=[...seg.children],i=kids.indexOf(cur)+(dir==='left'?-1:1);if(kids[i]){setFocus(kids[i]);kids[i].click();}return;}
-  /* Garage und Lobby: links/rechts in der Fahrer- bzw. Auto-Zeile schaltet weiter, hoch/runter wechselt die Zeile */
+  if(seg&&horiz){const kids=[...seg.children].filter(b=>!b.disabled),i=kids.indexOf(cur)+(dir==='left'?-1:1);if(kids[i]){setFocus(kids[i]);kids[i].click();}return;}
+  /* Schieberegler: links/rechts ändert den Wert um einen Schritt */
+  if(cur.type==='range'&&horiz){if(dir==='left')cur.stepDown();else cur.stepUp();cur.dispatchEvent(new Event('input',{bubbles:true}));return;}
+  /* Schalter: links = aus, rechts = an */
+  if(cur.getAttribute&&cur.getAttribute('role')==='switch'&&horiz){const on=cur.getAttribute('aria-checked')==='true';if(on===(dir==='left'))cur.click();return;}
+  /* Fahrer- und Auto-Zeile (Garage): links/rechts schaltet weiter, hoch/runter wechselt die Zeile */
   const row=cur.closest('.gsel');
   if(row&&horiz){const a=row.querySelectorAll('.arrow');const b=dir==='left'?a[0]:a[a.length-1];if(b)b.click();return;}
+  /* Reiter: links/rechts wechselt den Reiter */
+  if(cur.classList.contains('tab')&&horiz){tabStep(dir==='left'?-1:1);return;}
   setFocus(nearest(dir,cur,focusables(root)));
 }
+function tabStep(n){
+  const tabs=[...document.querySelectorAll('#stTabs .tab')],i=tabs.findIndex(t=>t.classList.contains('on')),t=tabs[i+n];
+  if(t){t.click();if(document.activeElement&&document.activeElement.classList.contains('tab'))setFocus(t);}
+}
 function back(screen){
-  if(screen==='notice'||screen==='help'||screen==='xport')closeExport();
-  else if(screen==='garage'||screen==='end')backToLobby();
+  if(screen==='notice'||screen==='xport')closeExport();
+  else if(screen==='end')backToLobby();
   else if(screen==='pause')togglePause();
+  else if(screen==='menu')menuBack();
 }
 const clickIf=el=>{if(el&&!el.disabled)el.click();};
 
@@ -63,29 +96,51 @@ export function menuUpdate(c,now,padMode,fresh){
     if(screen&&down[i]&&!prev[i])swallowed[i]=true;
   }
   const edge=i=>down[i]&&!prev[i];
+  const key=screen?keyOf(screen):null;
   if(screen&&padMode){
-    const root=$('#'+screen),list=focusables(root);
+    const root=rootOf(screen),list=focusables(root);
     const act=document.activeElement;
-    const needFocus=screen!==lastScreen||!list.includes(act);
-    if(needFocus){const d=root.querySelector(sel[screen]);setFocus(d&&!d.disabled&&list.includes(d)?d:list[0]);}
+    const needFocus=key!==lastKey||!list.includes(act);
+    if(needFocus){setFocus(defaultFocus(screen,list));}
     else if(!fresh){
       const cur=act,dir=repeat(navDir(c),now);
       if(dir)step(dir,root,cur);
       else if(edge(PAD.A))cur.click();
       else if(edge(PAD.B))back(screen);
-      else if(screen==='garage'){
-        if(edge(PAD.X))clickIf($('#gSelect'));
-        else if(edge(PAD.LB))$('#dPrev').click();
-        else if(edge(PAD.RB))$('#dNext').click();
-      }
       else if(screen==='menu'){
-        /* Lobby: LB/RB wechseln den Fahrer, Y startet (Host) bzw. meldet bereit (alle anderen) */
-        if(edge(PAD.LB))clickIf($('#lbDPrev'));
-        else if(edge(PAD.RB))clickIf($('#lbDNext'));
-        else if(edge(PAD.Y))clickIf($('#lbStart').classList.contains('hidden')?$('#lbReady'):$('#lbStart'));
+        const pg=menuPage();
+        if(pg==='garage'){
+          if(edge(PAD.LB))clickIf($('#gaDPrev'));else if(edge(PAD.RB))clickIf($('#gaDNext'));
+        }else if(pg==='settings'){
+          if(edge(PAD.LB))tabStep(-1);else if(edge(PAD.RB))tabStep(1);
+        }else if(pg==='play'||pg==='online'){
+          /* Lobby: Y startet (Host) bzw. meldet bereit (alle anderen) */
+          if(edge(PAD.Y)){const s=$('#lbStart');clickIf(s&&!s.classList.contains('hidden')?s:$('#lbReady'));}
+        }
       }
     }
   }else repeat(null,now);
-  lastScreen=screen;
+  lastKey=key;
   for(let i=0;i<down.length;i++)prev[i]=down[i];
 }
+
+/* ---------- Tastatur: Pfeile bewegen den Fokus, Esc geht eine Seite zurück (Enter/Leertaste drückt den Knopf ohnehin) ---------- */
+const ARROW={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
+if(typeof addEventListener==='function')addEventListener('keydown',e=>{
+  if(e.isTrusted===false||e.altKey||e.ctrlKey||e.metaKey)return;
+  const screen=menuScreen();if(!screen)return;
+  const t=e.target,typing=t&&t.closest&&t.closest('textarea,input:not([type=range])');
+  if(e.code==='Escape'){
+    /* Dialog offen: die Esc-Behandlung in input.js schließt ihn. Sonst in der Menü-Oberfläche eine Seite zurück */
+    if(screen!=='menu'||exportOpen())return;
+    if(typing){t.blur();return;}
+    menuBack();return;
+  }
+  const dir=ARROW[e.code];if(!dir||typing)return;
+  /* Spiel läuft hinter dem Pause-Menü nicht: Pfeile gehören dann dem Menü */
+  const root=rootOf(screen),list=focusables(root),cur=document.activeElement;
+  if(!list.length)return;
+  e.preventDefault();
+  if(!list.includes(cur)){setFocus(defaultFocus(screen,list));return;}
+  step(dir,root,cur);
+},true);
