@@ -12,6 +12,9 @@ export function curve(pts,x){
   for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const t=(x-pts[i-1][0])/(pts[i][0]-pts[i-1][0]);return pts[i-1][1]+t*(pts[i][1]-pts[i-1][1]);}
   return pts[pts.length-1][1];
 }
+/* Einstellungen, die die Physik braucht, aber nicht selbst aus settings.js lesen darf (Determinismus): settings.js setzt sie, physics.js liest nur hier.
+   autoUpright = Wert des lokalen Spielers; Bots und fremde Spieler (Host) bekommen immer an. Pro Auto überschreibt c.autoUpright (true/false) den Wert. */
+export const PREFS={autoUpright:true};
 export const H={
   /* ---- Gas, Bremse, Boost ---- */
   /* Beschleunigung bei v=0 · 1600 uu/s² · RS THROTTLE_TORQUE_AMOUNT/Masse; wirkt mit DRIVE */
@@ -75,6 +78,16 @@ export const H={
   /* ---- Luftsteuerung ---- */
   /* Drehmoment Pitch/Yaw/Roll 130/95/400, Dämpfung 30/20/50, Skalierung 0,0958738 (-> 12,46 / 9,11 / 38,34 rad/s²), Höchst-Winkeltempo 5,5 rad/s */
   AIR_TORQUE:RL.AIR_TORQUE,AIR_DAMPING:RL.AIR_DAMPING,AIR_SCALE:RL.AIR_TORQUE_SCALE,MAX_ANG:RL.CAR_MAX_ANG_SPEED,
+
+  /* ---- Dach/Seite/Körperkontakt (EIGENE Näherung: RocketSim hat echte Starrkörper-Reibung und Federung, wir haben einen Punkt) ---- */
+  /* Berührt die Hitbox die Arena ohne Räder, bremst die Reibung die Drehung: Winkeltempo klingt mit exp(-8/s) ab; Luftsteuerung/Flip-Moment wirken nur zu 25 % (Rollen auf dem Dach geht,
+     endloses Drehen nicht: Dauertempo ≈ 0,3 rad/s bei Gier, ≈ 1,2 rad/s bei Roll). Aufprall der Karosserie ohne Rückprall (RS CARWORLD 0,3, bei uns 0: RS dämpft über Federung und Rad-Reibung) */
+  CONTACT_ANG_DAMP:8,CONTACT_AIR_SCALE:.25,BODY_E:0,
+  /* Landung zählt auch bei bis zu ~70° Schräglage (Auto-Oben · Fläche >= 0,35), wenn das Auto ohne Rad-Strahlen bis dahin gekippt ist */
+  LAND_TILT:.35,
+  /* Automatisch aufrichten (Einstellung autoUpright): liegt das Auto UPRIGHT_WAIT s mit Körperkontakt, ohne Radkontakt und langsamer als UPRIGHT_SPEED an der Fläche,
+     dreht es sich in UPRIGHT_TIME s an die Flächen-Normale (wie vor 0.7.0 die Landung) */
+  UPRIGHT_WAIT:1,UPRIGHT_TIME:.3,UPRIGHT_SPEED:500*UU,
 
   /* ---- Rempler und Demo ---- */
   BUMP_COOLDOWN:RL.BUMP_COOLDOWN,BUMP_FRONT:RL.BUMP_MIN_FORWARD_DIST*UU,
