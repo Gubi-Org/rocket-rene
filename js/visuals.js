@@ -9,6 +9,7 @@ import {ring} from './world.js';
 import {tags} from './carmodel.js';
 import {emitPart,updParts} from './fx.js';
 import {updEmote} from './emotes.js';
+import {followShadow} from './render.js';
 
 /* ---------- Grafik pro Frame ---------- */
 let clock=0;
@@ -47,6 +48,8 @@ export function visuals(dt){
   const hv=Math.hypot(ball.vel.x,ball.vel.z);if(hv>.1){tv.set(ball.vel.z,0,-ball.vel.x).normalize();ball.mesh.rotateOnWorldAxis(tv,hv/R*dt);}
   if(G.ballActive&&ball.vel.length()>36)emitPart(ball.pos,V(),.3,2,.2,0xbfe0ff,.35,true);
   ring.visible=G.ballActive&&G.state!=='garage';ring.position.set(ball.pos.x,.05,ball.pos.z);const rs=1+Math.min(ball.pos.y/14,1)*.6;ring.scale.set(rs,rs,1);ring.material.opacity=.4-Math.min(ball.pos.y/36,.25);
-  for(const p of pads){if(p.t>0)p.t-=dt;p.orb.visible=p.t<=0;if(p.big){p.orb.position.y=1.5+Math.sin(clock*2+p.x)*.2;p.orb.rotation.y+=dt;}}
+  for(const p of pads){if(p.t>0)p.t-=dt;p.orb.visible=p.t<=0;if(p.big){p.orb.position.y=p.orb.userData.y0+Math.sin(clock*2+p.x)*.3;p.orb.rotation.y+=dt;}}
+  /* Schattenkamera folgt dem Spielgeschehen (Arena ist groß): zwischen Spieler und Ball */
+  followShadow(rene.pos.x*.6+ball.pos.x*.4,rene.pos.z*.6+ball.pos.z*.4);
   updParts(dt);
 }

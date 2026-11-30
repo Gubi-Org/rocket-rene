@@ -2,7 +2,8 @@
    Zwei Autos + Ball wie beim Anstoß, ~10 s Spielzeit mit festen Eingaben.
    Prüft: keine NaN, alles bleibt in der Arena, Ereignisse (jump, hit, pad, demo, ballInGoal) kommen an. */
 import assert from 'node:assert/strict';
-import {DT,R,CARH,B} from '../js/config/constants.js';
+import {DT,R,CARH,A,H,GZ1,GOALZ} from '../js/config/constants.js';
+import {KICK_BLUE} from '../js/config/kickoff.js';
 import {sdf} from '../js/sdf.js';
 import {on} from '../js/events.js';
 import {G} from '../js/state.js';
@@ -42,12 +43,12 @@ function check(label,i){
     for(const v of [c.pos.x,c.pos.y,c.pos.z,c.vel.x,c.vel.y,c.vel.z,c.q.x,c.q.y,c.q.z,c.q.w,c.boost])
       assert.ok(Number.isFinite(v),`${label}: NaN bei Auto ${c.team}, Schritt ${i}`);
     if(c.dead<=0)assert.ok(sdf(c.pos.x,c.pos.y,c.pos.z)>0,`${label}: Auto ${c.team} außerhalb (sdf<=0), Schritt ${i}`);
-    assert.ok(Math.abs(c.pos.x)<100&&Math.abs(c.pos.z)<120&&c.pos.y>-1&&c.pos.y<60,`${label}: Auto ${c.team} weit draußen, Schritt ${i}`);
+    assert.ok(Math.abs(c.pos.x)<A+5&&Math.abs(c.pos.z)<GZ1+5&&c.pos.y>-1&&c.pos.y<H+5,`${label}: Auto ${c.team} weit draußen, Schritt ${i}`);
   }
   for(const v of [ball.pos.x,ball.pos.y,ball.pos.z,ball.vel.x,ball.vel.y,ball.vel.z])
     assert.ok(Number.isFinite(v),`${label}: NaN beim Ball, Schritt ${i}`);
   assert.ok(sdf(ball.pos.x,ball.pos.y,ball.pos.z)>0,`${label}: Ball außerhalb (sdf<=0), Schritt ${i}`);
-  assert.ok(Math.abs(ball.pos.x)<100&&Math.abs(ball.pos.z)<120&&ball.pos.y>-1&&ball.pos.y<60,`${label}: Ball weit draußen, Schritt ${i}`);
+  assert.ok(Math.abs(ball.pos.x)<A+5&&Math.abs(ball.pos.z)<GZ1+5&&ball.pos.y>-1&&ball.pos.y<H+5,`${label}: Ball weit draußen, Schritt ${i}`);
 }
 
 function run(label,setup,seconds,extra){
@@ -68,10 +69,12 @@ function run(label,setup,seconds,extra){
 }
 
 // 1) Anstoß: 10 s, Rene und Julius fahren auf den Ball zu
-run('anstoss',()=>{place(rene,0,-64);place(julius,0,64);},10);
+/* Anstoß-Plätze aus config/kickoff.js: Blau Platz i, Orange punktgespiegelt */
+const kick=(i)=>{const s=KICK_BLUE[i];place(rene,s.x,s.z,s.yaw);place(julius,-s.x,-s.z,s.yaw+Math.PI);};
+run('anstoss',()=>kick(4),10);
 
 // 2) Seitlicher Anstoß mit Wandfahrt
-run('seite',()=>{place(rene,-24,-54);place(julius,24,54);},10);
+run('seite',()=>kick(0),10);
 
 // 3) Frontal mit Boost, damit es eine Demo gibt (Tempo über SUPER)
 run('frontal',()=>{place(rene,0,-40,0);place(julius,0,40,Math.PI);},5,()=>{
@@ -79,7 +82,7 @@ run('frontal',()=>{place(rene,0,-40,0);place(julius,0,40,Math.PI);},5,()=>{
 });
 
 // 4) Ball ins Tor schieben: ballInGoal muss kommen
-run('tor',()=>{place(rene,-30,-20);place(julius,30,20);ball.pos.set(0,3,B+R-1);ball.vel.set(0,0,25);},1);
+run('tor',()=>{place(rene,-30,-20);place(julius,30,20);ball.pos.set(0,3,GOALZ-2);ball.vel.set(0,0,25);},1);
 
 assert.ok(ev.jump>=2,`zu wenige jump-Ereignisse: ${ev.jump}`);
 assert.ok(ev.hit>=1,`kein hit-Ereignis: ${ev.hit}`);

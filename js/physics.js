@@ -1,6 +1,8 @@
 /* Physik: kein DOM, keine Sounds/Partikel/UI. Ereignisse laufen synchron über den Event-Bus (events.js):
    jump(c), hit(c,punkt,tempo), pad(c,pad), demo(opfer,killer), ballInGoal(team) */
-import {B,GW,R,CARH,HX,HY,HZ,BOOSTSPD,SUPER,GRAV,BGRAV,FLIP,DT} from './config/constants.js';
+import {GW,GOALZ,UU,R,CARH,HX,HY,HZ,BOOSTSPD,SUPER,GRAV,BGRAV,FLIP,DT} from './config/constants.js';
+import {PAD_CYL_HEIGHT,BOOST_SPAWN} from './config/rl.js';
+import {RESPAWN_SPOTS_BLUE,RESPAWN_SPOTS_ORANGE} from './config/kickoff.js';
 import {UP,clamp} from './util.js';
 import {sdf,normalAt} from './sdf.js';
 import {tq,tq2,tv,tv2,tv3,tA,tB,tC,tD,tN,fwd,upOf} from './scratch.js';
@@ -83,7 +85,7 @@ export function updateBall(dt){
   for(let k=0;k<2;k++){const s=sdf(p.x,p.y,p.z);if(s>=R)break;normalAt(p,tN);p.addScaledVector(tN,R-s);const vn=v.dot(tN);
     if(vn<0){v.addScaledVector(tN,-vn*(vn<-2?1.62:1));const vt=tv.copy(v).addScaledVector(tN,-v.dot(tN));v.addScaledVector(vt,-.015);}
     if(tN.y>.7){const f=Math.exp(-.45*dt);v.x*=f;v.z*=f;}}
-  if(Math.abs(p.z)>B+R&&Math.abs(p.x)<GW)emit('ballInGoal',p.z>0?0:1); // Menü: resetKick, Spiel: scored (Handler in wiring.js)
+  if(Math.abs(p.z)>GOALZ&&Math.abs(p.x)<GW)emit('ballInGoal',p.z>0?0:1); // Tor: Ball-Mittelpunkt hinter der Torlinie (RL 5124,25 uu). Menü: resetKick, Spiel: scored (Handler in wiring.js)
 }
 export function carBall(c){
   tA.copy(ball.pos).sub(c.pos).applyQuaternion(tq2.copy(c.q).invert());
@@ -115,13 +117,16 @@ export function demo(victim,killer){
   victim.dead=H.DEMO_RESPAWN;victim.deathPos.copy(victim.pos);killer.demos++;
   emit('demo',victim,killer); // Explosion, Sound, Wackeln, Chat, Schulterzucken
 }
-export function place(c,x,z,yaw){c.pos.set(x,CARH,z);c.vel.set(0,0,0);c.q.setFromAxisAngle(UP,yaw===undefined?Math.atan2(-x,-z):yaw);c.vq.copy(c.q);c.n.set(0,1,0);c.onSurf=true;c.flipT=0;c.ang.set(0,0,0);c.boost=33;c.dead=0;c.ai.js=0;c.ai.t=0;c.stickCd=0;}
-export function respawn(c){const s=c.team?1:-1;place(c,0,s*(B-12),c.team?Math.PI:0);}
+export function place(c,x,z,yaw){c.pos.set(x,CARH,z);c.vel.set(0,0,0);c.q.setFromAxisAngle(UP,yaw===undefined?Math.atan2(-x,-z):yaw);c.vq.copy(c.q);c.n.set(0,1,0);c.onSurf=true;c.flipT=0;c.ang.set(0,0,0);c.boost=BOOST_SPAWN;c.dead=0;c.ai.js=0;c.ai.t=0;c.stickCd=0;}
+/* Respawn nach Demo an einem der 4 RL-Plätze (rl.js). RL würfelt; hier reihum, damit die Physik deterministisch bleibt (Online) */
+const RESPAWN_ORDER=[1,2,0,3];
+export function respawn(c){const s=(c.team?RESPAWN_SPOTS_ORANGE:RESPAWN_SPOTS_BLUE)[RESPAWN_ORDER[(c.respawns|0)%4]];c.respawns=(c.respawns|0)+1;place(c,s.x,s.z,s.yaw);}
+const PAD_H=PAD_CYL_HEIGHT*UU;
 export function step(dt){
   for(const c of cars){
     if(c.dead>0){c.dead-=dt;c.input.jumpPressed=false;if(c.dead<=0)respawn(c);continue;}
     updateCar(c,dt);c.hitCd-=dt;c.input.jumpPressed=false;
-    if(c.pos.y<3)for(const p of pads){if(p.t>0||c.boost>=100)continue;if(Math.hypot(c.pos.x-p.x,c.pos.z-p.z)<(p.big?2.8:2)){c.boost=Math.min(100,c.boost+(p.big?100:12));p.t=p.big?10:4;emit('pad',c,p);}}
+    for(const p of pads){if(p.t>0||c.boost>=100)continue;if(Math.abs(c.pos.y-p.y)<PAD_H&&Math.hypot(c.pos.x-p.x,c.pos.z-p.z)<p.r){c.boost=Math.min(100,c.boost+p.amount);p.t=p.cooldown;emit('pad',c,p);}} // Zylinder um das Pad wie RocketSim (Radius/Höhe in rl.js)
   }
   carCar(rene,julius);
   if(G.ballActive){updateBall(dt);for(const c of cars)if(c.dead<=0&&G.ballActive)carBall(c);}

@@ -15,12 +15,14 @@ export function buildBall(){
   ring.rotation.x=-Math.PI/2;scene.add(ring);
 }
 
-/* ---------- Boost-Pads (Meshes; die Daten liegen in pads.js) ---------- */
+/* ---------- Boost-Pads (Meshes; die Daten liegen in pads.js) ----------
+   Größen hängen am Aufnahme-Radius r (RL: 208 / 144 uu): Sockel 0,8 r, Leuchtkörper passend dazu */
 export function buildPads(){
   const bm=mat(0x1b2233,{roughness:.6});
-  initPadData((x,z,isBig)=>{
-    addMesh(scene,new THREE.CylinderGeometry(isBig?1.9:1.05,isBig?2.1:1.15,.12,24),bm,x,.06,z);
+  initPadData((x,z,isBig,r)=>{
+    addMesh(scene,new THREE.CylinderGeometry(r*.8,r*.88,.12,isBig?32:24),bm,x,.06,z);
     const gm=new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff8a1a,emissiveIntensity:.8});
-    const orb=isBig?addMesh(scene,new THREE.SphereGeometry(.95,20,14),gm,x,1.5,z):addMesh(scene,new THREE.CylinderGeometry(.65,.65,.14,20),gm,x,.14,z);
+    const orb=isBig?addMesh(scene,new THREE.SphereGeometry(r*.3,20,14),gm,x,r*.62,z):addMesh(scene,new THREE.CylinderGeometry(r*.5,r*.5,.14,20),gm,x,.14,z);
+    orb.userData.y0=orb.position.y;
     return orb;});
 }

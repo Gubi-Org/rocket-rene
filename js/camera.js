@@ -1,4 +1,4 @@
-import {SUPER} from './config/constants.js';
+import {SUPER,A,B,H} from './config/constants.js';
 import {V,rnd} from './util.js';
 import {tv,tv3,tD,fwd} from './scratch.js';
 import {sdf,normalAt} from './sdf.js';
@@ -11,7 +11,7 @@ import {camera} from './render.js';
 const camPos=V(0,30,-110),camLook=V(),camFw=V(0,0,1),camUp=V(0,1,0);
 export function camConfine(p){for(let i=0;i<3;i++){const s=sdf(p.x,p.y,p.z);if(s>=1.5)break;normalAt(p,tD);p.addScaledVector(tD,1.5-s);}}
 export function updCam(dt){
-  if(G.state==='menu'){G.menuT+=dt;camera.up.set(0,1,0);camera.position.set(Math.sin(G.menuT*.07)*80,40,Math.cos(G.menuT*.07)*110);camera.lookAt(ball.pos.x*.4,2,ball.pos.z*.4);camera.fov=58;camera.updateProjectionMatrix();G.camSnap=true;return;}
+  if(G.state==='menu'){G.menuT+=dt;camera.up.set(0,1,0);camera.position.set(Math.sin(G.menuT*.07)*A*1.33,H*1.18,Math.cos(G.menuT*.07)*B*1.34);camera.lookAt(ball.pos.x*.4,3.5,ball.pos.z*.4);camera.fov=58;camera.updateProjectionMatrix();G.camSnap=true;return;}
   if(G.state==='garage'){G.menuT+=dt;camera.up.set(0,1,0);const a=G.menuT*.35;camera.position.set(Math.sin(a)*8.5,3.6,Math.cos(a)*8.5);camera.lookAt(0,.7,0);camera.fov=50;camera.updateProjectionMatrix();G.camSnap=true;return;}
   const c=rene,p=c.dead>0?c.deathPos:c.pos;
   const wantUp=tv3.set(0,1,0);

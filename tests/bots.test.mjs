@@ -11,17 +11,19 @@ const SEEDS=[1,2,3],MINUTEN=3,FPS=60;
 async function load(root){
   const im=p=>import(pathToFileURL(path.join(root,'js',p)).href);
   const [C,S,Car,Ball,Pads,P,U,E,Bot]=await Promise.all([im('config/constants.js'),im('state.js'),im('car.js'),im('ball.js'),im('pads.js'),im('physics.js'),im('util.js'),im('events.js'),im('bot.js')]);
+  const Kick=await im('config/kickoff.js').catch(()=>null); // alter Stand hat keine kickoff.js
   Pads.initPadData(()=>({position:U.V()}));
-  const M={C,G:S.G,rene:Car.rene,julius:Car.julius,cars:Car.cars,ball:Ball.ball,pads:Pads.pads,P,bot:Bot.bot,sprung:0,tore:[0,0]};
+  const M={C,Kick,G:S.G,rene:Car.rene,julius:Car.julius,cars:Car.cars,ball:Ball.ball,pads:Pads.pads,P,bot:Bot.bot,sprung:0,tore:[0,0]};
   E.on('jump',()=>M.sprung++);
   E.on('ballInGoal',t=>{M.tore[t]++;kickoff(M);}); // t = Team, das trifft (0 = René, Ball bei +z)
   return M;
 }
-const KICK=[[0,-64],[-24,-54],[24,-54],[-10,-68],[10,-68]];
+const KICK=[[0,-64],[-24,-54],[24,-54],[-10,-68],[10,-68]]; // alter Stand (kleine Arena)
 function kickoff(M){
   const {ball,G,P,C,rene,julius,pads}=M;
   ball.pos.set(0,C.R,0);ball.vel.set(0,0,0);G.ballActive=true;G.kickoff=true;
-  const k=KICK[Math.floor(Math.random()*KICK.length)];P.place(rene,k[0],k[1]);P.place(julius,-k[0],-k[1]);
+  if(M.Kick){const k=M.Kick.kickoffSpots(1);P.place(rene,k.blue[0].x,k.blue[0].z,k.blue[0].yaw);P.place(julius,k.orange[0].x,k.orange[0].z,k.orange[0].yaw);}
+  else{const k=KICK[Math.floor(Math.random()*KICK.length)];P.place(rene,k[0],k[1]);P.place(julius,-k[0],-k[1]);}
   for(const p of pads)p.t=0;
 }
 function spiel(M,seed){

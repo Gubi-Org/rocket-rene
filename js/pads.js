@@ -1,11 +1,16 @@
-import {A,B} from './config/constants.js';
+import {UU} from './config/constants.js';
+import {PAD_BIG,PAD_SMALL,PADS_BIG,PADS_SMALL} from './config/rl.js';
 
-/* ---------- Boost-Pads (Daten; die Meshes baut world.js über orbFactory) ---------- */
+/* ---------- Boost-Pads (Daten; die Meshes baut world.js über orbFactory) ----------
+   Positionen, Boost-Menge, Pause und Aufnahme-Zylinder aus rl.js (RocketSim RLConst): x, z in Spiel-Einheiten, y = Pad-Höhe, r = Aufnahme-Radius */
 export const pads=[];
 export function initPadData(orbFactory){
-  const big=[[A-10,0],[-(A-10),0],[A-16,B-18],[-(A-16),B-18],[A-16,-(B-18)],[-(A-16),-(B-18)]];
-  const small=[[0,-(B-18)],[0,B-18],[0,-34],[0,34],[-20,-52],[20,-52],[-20,52],[20,52],[-34,-20],[34,-20],[-34,20],[34,20],[-17,0],[17,0],[-38,-60],[38,-60],[-38,60],[38,60]];
-  for(const [x,z,isBig] of [...big.map(p=>[...p,true]),...small.map(p=>[...p,false])]){
-    const orb=orbFactory?orbFactory(x,z,isBig):null;
-    pads.push({x,z,big:isBig,t:0,orb});}
+  pads.length=0;
+  for(const [list,big] of [[PADS_BIG,true],[PADS_SMALL,false]]){
+    const t=big?PAD_BIG:PAD_SMALL;
+    for(const [px,py] of list){
+      const x=px*UU,z=py*UU;
+      const orb=orbFactory?orbFactory(x,z,big,t.radius*UU):null;
+      pads.push({x,z,y:t.z*UU,big,r:t.radius*UU,amount:t.amount,cooldown:t.cooldown,t:0,orb});}
+  }
 }

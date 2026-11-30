@@ -1,4 +1,7 @@
 import {A,B,R} from './config/constants.js';
+
+/* Arena-Bezug: LS = Faktor der Arena gegenüber der alten (B war 82). Entfernungen, die sich auf die Feldgröße beziehen, skalieren mit; Auto-/Ball-Werte (Dodge-Abstand, Tempo) nicht */
+const LS=B/82;
 import {V,clamp} from './util.js';
 import {tq2,tA,tB} from './scratch.js';
 import {G} from './state.js';
@@ -17,8 +20,8 @@ export function bot(c,dt,lvl){
     const tg=V(0,0,atk*B).sub(pb).normalize();
     const ahead=(pb.z-c.pos.z)*atk>-2;
     if(G.kickoff){ai.tgt.copy(ball.pos).setY(0);ai.boost=true;}
-    else if(ahead){ai.tgt.copy(pb).addScaledVector(tg,-clamp(dist*.3,0,9));ai.boost=dist>22&&Math.random()<sk.boost;}
-    else{const own=-atk*B;ai.tgt.set(clamp(pb.x*.35+(c.pos.x>pb.x?12:-12),-A+10,A-10),0,own*.84);ai.boost=Math.abs(c.pos.z-own*.84)>40&&Math.random()<sk.boost;}
+    else if(ahead){ai.tgt.copy(pb).addScaledVector(tg,-clamp(dist*.3,0,9));ai.boost=dist>22*LS&&Math.random()<sk.boost;}
+    else{const own=-atk*B;ai.tgt.set(clamp(pb.x*.35+(c.pos.x>pb.x?12:-12)*LS,-A+10,A-10),0,own*.84);ai.boost=Math.abs(c.pos.z-own*.84)>40*LS&&Math.random()<sk.boost;}
     if(ball.vel.z*-atk>18&&ball.pos.z*-atk>0&&Math.random()<sk.boost)ai.boost=true;
     ai.dodgeOk=Math.random()<sk.dodge;
   }

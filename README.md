@@ -22,6 +22,14 @@ https://gubi-org.github.io/rocket-rene/
 
 **Touch (iPad):** Mit dem linken Daumen irgendwo links auflegen und ziehen. Nach oben, links oder rechts gibt Gas und lenkt, nach unten fährt René rückwärts. Ein Tipp springt, zweimal tippen ist Doppelsprung. Boost gedrückt halten, Drift halten. Am besten das iPad quer halten.
 
+## Maßstab
+
+Ball, Arena und Boost-Pads stehen im Größenverhältnis von Rocket League. Es gibt einen Umrechnungsfaktor `UU = 2,6 / 91,25` (in `js/config/constants.js`): Der Ballradius von 91,25 Unreal Units (uu) ist 2,6 Spiel-Einheiten, also ist 1 Spiel-Einheit = 91,25 / 2,6 ≈ 35,1 uu ≈ 35 cm. Alle Rohwerte in uu stehen in `js/config/rl.js`, die Spielwerte werden daraus abgeleitet.
+
+Quellen (nur öffentliche Zahlen, nichts aus Spieldateien): RocketSim `RLConst.h` (MIT-Lizenz), RLBot-Wiki "Useful game values", rlgym "game values". Das betrifft Arena (4096 / 5120 / 2048 uu), Tore, Boost-Pads (6 große, 28 kleine), Anstoß- und Respawn-Plätze.
+
+Eine Näherung: Die echten Kollisionsformen der Arena sind nicht öffentlich. Die Ecken sind 45°-Schrägen mit 1152 uu Katheten, die Rampen am Boden und an der Decke haben 256 uu Höhe und sind Viertelkreise, und die Kanten zwischen Wand und Schräge sind mit 300 uu gerundet. Das ist ein eigener Entwurf, kein Abbild der echten Maße.
+
 ## Lokal starten
 
 Im Projektordner einen einfachen Server starten:
