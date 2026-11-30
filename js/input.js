@@ -3,15 +3,27 @@ import {$} from './util.js';
 import {G} from './state.js';
 import {rene} from './car.js';
 import {toggleMute} from './audio.js';
-import {chat,hintEl,exportOpen,closeExport} from './ui.js';
+import {chat,hintEl,exportOpen,closeExport,toast} from './ui.js';
 import {driverById} from './config/drivers.js';
 import {playEmote} from './emotes.js';
 import {toMenu,togglePause} from './match.js';
+import {PAD,pickPad,listPads,markPadUsed,forgetPad,readPad,rumble} from './gamepad.js';
+import {menuUpdate,swallowed} from './menunav.js';
+import {getSetting} from './settings.js';
 
 /* ---------- Eingabe ---------- */
 export const touchEl=$('#touch');
 const keys={};let mouseIgn=0,mouseL=false,mouseR=false,jumpQueued=false,prevJump=false,prevCam=false,prevStart=false;const prevPad=[false,false,false,false];
 export const touch={active:false,x:0,y:0,jump:false,boost:false,slide:false,cam:false};
+/* Controller zuletzt benutzt: Fokus-Rahmen in den Menüs, Touch-Knöpfe weg (body.padmode). Berührung, Maus-Klick oder Taste schaltet zurück. */
+let padMode=false,padKnown=false,curPad=null;
+function setPadMode(on){
+  if(on===padMode)return;padMode=on;document.body.classList.toggle('padmode',on);
+  if(on){closeChatMenu();touch.active=false;touch.x=touch.y=0;releaseTouchButtons();}
+}
+function padFound(){if(padKnown)return;padKnown=true;toast('Controller verbunden');}
+/* Vibration: stärkeabhängig, nur mit Aktuator und eingeschalteter Einstellung; sonst still nichts */
+export function rumbleNow(strength,ms){if(!getSetting('vibration')||!curPad)return false;return rumble(curPad,strength,ms);}
 /* Quick Chat: Texte und Animationen kommen vom gewählten Fahrer (config/drivers.js). i = 0..3 */
 const CHAT_STATES=['play','goal','countdown'];
 export function sendQuick(i){
@@ -45,6 +57,13 @@ export function initInput(){
     if(qi>=0)sendQuick(qi);
   });
   addEventListener('keyup',e=>{keys[e.code]=false;});
+  addEventListener('keydown',e=>{if(e.isTrusted!==false)setPadMode(false);},true);
+  addEventListener('pointerdown',()=>setPadMode(false),true);
+  addEventListener('gamepadconnected',e=>{if(e.gamepad)padFound();});
+  addEventListener('gamepaddisconnected',e=>{
+    if(e.gamepad)forgetPad(e.gamepad.index);
+    if(!listPads().length){padKnown=false;curPad=null;setPadMode(false);toast('Controller getrennt');}
+  });
   addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseL=mouseR=false;mouseIgn=0;jumpQueued=false;releaseTouchButtons();});
   /* Maus: Zustand immer aus e.buttons (Bit 1 links, Bit 2 rechts) holen, damit Chords (links+rechts) nicht hängen bleiben.
      Klicks auf Knöpfe/Menüs/Textfelder zählen nicht als Boost/Sprung, auch nicht, wenn die Maus danach mit gedrückter Taste bewegt wird. */
@@ -92,14 +111,18 @@ export function pollInput(){
   let thr=(k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0),st=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0),pitch=thr;
   let jump=mouseR||!!k.KeyJ||touch.jump,boost=mouseL||!!k.KeyK||touch.boost,slide=!!(k.ShiftLeft||k.ShiftRight)||touch.slide,roll=(k.KeyE?1:0)-(k.KeyQ?1:0),cam=!!k.Space||touch.cam;
   if(touch.active){const m=Math.hypot(touch.x,touch.y);st=Math.abs(touch.x)>.12?touch.x:0;pitch=-touch.y;thr=m<.2?0:(touch.y>.55?-1:1);}
-  const gps=navigator.getGamepads?navigator.getGamepads():[];let gp=null;for(const g of gps)if(g){gp=g;break;}
-  if(gp){const ax=v=>Math.abs(v||0)>.15?v:0,b=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),bv=i=>gp.buttons[i]?gp.buttons[i].value:0;
-    if(ax(gp.axes[0]))st=ax(gp.axes[0]);if(ax(gp.axes[1]))pitch=-ax(gp.axes[1]);const t=bv(7)-bv(6);if(Math.abs(t)>.05)thr=t;
-    jump=jump||b(0);boost=boost||b(1);slide=slide||b(2);cam=cam||b(3);if(b(4))roll=-1;if(b(5))roll=1;
-    if(b(9)&&!prevStart)togglePause();prevStart=b(9);
-    /* Steuerkreuz: hoch/rechts/runter/links = Quick Chat 1/2/3/4 (nur bei neuem Druck) */
-    [12,15,13,14].forEach((bi,i)=>{const d=b(bi);if(d&&!prevPad[i])sendQuick(i);prevPad[i]=d;});}
-  else prevPad.fill(false);
+  /* Controller (Standard-Mapping): defensiv lesen, Menüs zuerst (was ein Menü braucht, zählt nicht im Spiel) */
+  const gp=pickPad(),c=gp?readPad(gp):null;curPad=gp;
+  if(c){padFound();if(c.active){markPadUsed(gp);}}
+  const fresh=!!(c&&c.active&&!padMode);if(fresh)setPadMode(true);
+  menuUpdate(c,performance.now(),padMode,fresh);
+  if(c){const d=i=>c.down[i]&&!swallowed[i];
+    if(c.steer)st=c.steer;if(c.pitch)pitch=c.pitch;if(Math.abs(c.thr)>.05)thr=c.thr;
+    jump=jump||d(PAD.A);boost=boost||d(PAD.B);slide=slide||d(PAD.X);cam=cam||d(PAD.Y);if(d(PAD.LB))roll=-1;if(d(PAD.RB))roll=1;
+    const sp=c.down[PAD.START];if(sp&&!prevStart)togglePause();prevStart=sp;
+    /* Steuerkreuz: hoch/rechts/runter/links = Quick Chat 1/2/3/4 (nur bei neuem Druck). Back/Share (8) ist für das Scoreboard (M4/M5) frei. */
+    [PAD.UP,PAD.RIGHT,PAD.DOWN,PAD.LEFT].forEach((bi,i)=>{const p=d(bi);if(p&&!prevPad[i])sendQuick(i);prevPad[i]=p;});}
+  else{prevPad.fill(false);prevStart=false;}
   if(chatMenuT>0&&(performance.now()>chatMenuT||!CHAT_STATES.includes(G.state))){chatMenuT=0;closeChatMenu();}
   if(G.state==='menu'||G.state==='garage'){jumpQueued=false;return;}
   Object.assign(inp,{throttle:thr,steer:st,pitch,boost,slide,roll,jumpHeld:jump});
