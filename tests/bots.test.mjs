@@ -13,7 +13,7 @@ async function load(root){
   const [C,S,Car,Ball,Pads,P,U,E,Bot]=await Promise.all([im('config/constants.js'),im('state.js'),im('car.js'),im('ball.js'),im('pads.js'),im('physics.js'),im('util.js'),im('events.js'),im('bot.js')]);
   const Kick=await im('config/kickoff.js').catch(()=>null); // alter Stand hat keine kickoff.js
   Pads.initPadData(()=>({position:U.V()}));
-  const M={C,Kick,G:S.G,rene:Car.rene,julius:Car.julius,cars:Car.cars,ball:Ball.ball,pads:Pads.pads,P,bot:Bot.bot,sprung:0,tore:[0,0]};
+  const M={C,Kick,G:S.G,rene:Car.rene,julius:Car.julius,cars:Car.cars,ball:Ball.ball,pads:Pads.pads,P,bot:Bot.bot,roles:Bot.updateRoles||null,sprung:0,tore:[0,0]};
   E.on('jump',()=>M.sprung++);
   E.on('ballInGoal',t=>{M.tore[t]++;kickoff(M);}); // t = Team, das trifft (0 = René, Ball bei +z)
   return M;
@@ -35,6 +35,7 @@ function spiel(M,seed){
   const dt=1/FPS,n=MINUTEN*60*FPS;let acc=0;
   const stuck=[0,0],rev=[0,0],lastRev=[0,0];
   for(let f=0;f<n;f++){
+    if(M.roles)M.roles(cars,dt);
     M.bot(rene,dt,'normal');M.bot(julius,dt,'profi');
     if(P.simulate)P.simulate(dt);else{acc+=dt;while(acc>=M.C.DT){P.step(M.C.DT);acc-=M.C.DT;}}
     for(let k=0;k<2;k++){const c=cars[k];
@@ -50,7 +51,7 @@ function lauf(M,name){
     const r=spiel(M,seed);
 
     zeilen.push(`  Startwert ${seed}: Tore René(normal) ${r.toreRene} : Julius(profi) ${r.toreJulius}, Kontakte ${r.kontakte.join('/')}, Sprünge ${r.sprung}, festgefahren s ${r.festSek.join('/')}, Rückwärts-Befreiungen ${r.rueckwaerts.join('/')}, Demos ${r.demos.join('/')}`);
-    sum.tore+=r.toreRene+r.toreJulius;sum.kontakte+=r.kontakte[0]+r.kontakte[1];sum.sprung+=r.sprung;sum.fest+=r.festSek[0]+r.festSek[1];sum.rueck+=r.rueckwaerts[0]+r.rueckwaerts[1];
+    sum.demos=(sum.demos||0)+r.demos[0]+r.demos[1];sum.tore+=r.toreRene+r.toreJulius;sum.kontakte+=r.kontakte[0]+r.kontakte[1];sum.sprung+=r.sprung;sum.fest+=r.festSek[0]+r.festSek[1];sum.rueck+=r.rueckwaerts[0]+r.rueckwaerts[1];
   }
   console.log(name+` (${SEEDS.length}×${MINUTEN} min)`);console.log(zeilen.join('\n'));console.log('  Summe:',JSON.stringify(sum));
   return sum;
@@ -66,4 +67,6 @@ if(alt){
   assert.ok(neu.kontakte>=alt.kontakte*.6,`Ballkontakte stark gesunken: ${neu.kontakte} vs ${alt.kontakte}`);
   assert.ok(neu.tore>=alt.tore*.5,`Tore stark gesunken: ${neu.tore} vs ${alt.tore}`);
 }
+console.log(`  Sprünge pro Minute (beide Bots): ${(neu.sprung/(SEEDS.length*MINUTEN)).toFixed(1)}, Demos pro Minute: ${((neu.demos||0)/(SEEDS.length*MINUTEN)).toFixed(2)}`);
+assert.ok((neu.demos||0)/(SEEDS.length*MINUTEN)<1,'Bots demolieren zu oft');
 console.log('OK');
