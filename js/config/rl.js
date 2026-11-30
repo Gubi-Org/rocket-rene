@@ -30,11 +30,84 @@ export const BALL_HIT_MAX_REL_SPEED=4600;  // RS BALL_CAR_EXTRA_IMPULSE_MAXDELTA
 export const BALL_HIT_CURVE=[[0,0.65],[500,0.65],[2300,0.55],[4600,0.30]]; // RS BALL_CAR_EXTRA_IMPULSE_FACTOR_CURVE: [Relativtempo uu/s, Faktor], linear
 export const BALL_HIT_MIN_TICKS=2;         // RS: neuer Impuls erst bei tick > letzterTick + 1 (bei 120 Ticks/s)
 
-/* ---------- Auto (Platz für Teil C) ---------- */
-export const CAR_SPAWN_REST_Z=17;          // RS CAR_SPAWN_REST_Z (Auto steht am Boden)
+/* ---------- Auto: Anstoß/Respawn-Zahlen ---------- */
+export const CAR_SPAWN_REST_Z=17;          // RS CAR_SPAWN_REST_Z (Auto steht am Boden, Ursprung = Schwerpunkt 17 uu über der Fahrfläche)
 export const CAR_RESPAWN_Z=36;             // RS CAR_RESPAWN_Z
 export const BOOST_SPAWN=100/3;            // RS BOOST_SPAWN_AMOUNT (33,33)
 export const DEMO_RESPAWN_TIME=3.0;        // RS DEMO_RESPAWN_TIME (s)
+
+/* ---------- Auto: Hitbox Octane (RS CarConfig.cpp, HITBOX_SIZES / HITBOX_OFFSETS) ----------
+   Größe = volle Kantenlängen (vorwärts × seitlich × hoch), Offset relativ zum Auto-Ursprung (Schwerpunkt). Dazu die Räder (RS CarConfig.cpp, Octane):
+   Anbindung vorne (51,25; ±25,90) Radius 12,5, hinten (-33,75; ±29,50) Radius 15; Radstand 85 uu. */
+export const CAR_HB_SIZE=[120.507,86.6994,38.6591];   // L (vorwärts) × W (seitlich) × H (hoch)
+export const CAR_HB_OFFSET=[13.8757,0,20.755];        // vorwärts, seitlich, hoch
+export const CAR_WHEELS=[[51.25,25.9,12.5],[51.25,-25.9,12.5],[-33.75,29.5,15],[-33.75,-29.5,15]]; // [vorwärts, seitlich, Radius]
+export const CAR_WHEELBASE=85;             // RS: 51,25 + 33,75
+
+/* ---------- Auto: Fahren (RS RLConst.h, Car.cpp, btVehicleRL.cpp; rl-werte.md) ---------- */
+export const CAR_GRAVITY=650;              // uu/s² (RS GRAVITY_Z), gilt für Autos wie für den Ball
+export const CAR_MAX_SPEED=2300;           // RS CAR_MAX_SPEED
+export const SUPERSONIC_START=2200;        // RS SUPERSONIC_START_SPEED
+export const SUPERSONIC_MAINTAIN_MIN=2100; // RS SUPERSONIC_MAINTAIN_MIN_SPEED
+export const SUPERSONIC_MAINTAIN_TIME=1.0; // RS SUPERSONIC_MAINTAIN_MAX_TIME (s, im Fenster 2100–2200)
+export const THROTTLE_ACCEL=1600;          // uu/s² bei v=0 (RS THROTTLE_TORQUE_AMOUNT = 180·400, durch Masse 180)
+export const DRIVE_CURVE=[[0,1.0],[1400,0.1],[1410,0.0]];  // RS DRIVE_SPEED_TORQUE_FACTOR_CURVE (|Vorwärtstempo| -> Faktor)
+export const BOOST_ACCEL_GROUND=2975/3;    // uu/s² (RS BOOST_ACCEL_GROUND)
+export const BOOST_ACCEL_AIR=3175/3;       // uu/s² (RS BOOST_ACCEL_AIR, eigener Wert)
+export const BOOST_USED_PER_SECOND=100/3;  // RS BOOST_USED_PER_SECOND
+export const BOOST_MIN_TIME=0.1;           // s, RS BOOST_MIN_TIME
+export const BRAKE_ACCEL=3500;             // uu/s², RS BRAKE_TORQUE_AMOUNT (nachgerechnet)
+export const COASTING_BRAKE_FACTOR=0.15;   // RS COASTING_BRAKE_FACTOR -> Ausrollen 525 uu/s²
+export const STOPPING_FORWARD_VEL=25;      // uu/s: darunter ohne Gas volle Bremse; Bremse gegen die Fahrtrichtung gilt darüber
+export const THROTTLE_DEADZONE=0.001;      // RS THROTTLE_DEADZONE
+export const THROTTLE_AIR_ACCEL=200/3;     // uu/s² (RS THROTTLE_AIR_ACCEL), symmetrisch vorwärts/rückwärts
+/* Lenken: Krümmung kappa(v) in 1/uu, v in uu/s (RLBot-Wiki "Turning", gemessen im Spiel). Gierrate = v · kappa(v) · steer.
+   Zeilen: [von v, bis v, a, b] mit kappa = a - b·v. Ab 2500 uu/s ist kappa 0 (liegt über dem Höchsttempo 2300). */
+export const TURN_CURVATURE=[[0,500,0.006900,5.84e-6],[500,1000,0.005610,3.26e-6],[1000,1500,0.004300,1.95e-6],[1500,1750,0.003025,1.1e-6],[1750,2500,0.001800,4e-7]];
+export const STEER_ANGLE_CURVE=[[0,0.53356],[500,0.31930],[1000,0.18203],[1500,0.10570],[1750,0.08507],[3000,0.03454]];  // RS STEER_ANGLE_FROM_SPEED_CURVE (rad)
+export const POWERSLIDE_STEER_CURVE=[[0,0.39235],[2500,0.12610]];                                                        // RS POWERSLIDE_STEER_ANGLE_FROM_SPEED_CURVE
+export const POWERSLIDE_RISE_RATE=5;       // 1/s, RS: Handbremsen-Wert steigt
+export const POWERSLIDE_FALL_RATE=2;       // 1/s, fällt
+export const LAT_FRICTION_CURVE=[[0,1.0],[1,0.2]];            // RS LAT_FRICTION_CURVE (Rutschanteil -> Seitenhaftung)
+export const HANDBRAKE_LAT_FACTOR=0.1;                         // RS HANDBRAKE_LAT_FRICTION_FACTOR_CURVE (konstant)
+export const HANDBRAKE_LONG_CURVE=[[0,0.5],[1,0.9]];          // RS HANDBRAKE_LONG_FRICTION_FACTOR_CURVE
+export const NON_STICKY_CURVE=[[0,0.1],[0.7075,0.5],[1,1.0]]; // RS NON_STICKY_FRICTION_FACTOR_CURVE (Flächen-Normale hoch -> Faktor, ohne Gas)
+export const STICKY_BASE=0.5;              // RS: Sticky-Kraft = (0,5 + (Gas oder |v|>25 ? 1-|n.hoch| : 0)) · 650 in die Fläche
+export const SLIP_MIN_SPEED=5;             // uu/s: Rutschanteil erst ab dieser Quergeschwindigkeit
+/* ---------- Auto: Sprung / Flip (RS RLConst.h, Car.cpp) ---------- */
+export const JUMP_IMMEDIATE=875/3;         // uu/s sofort beim Absprung (entlang Auto-Oben)
+export const JUMP_ACCEL=4375/3;            // uu/s² solange gehalten (entlang Auto-Oben)
+export const JUMP_MIN_TIME=0.025;          // s, läuft mindestens so lang (mit JUMP_PRE_MIN_ACCEL_SCALE)
+export const JUMP_PRE_MIN_ACCEL_SCALE=0.62;
+export const JUMP_MAX_TIME=0.2;            // s Halten
+export const DOUBLEJUMP_MAX_DELAY=1.25;    // s, gezählt ab Ende des Haltens (RLB-J: 1,25–1,45 s ab Absprung)
+export const FLIP_DEADZONE=0.5;            // RS CarConfig dodgeDeadzone: Summe |Eingaben| < Wert -> Doppelsprung
+export const FLIP_INPUT_DEADZONE=0.1;      // RS: Einzelkomponente < 0,1 zählt 0
+export const FLIP_INITIAL_VEL=500;         // uu/s (FLIP_INITIAL_VEL_SCALE)
+export const FLIP_FORWARD_SCALE=1.0;       // FLIP_FORWARD_IMPULSE_MAX_SPEED_SCALE
+export const FLIP_SIDE_SCALE=1.9;          // FLIP_SIDE_IMPULSE_MAX_SPEED_SCALE
+export const FLIP_BACKWARD_SCALE=2.5;      // FLIP_BACKWARD_IMPULSE_MAX_SPEED_SCALE
+export const FLIP_BACKWARD_SCALE_X=16/15;  // FLIP_BACKWARD_IMPULSE_SCALE_X
+export const FLIP_BACKWARD_MIN_SPEED=100;  // uu/s: darunter zählt "rückwärts" nur nach der Stick-Richtung
+export const FLIP_TORQUE_TIME=0.65;        // s Drehmoment-Dauer
+export const FLIP_PITCHLOCK_EXTRA=0.3;     // s zusätzlich Pitch-Sperre nach dem Drehmoment (bis 0,95 s)
+export const FLIP_TORQUE_X=260;            // rad/s² um die Längsachse (Roll)
+export const FLIP_TORQUE_Y=224;            // rad/s² um die Querachse (Nick)
+export const FLIP_Z_DAMP_120=0.35;         // Anteil pro 1/120 s, ab FLIP_Z_DAMP_START
+export const FLIP_Z_DAMP_START=0.15;       // s
+export const FLIP_Z_DAMP_END=0.21;         // s: davor immer, danach nur wenn das Auto fällt
+/* ---------- Auto: Luftsteuerung (RS RLConst.h CAR_AIR_CONTROL_TORQUE / DAMPING / TORQUE_SCALE, Car.cpp _UpdateAirTorque) ---------- */
+export const AIR_TORQUE=[130,95,400];      // Pitch, Yaw, Roll
+export const AIR_DAMPING=[30,20,50];
+export const AIR_TORQUE_SCALE=2*Math.PI/65536*1000;   // = 0,0958738 (rad/s² je Einheit)
+export const CAR_MAX_ANG_SPEED=5.5;        // rad/s
+/* ---------- Auto: Rempler und Demo (RS Arena.cpp _BtCallback_OnCarCarCollision, RLConst BUMP_*) ---------- */
+export const BUMP_COOLDOWN=0.25;           // s je Angreifer/Opfer-Paar
+export const BUMP_MIN_FORWARD_DIST=64.5;   // uu: Kontaktpunkt am Angreifer weiter vorn als das (vom Ursprung aus)
+export const BUMP_GROUND_CURVE=[[0,0.833],[1400,1100],[2200,1530]];   // uu/s Schub je Tempo zum anderen Auto, Opfer am Boden
+export const BUMP_AIR_CURVE=[[0,0.833],[1400,1390],[2200,1945]];      // Opfer in der Luft
+export const BUMP_UP_CURVE=[[0,0.333],[1400,278],[2200,417]];         // Hoch-Anteil
+export const CARCAR_RESTITUTION=0.1;       // RS CARCAR_COLLISION_RESTITUTION (Reibung 0,09 wird nicht gebraucht)
 
 /* ---------- Arena (Soccar) ---------- */
 export const ARENA_HALF_X=4096;            // Seitenwände, RS ARENA_EXTENT_X; RLG SIDE_WALL_X

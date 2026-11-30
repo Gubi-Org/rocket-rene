@@ -1,74 +1,94 @@
+import {UU} from './constants.js';
+import * as RL from './rl.js';
 /* Fahrgefühl: alle Werte, die das Verhalten der Autos bestimmen, an einer Stelle.
-   Einheiten: Tempo in m/s (Spielmaß), Beschleunigung in m/s², Zeiten in s.
-   Maßstab zu Rocket League (RL): uu/s (bzw. uu/s²) × 0,02435 (2300 uu/s ↔ BOOSTSPD 56).
-   Zu jedem Wert steht: Bedeutung · alter Wert · RL-Bezug. Zurückstellen = alten Wert eintragen. */
+   Maßstab: 1 uu (Rocket-League-Einheit) = UU Spiel-Einheiten. Tempo in Spiel-Einheiten/s = uu/s × UU, Beschleunigung = uu/s² × UU, Zeiten in s, Winkel in rad.
+   Zu jedem Wert steht: RL-Wert in uu · Quelle (RS = RocketSim RLConst.h/Car.cpp, MIT-Lizenz; RLB = RLBot-Wiki; Rohwerte in rl.js). Eigene Näherungen sind als solche markiert.
+   Die Fahrwerte (außer GRIP und WALL_PUSH) sind unverändert die von RocketSim; zum Zurückstellen die Rohwerte in rl.js ändern. */
+const sc=pts=>pts.map(([x,y])=>[x*UU,y]);
+const sc2=pts=>pts.map(([x,y])=>[x*UU,y*UU]);   // Tempo-Kurven: x und y sind uu/s
+/* Lineare Kurve, außerhalb der Stützpunkte auf die Randwerte geklemmt (wie RocketSim LinearPieceCurve) */
+export function curve(pts,x){
+  if(x<=pts[0][0])return pts[0][1];
+  for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const t=(x-pts[i-1][0])/(pts[i][0]-pts[i-1][0]);return pts[i-1][1]+t*(pts[i][1]-pts[i-1][1]);}
+  return pts[pts.length-1][1];
+}
 export const H={
-  /* ---- Gas, Bremse, Rückwärts ---- */
-  /* Höchsttempo ohne Boost · alt 32 · RL 1410 uu/s ≈ 34,3 */
-  MAXSPD:34,
-  /* Beschleunigung aus dem Stand · alt 38 bis Tempo 14, danach 24 · RL ≈ 1600 uu/s² ≈ 39 (hier etwas höher, damit Anfahren nicht träger wird) */
-  ACCEL0:48,
-  /* Wie stark die Beschleunigung mit dem Tempo abnimmt (0 = gar nicht, 1 = bei MAXSPD null) · alt: harter Knick bei 14 und Kappung bei Höchsttempo · RL: fällt linear */
-  ACCEL_FALL:.9,
-  /* Bremsen (Gas gegen die Fahrtrichtung) · alt 60 · RL 3500 uu/s² ≈ 85 */
-  BRAKE:90,
-  /* Ausrollen ohne Gas · alt 6 · RL 525 uu/s² ≈ 13 */
-  COAST:14,
-  /* Rückwärts: Beschleunigung · alt 26 (unverändert) */
-  REV_ACCEL:26,
-  /* Rückwärts-Höchsttempo · alt 18 · RL 1410 uu/s (gleich wie vorwärts), hier bewusst etwas darunter */
-  REV_MAX:26,
+  /* ---- Gas, Bremse, Boost ---- */
+  /* Beschleunigung bei v=0 · 1600 uu/s² · RS THROTTLE_TORQUE_AMOUNT/Masse; wirkt mit DRIVE */
+  ACCEL:RL.THROTTLE_ACCEL*UU,
+  /* Antriebskurve: Tempo (Spiel-Einheiten/s) -> Faktor · RS DRIVE_SPEED_TORQUE_FACTOR_CURVE: 1,0 bei 0, 0,1 bei 1400, 0 ab 1410 uu/s */
+  DRIVE:sc(RL.DRIVE_CURVE),
+  /* Bremsen (Gas gegen die Fahrtrichtung, Tempo über STOP_SPD) · 3500 uu/s² */
+  BRAKE:RL.BRAKE_ACCEL*UU,
+  /* Ausrollen ohne Gas: Anteil der Bremse · 0,15 -> 525 uu/s²; unter STOP_SPD volle Bremse */
+  COAST_FACTOR:RL.COASTING_BRAKE_FACTOR,
+  /* Tempo, unter dem ohne Gas voll gebremst wird und über dem Gas gegen die Fahrtrichtung bremst · 25 uu/s */
+  STOP_SPD:RL.STOPPING_FORWARD_VEL*UU,
+  /* Gas-Totzone (Betrag) · 0,001 · RS THROTTLE_DEADZONE */
+  THR_DEADZONE:RL.THROTTLE_DEADZONE,
+  /* Boost-Beschleunigung Boden / Luft · 991,67 / 1058,33 uu/s² */
+  BOOST_GROUND:RL.BOOST_ACCEL_GROUND*UU,BOOST_AIR:RL.BOOST_ACCEL_AIR*UU,
+  /* Boost-Verbrauch je Sekunde (von 100) · 33,33 · und Mindest-Boostzeit nach dem Start · 0,1 s */
+  BOOST_USE:RL.BOOST_USED_PER_SECOND,BOOST_MIN_T:RL.BOOST_MIN_TIME,
+  /* Höchsttempo ohne Boost (Antrieb endet) · 1410 uu/s; mit Boost · 2300; Supersonic ab · 2200, hält bis 2100 für höchstens 1 s */
+  MAXSPD:RL.DRIVE_CURVE[RL.DRIVE_CURVE.length-1][0]*UU,MAX_SPEED:RL.CAR_MAX_SPEED*UU,
+  SUPER:RL.SUPERSONIC_START*UU,SUPER_KEEP:RL.SUPERSONIC_MAINTAIN_MIN*UU,SUPER_KEEP_T:RL.SUPERSONIC_MAINTAIN_TIME,
+  /* Luft-Gas (Auto-Vorwärtsrichtung) · 66,67 uu/s² */
+  AIR_THROTTLE:RL.THROTTLE_AIR_ACCEL*UU,
 
-  /* ---- Lenken ---- */
-  /* Lenkrate (rad/s) im Stand · alt 2,9 */
-  STEER_BASE:2.9,
-  /* Wie viel die Lenkrate bei Boost-Tempo abnimmt · alt 1,6 (→ 1,3 rad/s) · neu 0,9 (→ 2,0 rad/s, wie RL bei hohem Tempo) */
-  STEER_LOSS:.9,
-  /* Powerslide: Lenkrate × · alt 1,5 (unverändert) */
-  SLIDE_STEER:1.5,
-  /* Seitenhaftung normal / im Powerslide (je kleiner, desto rutschiger) · alt 13 / 1,4 (unverändert) */
-  GRIP:13,GRIP_SLIDE:1.4,
-  /* Auto fällt von der Wand, wenn Tempo darunter UND kein Gas · alt: nur Tempo < 10 · RL: an der Wand bleibt man, solange man Gas gibt */
-  WALL_FALL_IDLE_SPD:10,
-  /* Auto fällt von der Wand, auch mit Gas, wenn Tempo darunter · alt (mit Gas) 10 */
-  WALL_FALL_MIN_SPD:3,
-  /* Gas-Schwelle, ab der es als „Gas gegeben“ zählt (Betrag) · neu */
-  WALL_THROTTLE:.1,
+  /* ---- Lenken und Haftung (Boden) ---- */
+  /* Lenk-Kurven: Lenkwinkel / Powerslide-Lenkwinkel nach Tempo (RS STEER_ANGLE_FROM_SPEED_CURVE, POWERSLIDE_...) und Radstand 85 uu */
+  STEER_ANGLE:sc(RL.STEER_ANGLE_CURVE),SLIDE_ANGLE:sc(RL.POWERSLIDE_STEER_CURVE),WHEELBASE:RL.CAR_WHEELBASE,
+  /* Powerslide-Taste: Handbremsen-Wert steigt mit 5/s, fällt mit 2/s (RS) */
+  HB_RISE:RL.POWERSLIDE_RISE_RATE,HB_FALL:RL.POWERSLIDE_FALL_RATE,
+  /* Seitenhaftung: Abklingrate der Quergeschwindigkeit (1/s) bei voller Haftung · EIGENE Näherung (RS löst es über Rad-Reibimpulse); 13 war schon vorher so.
+     Wird mit LAT (Rutschanteil -> Faktor, RS LAT_FRICTION_CURVE) und im Powerslide mit 0,1 (RS HANDBRAKE_LAT_FRICTION_FACTOR) multipliziert -> 1,3/s im Powerslide */
+  GRIP:13,LAT:RL.LAT_FRICTION_CURVE,HB_LAT:RL.HANDBRAKE_LAT_FACTOR,HB_LONG:RL.HANDBRAKE_LONG_CURVE,SLIP_MIN:RL.SLIP_MIN_SPEED*UU,
+  /* Haftung ohne Gas nach Flächen-Normale hoch (Boden 1, Wand 0): RS NON_STICKY_FRICTION_FACTOR_CURVE */
+  NON_STICKY:RL.NON_STICKY_CURVE,
+  /* Sticky-Kraft in die Fläche: (STICKY_BASE + (Gas oder |v| > STOP_SPD ? 1-|n.hoch| : 0)) · Gravitation · RS _UpdateWheels.
+     Ohne Gas und Tempo nutzt das Auto an Flächen mit n.hoch unter NON_STICKY_HOLD keinen Halt mehr (Haftfaktor < 0,5): es fällt ab */
+  STICKY_BASE:RL.STICKY_BASE,NON_STICKY_HOLD:.7075,
+  /* Stoß weg von der Fläche beim Abfallen (kein Teil von RL; verhindert sofortiges Wiederlanden) · 100 uu/s · EIGENE Näherung */
+  WALL_PUSH:100*UU,
 
   /* ---- Sprung ---- */
-  /* Startimpuls beim Absprung · alt 11,5 · neu 8,5: kurzer Tap springt niedrig (RL: 292 uu/s ≈ 7,1 + Halten) */
-  JUMP_IMPULSE:8.5,
-  /* Zusatzkraft solange die Sprungtaste gehalten wird · alt 26 · neu 44 (Spec: 40; 44 hält die Maximalhöhe wie vorher, siehe tests/handling.test.mjs) */
-  JUMP_HOLD_ACC:44,
-  /* Maximale Haltezeit · alt 0,2 (unverändert) · RL 0,2 */
-  JUMP_HOLD_T:.2,
+  /* Sofort-Impuls · 291,67 uu/s · Halte-Beschleunigung solange gehalten · 1458,33 uu/s² · Mindest-/Höchsthaltezeit 0,025 / 0,2 s · in der Mindestzeit ×0,62 */
+  JUMP_IMPULSE:RL.JUMP_IMMEDIATE*UU,JUMP_HOLD_ACC:RL.JUMP_ACCEL*UU,JUMP_MIN_T:RL.JUMP_MIN_TIME,JUMP_HOLD_T:RL.JUMP_MAX_TIME,JUMP_PRE_SCALE:RL.JUMP_PRE_MIN_ACCEL_SCALE,
+  /* Doppelsprung-Impuls · 291,67 uu/s */
+  DOUBLEJUMP_IMPULSE:RL.JUMP_IMMEDIATE*UU,
+  /* Fenster für Doppelsprung/Flip: 1,25 s ab Ende des Haltens */
+  FLIP_WINDOW:RL.DOUBLEJUMP_MAX_DELAY,
 
-  /* ---- Flip / Doppelsprung ---- */
-  /* Fenster nach dem Absprung, in dem ein Flip möglich ist · alt 1,45 (unverändert) · RL 1,25 + 0,2 Halten */
-  FLIP_WINDOW:1.45,
-  /* Totzone: Flip nur wenn |lenken| + |nicken| ≥ Wert, sonst Doppelsprung nach oben · alt: Länge des Stick-Vektors > 0,35 · RL 0,5 */
-  FLIP_DEADZONE:.5,
-  /* Flip-Grundimpuls · alt 15 (alle Richtungen) */
-  FLIP_IMPULSE:15,
-  /* Tempoabhängiger Zuschlag des Flip-Impulses (Faktor = 1 + Wert × Tempo/BOOSTSPD) · alt 0 · RL bei Höchsttempo: seitlich ×1,9, rückwärts ×2,5; vorwärts bleibt ×1 */
-  FLIP_SIDE_GAIN:.9,
-  FLIP_BACK_GAIN:1.5,
-  /* Doppelsprung ohne Richtung: Impuls nach oben · alt 10 (unverändert) */
-  DOUBLEJUMP_IMPULSE:10,
-  /* Senkrechtes Tempo wird beim Flip-Start auf diesen Anteil gesetzt (nur wenn nach oben) · alt 0,15 plus 0,28 s ohne Schwerkraft (0,7 gibt gleiche Flughöhe und ca. -13 % Flugweite beim Halte-Flip) · neu: Schwerkraft bleibt an (RL) */
-  FLIP_VY_KEEP:.7,
-  /* Zeit ohne Schwerkraft nach Flip-Start · alt 0,28 · neu 0 (RL: Schwerkraft bleibt an) */
-  FLIP_NOGRAV:0,
-  /* RL-Dämpfung des senkrechten Tempos: zwischen FLIP_DAMP_FROM und FLIP_DAMP_TO Sekunden nach Flip-Start wird vel.y pro 1/120 s mit FLIP_DAMP_FACTOR multipliziert · alt: gab es nicht · RL 0,15–0,21 s, ×0,65 */
-  FLIP_DAMP_FROM:.15,FLIP_DAMP_TO:.21,FLIP_DAMP_FACTOR:.65,
-  /* Flip-Cancel / Half-Flip: Stick (nicken) gegen die Flip-Nickrichtung über diesem Betrag stoppt die Drehung · neu */
-  FLIP_CANCEL_PITCH:.5,
+  /* ---- Flip ---- */
+  /* Totzone: Flip nur wenn |lenken+roll| + |nicken| ≥ 0,5, sonst Doppelsprung; Einzelkomponenten unter 0,1 zählen 0 (RS) */
+  FLIP_DEADZONE:RL.FLIP_DEADZONE,FLIP_COMP_DEAD:RL.FLIP_INPUT_DEADZONE,
+  /* Impuls 500 uu/s; Faktoren bei Höchsttempo (Tempoanteil = |Vorwärtstempo|/2300): vorwärts 1,0 / seitlich 1,9 / rückwärts 2,5 (rückwärts zusätzlich ×16/15) */
+  FLIP_IMPULSE:RL.FLIP_INITIAL_VEL*UU,FLIP_FWD:RL.FLIP_FORWARD_SCALE,FLIP_SIDE:RL.FLIP_SIDE_SCALE,FLIP_BACK:RL.FLIP_BACKWARD_SCALE,FLIP_BACK_X:RL.FLIP_BACKWARD_SCALE_X,
+  FLIP_BACK_MIN_SPD:RL.FLIP_BACKWARD_MIN_SPEED*UU,
+  /* Drehmoment (rad/s²): Nick 224 (um die Querachse), Roll 260; Dauer 0,65 s; Pitch-Sperre der Luftsteuerung bis 0,95 s */
+  FLIP_TORQUE_PITCH:RL.FLIP_TORQUE_Y,FLIP_TORQUE_ROLL:RL.FLIP_TORQUE_X,FLIP_TORQUE_T:RL.FLIP_TORQUE_TIME,FLIP_PITCHLOCK_T:RL.FLIP_TORQUE_TIME+RL.FLIP_PITCHLOCK_EXTRA,
+  /* Senkrechtes Tempo wird ab 0,15 s (bis 0,65 s; nach 0,21 s nur beim Fallen) pro 1/120 s um 35 % gedämpft */
+  FLIP_DAMP_FROM:RL.FLIP_Z_DAMP_START,FLIP_DAMP_UNTIL_FALL:RL.FLIP_Z_DAMP_END,FLIP_DAMP_FACTOR:1-RL.FLIP_Z_DAMP_120,
 
-  /* ---- Rest ---- */
-  /* Ab diesem Tempo wird gedemolt (Supersonic) · alt 50 · RL 2200 uu/s ≈ 53,6 (Konstante SUPER in constants.js) */
-  SUPER:53.5,
-  /* Sekunden bis zum Respawn nach einer Demo · alt 2,5 · RL 3,0 */
-  DEMO_RESPAWN:3,
-  /* Höchsttempo des Balls · alt 75 · RL 6000 uu/s ≈ 146 (hier 90, damit Schüsse kontrollierbar bleiben) */
-  BALL_MAX:90,
+  /* ---- Luftsteuerung ---- */
+  /* Drehmoment Pitch/Yaw/Roll 130/95/400, Dämpfung 30/20/50, Skalierung 0,0958738 (-> 12,46 / 9,11 / 38,34 rad/s²), Höchst-Winkeltempo 5,5 rad/s */
+  AIR_TORQUE:RL.AIR_TORQUE,AIR_DAMPING:RL.AIR_DAMPING,AIR_SCALE:RL.AIR_TORQUE_SCALE,MAX_ANG:RL.CAR_MAX_ANG_SPEED,
+
+  /* ---- Rempler und Demo ---- */
+  BUMP_COOLDOWN:RL.BUMP_COOLDOWN,BUMP_FRONT:RL.BUMP_MIN_FORWARD_DIST*UU,
+  BUMP_GROUND:sc2(RL.BUMP_GROUND_CURVE),BUMP_AIR:sc2(RL.BUMP_AIR_CURVE),BUMP_UP:sc2(RL.BUMP_UP_CURVE),
+  CARCAR_E:RL.CARCAR_RESTITUTION,
+  /* Sekunden bis zum Respawn nach einer Demo · 3,0 */
+  DEMO_RESPAWN:RL.DEMO_RESPAWN_TIME,
 };
+/* Gierrate (rad/s) bei Vollausschlag auf dem Boden. sp = |Vorwärtstempo| in Spiel-Einheiten/s, hb = Handbremsen-Wert 0..1.
+   Normal: Gierrate = v · kappa(v) (RLBot "Turning", Krümmung gemessen im Spiel, rl.js). Powerslide: Lenkwinkel wandert zur Powerslide-Kurve (RS),
+   die Krümmung wird um tan(Winkel)/tan(Normalwinkel) skaliert (Krümmung ~ tan(Winkel)/Radstand). Über 2500 uu/s (kappa-Tabelle endet) gilt tan(Winkel)/Radstand. */
+export function steerYawRate(sp,hb){
+  const v=sp/UU,d0=curve(H.STEER_ANGLE,sp);
+  let k=-1;for(const [a,b,c0,c1] of RL.TURN_CURVATURE)if(v>=a&&v<b){k=c0-c1*v;break;}
+  if(k<0)k=Math.tan(d0)/H.WHEELBASE;
+  if(hb>0){const d=d0+(curve(H.SLIDE_ANGLE,sp)-d0)*hb;k*=Math.tan(d)/Math.tan(d0);}
+  return v*k;
+}

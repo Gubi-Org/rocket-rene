@@ -3,7 +3,7 @@
    Geprüft: freier Fall (mit Drag), Abprall (Restitution), Ruhe auf Ruhehöhe, Übergang Rutschen -> Rollen (5/7), Maximaltempo/-winkeltempo,
    Drag, Energie in Ecken, Determinismus, Auto-Treffer (Stoß + Extra-Impuls, Gegenimpuls im Massenverhältnis). */
 import assert from 'node:assert/strict';
-import {UU,R,BALL_RA,BGRAV,BALL_MAX,DT,HX,HY,HZ} from '../js/config/constants.js';
+import {UU,R,BALL_RA,BGRAV,BALL_MAX,DT,CAR_HB} from '../js/config/constants.js';
 import * as RL from '../js/config/rl.js';
 import {G} from '../js/state.js';
 import {on} from '../js/events.js';
@@ -103,17 +103,23 @@ const fallTime=h=>{let lo=0,hi=20;for(let i=0;i<80;i++){const m=(lo+hi)/2;(-fall
 G.state='play';
 const car=rene;
 const setCar=()=>{car.pos.set(0,u(300),0);car.vel.set(0,0,0);car.q.identity();car.xCd=0;car.hitCd=0;car.touches=0;car.dead=0;};
-const front=HZ+R-.01;
+/* Octane-Hitbox (rl.js/constants.js): Boxmittelpunkt = Auto-Ursprung + vorwärts·offF + hoch·offU. Ball frontal auf Höhe der Boxmitte:
+   Abstand Ursprung -> Ballmittelpunkt = offF + L/2 + R (leicht eingedrungen). Die Extra-Impuls-Richtung rechnet vom Ursprung (nicht von der Boxmitte). */
+const HBH=CAR_HB.H/2,OFFU=CAR_HB.offU,front=CAR_HB.offF+CAR_HB.L/2+R-.01;
+const hitDir=(dx,dy,dz)=>{ // RS _OnHit: relPos·(1,0,35 hoch,1), Vorwärts-Anteil auf 65 %, normalisieren (Auto zeigt nach +z)
+  let y=dy*RL.BALL_HIT_Z_SCALE;const l=Math.hypot(dx,y,dz);const v=[dx/l,y/l,dz/l];v[2]*=RL.BALL_HIT_FWD_SCALE;const m=Math.hypot(...v);return v.map(a=>a/m);};
 let hitEv=0;on('hit',()=>hitEv++);
 for(const vUU of [300,500,1000,2300,3000,4600]){
-  setCar();setBall([0,car.pos.y,front],[0,0,-u(vUU)]);hitEv=0;
+  setCar();setBall([0,car.pos.y+OFFU,front],[0,0,-u(vUU)]);hitEv=0;
   const mb=RL.BALL_MASS,mc=RL.CAR_MASS,v=u(vUU);
   carBall(car);
   const f=hitFactor(Math.min(v,RL.BALL_HIT_MAX_REL_SPEED*UU)),rs=Math.min(v,RL.BALL_HIT_MAX_REL_SPEED*UU);
   const vCom=-v*mb/(mb+mc);                           // gemeinsames Tempo nach dem Stoß (Restitution 0)
+  const hd=hitDir(0,OFFU,front);                      // Richtung des Extra-Impulses (Ball liegt offU über dem Ursprung)
   near(car.vel.z,vCom,1e-9,`Auto bekommt Gegenimpuls im Massenverhältnis (v=${vUU})`);
-  near(ball.vel.z,vCom+rs*f,1e-9,`Ball: Stoß + Extra-Impuls (v=${vUU})`);
-  near(mb*(ball.vel.z-rs*f)+mc*car.vel.z,mb*-v,1e-9,'Impulserhaltung beim Stoß');
+  near(ball.vel.z,vCom+rs*f*hd[2],1e-9,`Ball: Stoß + Extra-Impuls (v=${vUU})`);
+  near(ball.vel.y,rs*f*hd[1],1e-9,`Ball: Extra-Impuls hat kleinen Hoch-Anteil (v=${vUU})`);
+  near(mb*(ball.vel.z-rs*f*hd[2])+mc*car.vel.z,mb*-v,1e-9,'Impulserhaltung beim Stoß');
   near(ball.vel.x,0,1e-9,'keine Seitenabweichung bei frontalem Treffer');
   assert.equal(hitEv,1,'hit-Ereignis');assert.equal(car.touches,1,'Ballkontakt gezählt');
   console.log(`Treffer v=${vUU}: Faktor ${f.toFixed(3)}, Ball ${(ball.vel.z/UU).toFixed(0)} uu/s, Auto ${(car.vel.z/UU).toFixed(0)} uu/s`);
@@ -123,16 +129,17 @@ for(const [x,y] of RL.BALL_HIT_CURVE)near(hitFactor(x*UU),y,1e-12,'Kurven-Stütz
 near(hitFactor(1400*UU),.65+(.55-.65)*((1400-500)/1800),1e-12,'Kurve bei 1400 uu/s (linear)');
 near(hitFactor(9000*UU),RL.BALL_HIT_CURVE.at(-1)[1],1e-12,'Kurve oberhalb 4600 geklemmt');
 /* Treffer von unten/oben: Z-Anteil wird auf 0,35 gestaucht (RS), Richtung nur aus der Position */
-{setCar();const d=HY+R-.01;setBall([0,car.pos.y+d,0],[0,-u(1000),0]);carBall(car);
-  assert.ok(ball.vel.y>0,'Ball von oben getroffen springt nach oben weg');assert.ok(Math.abs(ball.vel.z)<1e-9,'keine Vorwärts-Komponente bei Treffer auf das Dach');}
+{setCar();const d=OFFU+HBH+R-.01;setBall([0,car.pos.y+d,CAR_HB.offF],[0,-u(1000),0]);carBall(car);
+  assert.ok(ball.vel.y>0,'Ball von oben getroffen springt nach oben weg');const hd=hitDir(0,d,CAR_HB.offF),rs=u(1000),f=hitFactor(rs);   // Richtung vom Ursprung aus: Ball liegt offF vor und d über dem Ursprung
+  near(ball.vel.z,rs*f*hd[2],1e-9,'Treffer auf das Dach: Vorwärts-Anteil nur aus dem Extra-Impuls (Richtung vom Ursprung, Z·0,35, vorwärts·0,65)');}
 /* Cooldown: nur alle 2 Ticks ein Extra-Impuls pro Auto */
-{setCar();setBall([0,car.pos.y,front],[0,0,-u(1000)]);carBall(car);const v1=ball.vel.z;
-  ball.pos.set(0,car.pos.y,front);ball.vel.set(0,0,-u(1000));car.vel.set(0,0,0);carBall(car);   // nächster Tick: gesperrt
+{setCar();setBall([0,car.pos.y+OFFU,front],[0,0,-u(1000)]);carBall(car);const v1=ball.vel.z;
+  ball.pos.set(0,car.pos.y+OFFU,front);ball.vel.set(0,0,-u(1000));car.vel.set(0,0,0);carBall(car);   // nächster Tick: gesperrt
   assert.ok(ball.vel.z<v1-.1,'Extra-Impuls darf im Folgetick nicht erneut wirken');
-  ball.pos.set(0,car.pos.y,front);ball.vel.set(0,0,-u(1000));car.vel.set(0,0,0);carBall(car);   // zwei Ticks später: wieder erlaubt
+  ball.pos.set(0,car.pos.y+OFFU,front);ball.vel.set(0,0,-u(1000));car.vel.set(0,0,0);carBall(car);   // zwei Ticks später: wieder erlaubt
   near(ball.vel.z,v1,1e-9,'nach 2 Ticks wirkt der Extra-Impuls wieder');}
 /* Gleitreibung am Auto (μ = 2,0): ohne Begrenzung haftet der Berührpunkt, Impulse bleiben erhalten */
-{setCar();car.xCd=1e9;const vt0=u(60),vn0=u(150);setBall([0,car.pos.y+HY+R-.01,0],[vt0,-vn0,0],[0,0,0]);
+{setCar();car.xCd=1e9;const vt0=u(60),vn0=u(150);setBall([0,car.pos.y+OFFU+HBH+R-.01,CAR_HB.offF],[vt0,-vn0,0],[0,0,0]);
   const mb=RL.BALL_MASS,mc=RL.CAR_MASS,p0x=mb*vt0,p0y=mb*-vn0;
   carBall(car);
   /* Berührpunktgeschwindigkeit tangential (x): v + ω×r mit r = (0,-R,0) -> v_x + (ω_y·0 - ω_z·(-R))... aus cross: x = ω_y·r_z - ω_z·r_y = ω_z·R */
@@ -141,7 +148,7 @@ near(hitFactor(9000*UU),RL.BALL_HIT_CURVE.at(-1)[1],1e-12,'Kurve oberhalb 4600 g
   near(mb*ball.vel.x+mc*car.vel.x,p0x,1e-9,'Impuls in x bleibt erhalten');near(mb*ball.vel.y+mc*car.vel.y,p0y,1e-9,'Impuls in y bleibt erhalten');
   assert.ok(ball.angVel.length()>0,'Reibung setzt den Ball in Drehung');}
 /* Auto-Hitbox ist eine orientierte Box: gedrehtes Auto, Ball seitlich */
-{setCar();car.q.setFromAxisAngle(UP,Math.PI/2);setBall([HZ+R-.01,car.pos.y,0],[-u(1000),0,0]);carBall(car);
+{setCar();car.q.setFromAxisAngle(UP,Math.PI/2);setBall([front,car.pos.y+OFFU,0],[-u(1000),0,0]);carBall(car);
   assert.ok(ball.vel.x>0,'Auto um 90° gedreht: Vorderseite zeigt nach +x, Ball wird weggeschossen');}
 
 console.log('OK');

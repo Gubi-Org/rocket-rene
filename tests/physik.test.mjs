@@ -76,10 +76,10 @@ run('anstoss',()=>kick(4),10);
 // 2) Seitlicher Anstoß mit Wandfahrt
 run('seite',()=>kick(0),10);
 
-// 3) Frontal mit Boost, damit es eine Demo gibt (Tempo über SUPER)
+// 3) Frontal mit Boost, damit es eine Demo gibt (Supersonic + Treffer mit der Front)
 /* Ball steht seitlich: er gibt dem Auto jetzt einen Gegenimpuls (Masse 30 zu 180) und würde das Tempo vor dem Zusammenstoß senken */
-run('frontal',()=>{place(rene,0,-40,0);place(julius,0,40,Math.PI);ball.pos.set(80,R,0);},5,()=>{
-  for(const c of cars){c.input.boost=true;c.input.throttle=1;c.input.steer=0;c.input.pitch=0;}
+run('frontal',()=>{place(rene,0,-100,0);place(julius,0,100,Math.PI);ball.pos.set(80,R,0);},6,()=>{   // 200 Einheiten Abstand: mit Boost reicht es für Supersonic (2200 uu/s) vor dem Zusammenstoß
+  for(const c of cars){c.input.boost=true;c.input.throttle=1;c.input.steer=0;c.input.pitch=0;c.input.jumpPressed=false;c.input.jumpHeld=false;c.input.slide=false;}   // geradeaus ohne Sprung
 });
 
 // 3b) Ball treffen: Rene fährt mit Boost auf den ruhenden Ball zu (hit-Ereignis, Ball bekommt Tempo)
