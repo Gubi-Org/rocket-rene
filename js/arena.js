@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
-import {A,B,H,RC,RT,GW,GH,GD,GZ0,GZ1,GZC,GHZ,GM,UU,OX,OZ,OD} from './config/constants.js';
+import {A,B,H,RC,RT,GW,GH,GZ0,GZ1,GM,UU,OX,OZ,OD} from './config/constants.js';
 import {V,rnd} from './util.js';
+import {goalShell} from './sdf.js';
 import {scene,cv,dotTex} from './render.js';
 
 /* Umfangspfad der Arena: das um RC verkleinerte Achteck (sdf.js) um 'rad' aufgeweitet. rad=RC gibt die Wandlinie, kleinere Werte liegen weiter innen.
@@ -81,17 +82,21 @@ export function buildArena(){
   scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(lp),new THREE.LineBasicMaterial({color:0x9fd2ff,transparent:true,opacity:.6})));
   // Tore
   const netTex=cv(256,256,(g,w,h)=>{g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=3;for(let i=0;i<=8;i++){g.beginPath();g.moveTo(i*32,0);g.lineTo(i*32,h);g.stroke();g.beginPath();g.moveTo(0,i*32);g.lineTo(w,i*32);g.stroke();}});
-  netTex.wrapS=netTex.wrapT=THREE.RepeatWrapping;netTex.repeat.set(5,1.75);
+  netTex.wrapS=netTex.wrapT=THREE.RepeatWrapping; // Kachel = 8 Maschen, uv kommt aus goalShell (Masche ca. 1,3 Einheiten)
+  const shellData=goalShell(6);
   for(const [sz,col] of [[-1,0x1f86ff],[1,0xff8a1a]]){
     const pm=new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.7,roughness:.4});
     const nm=new THREE.MeshBasicMaterial({map:netTex,color:col,transparent:true,side:THREE.DoubleSide,depthWrite:false});
     const add=(g2,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(g2,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=m===pm;scene.add(o);return o;};
     for(const s of[-1,1])add(new THREE.CylinderGeometry(.8,.8,GH,12),pm,s*GW,GH/2,sz*B);
     add(new THREE.CylinderGeometry(.8,.8,2*GW+1.6,12),pm,0,GH,sz*B,0,0,Math.PI/2);
-    add(new THREE.PlaneGeometry(2*GW,GH),nm,0,GH/2,sz*GZ1);
-    for(const s of[-1,1])add(new THREE.PlaneGeometry(GD,GH),nm,s*GW,GH/2,sz*(B+GD/2),0,Math.PI/2);
-    add(new THREE.PlaneGeometry(2*GW,GD),nm,0,GH,sz*(B+GD/2),Math.PI/2);
-    add(new THREE.PlaneGeometry(2*GW,GZ1-GZ0),new THREE.MeshStandardMaterial({color:col,roughness:.9,emissive:col,emissiveIntensity:.12}),0,.04,sz*GZC,-Math.PI/2).receiveShadow=true;
+    /* Innenraum: gerundete Fläche passend zur sdf (goalShell). Boden samt unterer Rundung in Teamfarbe, Seiten/Decke/Rückwand als Netz */
+    const gp=[];for(let i=0;i<shellData.pos.length;i+=3)gp.push(shellData.pos[i],shellData.pos[i+1],sz*shellData.pos[i+2]);
+    const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(gp,3));gg.setAttribute('uv',new THREE.Float32BufferAttribute(shellData.uv,2));
+    gg.setIndex([...shellData.floor,...shellData.net]);gg.addGroup(0,shellData.floor.length,0);gg.addGroup(shellData.floor.length,shellData.net.length,1);gg.computeVertexNormals();
+    const fm=new THREE.MeshStandardMaterial({color:col,roughness:.9,emissive:col,emissiveIntensity:.12,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    const gm2=new THREE.Mesh(gg,[fm,nm]);gm2.receiveShadow=true;scene.add(gm2);
+    add(new THREE.PlaneGeometry(2*GW,B-GZ0),fm,0,.04,sz*(GZ0+B)/2,-Math.PI/2).receiveShadow=true;  // Boden vor der Torlinie (Rampe aufgeschnitten)
     add(new THREE.PlaneGeometry(2*GW,1),new THREE.MeshBasicMaterial({color:col}),0,.08,sz*B,-Math.PI/2);
     // Seitenteile, wo die Rampe für das Tor aufgeschnitten ist
     const fs=new THREE.Shape();fs.moveTo(0,0);fs.lineTo(RT+GM,0);for(let i=0;i<=12;i++){const t=i/12*Math.PI/2;fs.lineTo(RT-RT*Math.sin(t),RT-RT*Math.cos(t));}fs.lineTo(0,GH);fs.lineTo(0,0);

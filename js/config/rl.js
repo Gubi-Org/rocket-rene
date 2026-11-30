@@ -126,6 +126,12 @@ export const GOAL_SCORE_Y=5124.25;         // Tor zählt, wenn der Ball-Mittelpu
 /* ---------- Eigene Näherungen (die echten Kollisionsformen sind nicht öffentlich) ---------- */
 export const CORNER_ROUND=300;             // Rundung der Kanten zwischen Seitenwand / 45°-Schräge / Rückwand (gewählt 200–400, muss >= RAMP_HEIGHT sein)
 export const GOAL_CUT_MARGIN=50;           // Tor-Aussparung beginnt so viel vor dem Rampenbeginn der Rückwand
+/* Tor-Innenraum: in RL sind die Übergänge Boden/Seiten/Decke/Rückwand abgerundet, die Maße sind nicht öffentlich. Näherung:
+   Rundung mit Radius GOAL_ROUND (gut 1,7 Ballradien, damit der Ball in der Ecke nicht klemmt; 0,6 × Wandrampe 256; kleiner als die halbe Torhöhe 321, bleibt also eine ebene Mitte).
+   Direkt an der Toröffnung (Torlinie, Pfosten/Latte) ist der Raum eckig (Radius 0), die Rundung wächst auf der Länge GOAL_ROUND_LEN weich (smoothstep)
+   auf den vollen Radius: so bleibt die Öffnung 892,755 × 642,775 komplett frei und es gibt keine Stufe. Danach gilt GOAL_ROUND bis zur Rückwand. */
+export const GOAL_ROUND=160;
+export const GOAL_ROUND_LEN=320;
 
 /* ---------- Boost-Pads (RS RLConst) ---------- */
 export const PAD_BIG={amount:100,cooldown:10,radius:208,z:73};   // BOOST_AMOUNT_BIG, COOLDOWN_BIG, CYL_RAD_BIG, LOCS_BIG z

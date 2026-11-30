@@ -11,6 +11,8 @@ export const OX=A-RC,OZ=B-RC,OD=DIAG-RC*Math.SQRT2;
 export const GW=RL.GOAL_HALF_WIDTH*UU,GH=RL.GOAL_HEIGHT*UU,GD=(RL.GOAL_BACK_Y-RL.ARENA_HALF_Y)*UU,R=2.6;
 export const GOALZ=RL.GOAL_SCORE_Y*UU,GM=RL.GOAL_CUT_MARGIN*UU;
 export const GZ0=B-RT-GM,GZ1=B+GD,GZC=(GZ0+GZ1)/2,GHZ=(GZ1-GZ0)/2;
+/* Tor-Innenraum gerundet: GRR = Rundungsradius, GRL = Länge hinter der Torlinie, auf der die Rundung von 0 auf GRR wächst (Näherung, siehe rl.js) */
+export const GRR=RL.GOAL_ROUND*UU,GRL=RL.GOAL_ROUND_LEN*UU;
 /* Auto (Rohwerte in rl.js, hier in Spiel-Einheiten). c.pos = Auto-Ursprung (Schwerpunkt, RocketSim "car position"): in Ruhe CARH über der Fahrfläche.
    Octane-Hitbox CAR_HB: Mittelpunkt der Box = c.pos + vorwärts·offF + hoch·offU, L = Länge (vorwärts, lokal +z), W = Breite (lokal x), H = Höhe (lokal +y).
    Koordinaten: RL x (vorne) -> lokal +z, RL z (hoch) -> lokal +y, RL y -> lokal x. Geschwindigkeiten uu/s × UU, Beschleunigungen uu/s² × UU. */
