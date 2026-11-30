@@ -1,5 +1,6 @@
 /* ---------- Online-Einstellungen ----------
    Der Server (PeerJS-Cloud) vermittelt nur den Verbindungsaufbau; die Spieldaten laufen direkt zwischen den Browsern (WebRTC). */
+import {GAME_VERSION} from './version.js';
 export const NET={
   /* Eigener PeerJS-Server (optional). Leer = öffentlicher PeerJS-Cloud-Server (0.peerjs.com), ohne Garantie. */
   server:null, /* z. B. {host:'peer.example.org',port:443,path:'/',secure:true} */
@@ -14,7 +15,7 @@ export const NET={
     {urls:'stun:global.stun.twilio.com:3478'},
     {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}
   ],
-  peerScript:'vendor/peerjs/peerjs.min.js', /* relativ zur Seite (GitHub Pages) */
+  peerScript:'vendor/peerjs/peerjs.min.js?v='+GAME_VERSION, /* relativ zur Seite (GitHub Pages); ?v= gegen alten Cache */
   connectTimeout:10,   /* s: Verbindung zum Host aufbauen (inkl. Server) */
   hostOpenTimeout:10,  /* s: Verbindung zum PeerJS-Server beim Raum erstellen */
   codeTries:6,         /* Raumcode-Kollisionen: so oft neu würfeln */

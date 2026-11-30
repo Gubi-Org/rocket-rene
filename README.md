@@ -79,6 +79,17 @@ Dann http://localhost:8000 im Browser öffnen.
 
 Hinweis: Ein Doppelklick auf `index.html` geht nicht, weil das Spiel ES-Module nutzt.
 
+## Neue Version veröffentlichen
+
+GitHub Pages cached Dateien einige Minuten. Damit ein Browser nach einem Update nicht alte und neue Module mischt (Spiel startet nicht), lädt `index.html` alle Skripte über eine **versionierte Import-Map** (`?v=<GAME_VERSION>`). Dafür:
+
+1. `GAME_VERSION` in `js/config/version.js` erhöhen.
+2. `node tools/importmap.mjs` ausführen (schreibt Import-Map und `?v=` in `index.html` und `vorschau.html` neu; nach neuen oder gelöschten JS-Dateien ebenfalls nötig).
+3. Tests laufen lassen (`node tests/<name>.test.mjs`, darunter `importmap.test.mjs`).
+4. Commit und Push.
+
+Import-Maps brauchen Safari/iOS 16.4 oder neuer (Chrome 89+, Firefox 108+). Auf älteren iPads startet das Spiel nicht.
+
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE). Fremdbibliotheken und Schriften siehe [THIRD-PARTY.md](THIRD-PARTY.md).
