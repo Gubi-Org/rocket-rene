@@ -7,12 +7,15 @@ import {G} from './state.js';
 import {localCar} from './car.js';
 import {ball} from './ball.js';
 import {camera} from './render.js';
+import {stageFrame,stageOff} from './lobby/stage.js';
 
 /* ---------- Kamera ---------- Werte und Rechnung: config/camera.js (CAM, zur Laufzeit änderbar) */
 const camPos=V(0,30,-110),camLook=V(),camFw=V(0,0,1),camPrevFw=V(0,0,1),camUp=V(0,1,0),want=V(),look=V();
 export function camConfine(p){for(let i=0;i<3;i++){const s=sdf(p.x,p.y,p.z);if(s>=1.5)break;normalAt(p,tD);p.addScaledVector(tD,1.5-s);}}
 export function updCam(dt){
-  if(G.state==='menu'){G.menuT+=dt;camera.up.set(0,1,0);camera.position.set(Math.sin(G.menuT*.07)*A*1.33,H*1.18,Math.cos(G.menuT*.07)*B*1.34);camera.lookAt(ball.pos.x*.4,3.5,ball.pos.z*.4);camera.fov=58;camera.updateProjectionMatrix();G.camSnap=true;return;}
+  /* Menü = Lobby: Kamera und Figuren steuert die Lobby-Bühne (lobby/stage.js); in jedem anderen Zustand wird ihr Bildausschnitt zurückgesetzt */
+  if(G.state!=='menu')stageOff();
+  if(G.state==='menu'){G.menuT+=dt;stageFrame(dt);G.camSnap=true;return;}
   /* Garage: Drehbühne um das Auto (Octane-Größe, Ursprung ca. 0,5 Einheiten über dem Boden) */
   if(G.state==='garage'){G.menuT+=dt;camera.up.set(0,1,0);const a=G.menuT*.35;camera.position.set(Math.sin(a)*6.8,2.9,Math.cos(a)*6.8);camera.lookAt(0,.56,0);camera.fov=50;camera.updateProjectionMatrix();G.camSnap=true;return;}
   const c=localCar(),p=c.dead>0?c.deathPos:c.pos;

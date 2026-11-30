@@ -23,7 +23,7 @@ export function visuals(dt){
   clock+=dt;
   const L=localCar();
   for(const c of cars){const m=c.model,inp=c.input;if(!m)continue;
-    const hide=c.dead>0||(G.state==='garage'&&c!==L);
+    const hide=c.dead>0||G.state==='menu'||(G.state==='garage'&&c!==L); /* im Menü (Lobby) zeigt die Bühne die Figuren, nicht die Spiel-Autos */
     m.root.visible=!hide;if(hide){if(c.tag)c.tag.visible=false;continue;}
     if(G.state==='garage')c.q.setFromAxisAngle(UP,0);
     c.vq.slerp(c.q,1-Math.exp(-28*dt));
@@ -52,14 +52,15 @@ export function visuals(dt){
       if(c.smokeT<=0){c.smokeT=.09;m.per.tip.getWorldPosition(tA);emitPart(tA,V(rnd(-.3,.3),rnd(1,1.6),rnd(-.3,.3)).multiplyScalar(K),rnd(1.2,1.8),.25*K,1.5*K,0xcfd3da,.42,false,.3,.8);}}
     if(m.per.jointTip){m.per.jointT=(m.per.jointT||0)-dt;m.per.jointTip.material.color.setHSL(.05,1,.45+Math.sin(clock*2.4)*.1); /* Joint: eigene, schwächere Rauchquelle */
       if(m.per.jointT<=0){m.per.jointT=.17;m.per.jointTip.getWorldPosition(tA);emitPart(tA,V(rnd(-.25,.25),rnd(.8,1.3),rnd(-.25,.25)).multiplyScalar(K),rnd(1.3,2),.22*K,1.4*K,0xe6e8ec,.3,false,.3,.8);}}
-    if(c.tag){c.tag.visible=G.state==='menu'||(c!==L&&G.state!=='garage');upOf(c,tB);c.tag.position.copy(c.pos).addScaledVector(tB,TAGH);}
+    if(c.tag){c.tag.visible=G.state!=='menu'&&c!==L&&G.state!=='garage';upOf(c,tB);c.tag.position.copy(c.pos).addScaledVector(tB,TAGH);}
   }
+  if(G.state==='menu'||G.state==='garage')ball.mesh.visible=false; /* Lobby und Garage: kein Ball (resetKick macht ihn beim Anstoß wieder sichtbar) */
   ball.mesh.position.copy(ball.pos);
   ball.mesh.quaternion.copy(ball.q); // Drehung aus ball.angVel (in updateBall integriert), nicht mehr aus dem Tempo
   if(G.ballActive&&ball.vel.length()>36)emitPart(ball.pos,V(),.3,2,.2,0xbfe0ff,.35,true);
-  ring.visible=G.ballActive&&G.state!=='garage';ring.position.set(ball.pos.x,.05,ball.pos.z);const rs=1+Math.min(ball.pos.y/14,1)*.6;ring.scale.set(rs,rs,1);ring.material.opacity=.4-Math.min(ball.pos.y/36,.25);
+  ring.visible=G.ballActive&&G.state!=='garage'&&G.state!=='menu';ring.position.set(ball.pos.x,.05,ball.pos.z);const rs=1+Math.min(ball.pos.y/14,1)*.6;ring.scale.set(rs,rs,1);ring.material.opacity=.4-Math.min(ball.pos.y/36,.25);
   for(const p of pads){if(p.t>0)p.t-=dt;p.orb.visible=p.t<=0;if(p.big){p.orb.position.y=p.orb.userData.y0+Math.sin(clock*2+p.x)*.3;p.orb.rotation.y+=dt;}}
   /* Schattenkamera folgt dem Spielgeschehen (Arena ist groß): zwischen Spieler und Ball */
-  followShadow(L.pos.x*.6+ball.pos.x*.4,L.pos.z*.6+ball.pos.z*.4);
+  if(G.state==='menu')followShadow(0,0);else followShadow(L.pos.x*.6+ball.pos.x*.4,L.pos.z*.6+ball.pos.z*.4);
   updParts(dt);
 }
