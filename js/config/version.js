@@ -2,4 +2,4 @@
    Bei JEDER Veröffentlichung erhöhen (sonst verbinden sich alte und neue Seiten und verhalten sich unterschiedlich). */
 export const GAME_VERSION='0.6.0';
 /* Version des Nachrichtenformats (protocol.js / snapshot.js); erhöhen, wenn sich Felder ändern */
-export const PROTOCOL=1;
+export const PROTOCOL=2;

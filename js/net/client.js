@@ -1,6 +1,8 @@
 /* ---------- Client: Anmelden, Snapshots anwenden, Eingaben senden (ohne DOM, ohne PeerJS) ----------
-   Im Spiel rechnet der Client NICHTS selbst: keine Physik, keine Bots, keine Tore, keine Uhr. Alles kommt als Snapshot/Ereignis vom Host.
-   Keine Prediction: das eigene Auto zeigt den (interpolierten) Host-Stand, also mit Ping + ca. 100 ms Verzögerung.
+   Im Spiel rechnet der Client außer seinem EIGENEN Auto nichts selbst: keine Bots, keine Tore, keine Uhr, keine Kollisionen. Alles kommt als Snapshot/Ereignis vom Host.
+   Das eigene Auto wird vorhergesagt (predict.js): jede Physik-Tick-Eingabe (1/120 s) bekommt eine Nummer, wird sofort lokal mit updateCar gerechnet und gebündelt an den Host
+   geschickt; jeder Snapshot bringt den Host-Zustand des Autos samt ack, unbestätigte Eingaben werden wiederholt, kleine Abweichungen weich ausgeglichen. Abschaltbar: NET.prediction.
+   Alle anderen Autos und der Ball sind interpoliert (ca. 100 ms Verzögerung).
    deps:
      link            Verbindung zum Host (peer.js)
      profile         {name,driver,skin}
@@ -15,11 +17,14 @@ import {ball as BALL} from '../ball.js';
 import {pads as PADS} from '../pads.js';
 import {emit as EMIT} from '../events.js';
 import {playEmote} from '../emotes.js';
+import * as THREE from '../../vendor/three/three.module.js';
 import {V} from '../util.js';
 import {NET} from '../config/net.js';
+import {DT} from '../config/constants.js';
 import {GAME_VERSION,PROTOCOL} from '../config/version.js';
 import {validateFromHost,makeInput} from './protocol.js';
 import {decodeSnapshot,SnapBuffer} from './snapshot.js';
+import {createPredictor} from './predict.js';
 import {findCar,applySlot,cleanSlot,cleanSkin,cleanDriver} from './slots.js';
 
 export const MSG={
@@ -38,11 +43,11 @@ const isNum=v=>typeof v==='number'&&Number.isFinite(v);
 const cleanText=(s,n)=>typeof s==='string'?s.replace(/[\u0000-\u001f\u007f<>]/g,'').slice(0,n):'';
 const cleanCol=c=>typeof c==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(c)?c:'#ffffff';
 
-export function createClient({link,profile={},now=()=>performance.now()/1000,state,emit=EMIT,game={},ui={},onClosed,helloTimeout=8,tickEvery=NET.tickEvery}){
+export function createClient({link,profile={},now=()=>performance.now()/1000,state,emit=EMIT,game={},ui={},onClosed,helloTimeout=8,tickEvery=NET.tickEvery,predictTrace=false}){
   const S=state||{G:GG,cars:CARS,ball:BALL,pads:PADS};
   const listeners=new Set();
   let pid=null,lobby=null,status='connecting',rtt=null,closed=false;
-  let matchOn=false,over=false,buf=null,seq=0,jumpSeq=0,lastSend=-99,lastPing=-99,lastRecv=now(),lastSnap=-99,hostHidden=false,timer=null;
+  let matchOn=false,over=false,buf=null,jumpSeq=0,epoch=0,tAcc=0,lastFrameT=0,lastTick=-1,lastPredicting=false,lastPing=-99,lastRecv=now(),lastSnap=-99,hostHidden=false,timer=null;
   let readyRes,readyRej,welcomed=false;
   const ready=new Promise((res,rej)=>{readyRes=res;readyRej=rej;});
   ready.catch(()=>{}); // Fehler gehen an den Aufrufer; kein "unhandled rejection", falls niemand wartet
@@ -50,6 +55,8 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
   const send=m=>link.send(m);
   const byKey=k=>findCar(S.cars,k);
   const mine=()=>S.cars.find(c=>c.pid===pid&&!c.isBot)||null;
+  const pred=createPredictor({trace:predictTrace,onJump:()=>{const c=mine();if(c)emit('jump',c);}});
+  const outV={pos:V(),q:new THREE.Quaternion()};
 
   const helloTimer=typeof setTimeout==='function'?setTimeout(()=>{if(!welcomed&&!closed){fail(userError('timeout',MSG.noAnswer));}},helloTimeout*1000):null;
   function fail(err){
@@ -83,7 +90,12 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
       case 'start':onStart(m);break;
       case 'snap':{
         if(!matchOn||!buf)break;
-        const w=decodeSnapshot(m);if(w){buf.push(w,now());lastSnap=now();}
+        const w=decodeSnapshot(m);
+        if(w){
+          const own=w.own;delete w.own;
+          buf.push(w,now());lastSnap=now();
+          if(own&&w.tick>lastTick&&mine()){lastTick=w.tick;pred.reconcile(own);}
+        }
         break;}
       case 'event':onEvent(m);break;
       case 'pong':if(isNum(m.t)){rtt=Math.max(0,(now()-m.t)*1000);notify();}break;
@@ -97,7 +109,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     const slots=m.slots.map(cleanSlot).filter(Boolean);
     if(!slots.length)return;
     buf=new SnapBuffer({delay:.1});
-    matchOn=true;over=false;seq=0;jumpSeq=0;lastSend=-99;lastSnap=now();
+    matchOn=true;over=false;jumpSeq=0;epoch=m.seed;tAcc=0;lastFrameT=now();lastTick=-1;lastPredicting=false;lastSnap=now();pred.reset();
     if(game.startMatch)game.startMatch(slots,pid,m.cfg||{});
   }
 
@@ -128,7 +140,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
       case 'demo':{const v=byKey(m.v),a=byKey(m.k);if(v&&a)emit('demo',v,a);break;}
       case 'hit':if(k&&isNum(m.rs)&&Array.isArray(m.p)&&m.p.length===3&&m.p.every(isNum))emit('hit',k,V(m.p[0],m.p[1],m.p[2]),m.rs);break;
       case 'pad':if(k&&Number.isInteger(m.i)&&S.pads[m.i])emit('pad',k,S.pads[m.i]);break;
-      case 'jump':if(k)emit('jump',k);break;
+      case 'jump':if(k&&!(lastPredicting&&k===mine()))emit('jump',k);break; // eigenen Sprung hat die Vorhersage schon gemeldet
       case 'chat':{
         const name=cleanText(m.name,20),text=cleanText(m.text,60);if(!text)break;
         if(k&&typeof m.anim==='string')playEmote(k,m.anim,1.8);
@@ -139,7 +151,9 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
   }
 
   /* ---- Snapshot auf Spielobjekte anwenden ---- */
-  function applyWorld(w){
+  const fwdSpeed=c=>c.vel.x*(2*(c.q.x*c.q.z+c.q.w*c.q.y))+c.vel.y*(2*(c.q.y*c.q.z-c.q.w*c.q.x))+c.vel.z*(1-2*(c.q.x*c.q.x+c.q.y*c.q.y)); // Tempo vorwärts (Radrollen)
+  /* skip = eigenes Auto, das gerade vorhergesagt wird: Bewegung und Boost kommen von der Vorhersage, nicht aus dem Snapshot */
+  function applyWorld(w,skip){
     const {G,cars,ball,pads}=S,g=w.game;
     if(g.state!==G.state&&(g.state==='countdown'||g.state==='play'||g.state==='goal')){if(g.state==='countdown')G.camSnap=true;G.state=g.state;}
     G.timeLeft=g.timeLeft;G.overtime=g.overtime;
@@ -151,28 +165,35 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     ball.q.set(w.ball.q[0],w.ball.q[1],w.ball.q[2],w.ball.q[3]);
     for(const wc of w.cars){
       const c=byKey(wc.key);if(!c)continue;
-      c.pos.set(wc.pos[0],wc.pos[1],wc.pos[2]);
-      c.vel.set(wc.vel[0],wc.vel[1],wc.vel[2]);
-      c.q.set(wc.q[0],wc.q[1],wc.q[2],wc.q[3]);
-      c.boost=wc.boost;c.onSurf=wc.onSurf;c.boosting=wc.boosting;c.sup=wc.sup;
-      c.dead=wc.dead?1:0;if(wc.dead)c.deathPos.copy(c.pos);
+      c.dead=wc.dead?1:0;
       c.goals=wc.goals;c.touches=wc.touches;c.demos=wc.demos;
-      c.n.set(0,1,0).applyQuaternion(c.q);
-      c.fs=c.vel.x*(2*(c.q.x*c.q.z+c.q.w*c.q.y))+c.vel.y*(2*(c.q.y*c.q.z-c.q.w*c.q.x))+c.vel.z*(1-2*(c.q.x*c.q.x+c.q.y*c.q.y)); // Tempo vorwärts (Radrollen)
+      if(c!==skip){
+        c.pos.set(wc.pos[0],wc.pos[1],wc.pos[2]);
+        c.vel.set(wc.vel[0],wc.vel[1],wc.vel[2]);
+        c.q.set(wc.q[0],wc.q[1],wc.q[2],wc.q[3]);
+        c.boost=wc.boost;c.onSurf=wc.onSurf;c.boosting=wc.boosting;c.sup=wc.sup;
+        if(wc.dead)c.deathPos.copy(c.pos);
+        c.n.set(0,1,0).applyQuaternion(c.q);
+        c.fs=fwdSpeed(c);
+      }
       if(c.pid!==pid||c.isBot)c.input.steer=wc.steer; // Räder der anderen lenken sichtbar
       if(wc.emote&&c.emote&&!c.emote.name)playEmote(c,wc.emote.name,wc.emote.t);
     }
     for(let i=0;i<pads.length&&i<w.pads.length;i++)pads[i].t=w.pads[i]?0:99;
   }
 
-  /* ---- Eingaben senden ---- */
+  /* ---- Eingaben senden: die letzten (noch nicht bestätigten) Tick-Eingaben gebündelt, einmal pro Frame ---- */
   function sendInput(t){
-    const c=mine();if(!c)return;
-    const inp=c.input;let force=false;
-    if(inp.jumpPressed){jumpSeq++;inp.jumpPressed=false;force=true;}
-    if(!force&&t-lastSend<1/NET.inputRate-1e-6)return;
-    lastSend=t;
-    send(makeInput(seq++,t,inp,jumpSeq));
+    const list=pred.unacked(NET.inputRedundancy);if(!list.length)return;
+    send(makeInput(list[list.length-1].s,t,list.map(e=>e.a),jumpSeq,epoch));
+  }
+  /* Vorhergesagtes Auto auf das Spielobjekt legen (Kamera, HUD, Räder, Flamme folgen ihm) */
+  function showPredicted(c,dt){
+    pred.visual(dt,outV);
+    const p=pred.pc;
+    c.pos.copy(outV.pos);c.q.copy(outV.q);c.vel.copy(p.vel);
+    c.boost=p.boost;c.onSurf=p.onSurf;c.boosting=p.boosting;c.sup=p.sup;
+    c.n.set(0,1,0).applyQuaternion(c.q);c.fs=fwdSpeed(c);
   }
 
   /* ---- Keepalive, Ping, Timeout (Timer, unabhängig vom Render-Loop) ----
@@ -188,15 +209,32 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
   const hostPaused=()=>!closed&&matchOn&&(hostHidden||now()-lastSnap>NET.snapStaleAfter);
   if(tickEvery>0&&typeof setInterval==='function'){timer=setInterval(()=>{const was=hostPaused();tickWatch();if(!closed&&hostPaused()!==was)notify();},tickEvery*1000);if(timer&&timer.unref)timer.unref();}
 
-  /* ---- jeder Frame ---- */
+  /* ---- jeder Frame ----
+     1. Physik-Ticks (1/120 s) des eigenen Autos, solange der Host rechnet (play/goal): jede Eingabe bekommt eine Nummer und wird (wenn vorhergesagt wird) sofort gerechnet.
+     2. Snapshot-Stand anwenden (das eigene Auto nur, wenn es nicht vorhergesagt wird), 3. Eingaben senden. */
   function frame(){
     if(closed)return;
     const t=now();
     tickWatch();if(closed)return;
-    if(!matchOn||!buf)return;
+    if(!matchOn||!buf){lastFrameT=t;return;}
+    const dtF=Math.min(.05,Math.max(0,t-lastFrameT));lastFrameT=t;
+    const G=S.G,c=mine(),play=!!c&&(G.state==='play'||G.state==='goal');
+    const live=NET.prediction&&t-lastSnap<NET.snapStaleAfter;
+    let n=0;
+    if(play){
+      tAcc+=dtF*(G.state==='goal'?(G.timeScale||1):1);
+      while(tAcc>=DT){
+        const inp=c.input,jump=!!inp.jumpPressed;
+        if(jump){jumpSeq++;inp.jumpPressed=false;}
+        pred.tick(inp,jump,live);tAcc-=DT;n++;
+      }
+    }else tAcc=0;
+    const pr=play&&live&&pred.predicting();
+    lastPredicting=pr;
     const w=buf.sample(t);
-    if(w)applyWorld(w);
-    sendInput(t);
+    if(w)applyWorld(w,pr?c:null);
+    if(pr)showPredicted(c,dtF);else pred.hide();
+    if(n)sendInput(t);
   }
 
   function leave(){end(null);}
@@ -231,7 +269,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
   send({type:'hello',version:GAME_VERSION,protocol:PROTOCOL,name:profile.name||'Spieler',driver:cleanDriver(profile.driver),skin:cleanSkin(profile.skin)});
 
   const api={
-    source,ready,frame,tick:tickWatch,leave,
+    source,ready,frame,tick:tickWatch,leave,pred,
     net:{role:'client',frame,inMatch:()=>matchOn,rematch:requestRematch,toLobby,leave,sendChat:i=>send({type:'chat',i}),localChat:null},
     get matchOn(){return matchOn;},get pid(){return pid;}
   };

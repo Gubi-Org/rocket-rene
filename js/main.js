@@ -42,7 +42,11 @@ function frame(now){
     /* Bots (Menü-Hintergrund: beide Autos, im Spiel: alle Autos mit isBot) bekommen ihre Rollen und setzen c.input; Menschen schreibt pollInput */
     if(G.state==='menu'||G.state==='play'||G.state==='goal'){const lvl=G.state==='menu'?'normal':G.diff;updateRoles(cars,dt);for(const c of cars)if(c.isBot)bot(c,dt,lvl);}
     tickCountdown(dt);
-    if(G.state==='play'||G.state==='goal'||G.state==='menu')simulate(dt*G.timeScale); // feste 1/120-s-Schritte; eine Sprung-Flanke bleibt stehen, bis ein Schritt sie verbraucht hat (wichtig bei >120 Hz und Zeitlupe)
+    if(G.state==='play'||G.state==='goal'||G.state==='menu'){
+      /* feste 1/120-s-Schritte; eine Sprung-Flanke bleibt stehen, bis ein Schritt sie verbraucht hat (wichtig bei >120 Hz und Zeitlupe).
+         Online-Host im Spiel: net.simulate rechnet dieselben Schritte, gibt aber jedem Mitspieler-Auto vor jedem Schritt seine nächste nummerierte Eingabe */
+      if(!(net&&net.simulate&&net.simulate(dt*G.timeScale)))simulate(dt*G.timeScale);
+    }
     tickClock(dt);
     if(net)net.frame(dt); // Online-Host (und Client in der Lobby): Snapshots, Zeitüberwachung, Ping
     visuals(dt*(G.state==='goal'?G.timeScale:1));

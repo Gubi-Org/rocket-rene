@@ -46,12 +46,16 @@ const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const arr=max=>v=>Array.isArray(v)&&v.length<=max;
 const oneOf=l=>v=>l.includes(v);
 const axis=num(-1,1);
+/* Eingabe-Liste: jeder Eintrag [Gas,Lenken,Nick,Roll (ganze Zahlen -100..100), Flags (0..15)] */
+const a100=v=>Number.isInteger(v)&&v>=-100&&v<=100;
+const inputList=v=>Array.isArray(v)&&v.length>=1&&v.length<=40&&v.every(a=>Array.isArray(a)&&a.length===5&&a0(a));
+const a0=a=>a100(a[0])&&a100(a[1])&&a100(a[2])&&a100(a[3])&&Number.isInteger(a[4])&&a[4]>=0&&a[4]<=15;
 
 /* Spezifikation: required = Pflichtfelder, optional = erlaubte Zusatzfelder, max = größte JSON-Länge */
 const SPEC={
   client:{
     hello:  {max:512, req:{version:str(24,1),protocol:int(0,9999),name:str(20),driver:id,skin:id}},
-    input:  {max:400, req:{seq:int(0,2**31),t:num(0,1e9),throttle:axis,steer:axis,pitch:axis,roll:axis,boost:bool,slide:bool,jumpHeld:bool,jumpSeq:int(0,2**31)},opt:{yaw:axis}},
+    input:  {max:1500, req:{seq:int(0,2**31),t:num(0,1e9),e:int(0,2**32),list:inputList,jumpSeq:int(0,2**31)}},
     profile:{max:512, req:{name:str(20),driver:id,skin:id}},
     team:   {max:128, req:{team:int(0,1)}},
     ready:  {max:128, req:{ready:bool}},
@@ -99,12 +103,23 @@ export function cleanName(s,fallback='Spieler'){
 }
 
 /* ---- Eingabe-Nachricht ----
-   makeInput(seq,t,inp,jumpSeq): inp = car.input-ähnliches Objekt {throttle,steer,pitch,roll,boost,slide,jumpHeld}; t = Client-Zeit (s).
-   jumpSeq zählt jeden Sprung-Druck hoch (Client erhöht ihn bei jeder steigenden Flanke von jumpPressed);
-   der Host erkennt einen neuen Druck daran, dass jumpSeq größer ist als der zuletzt gesehene -> kein Sprung geht bei Paketverlust verloren. */
-const q2=v=>Math.round(Math.max(-1,Math.min(1,+v||0))*100)/100;
-export function makeInput(seq,t,inp,jumpSeq){
-  return{type:C2H.INPUT,seq,t,throttle:q2(inp.throttle),steer:q2(inp.steer),pitch:q2(inp.pitch),roll:q2(inp.roll),boost:!!inp.boost,slide:!!inp.slide,jumpHeld:!!inp.jumpHeld,jumpSeq};
+   Der Client erzeugt eine nummerierte Eingabe (seq = Tick-Nummer) pro Physik-Tick (1/120 s) und schickt pro Frame die letzten noch nicht bestätigten:
+   {type:'input', seq (= Nummer der LETZTEN Eingabe der Liste), t (Client-Zeit), e (Spiel-Kennung = seed aus 'start'), jumpSeq, list:[[gas,lenken,nick,roll,flags],...]}
+   Eintrag i der Liste gehört zu Tick seq-(list.length-1-i). Werte der Achsen in Hundertsteln (-100..100).
+   flags: 1 = Boost, 2 = Powerslide, 4 = Sprung gehalten, 8 = Sprung-Druck genau in diesem Tick.
+   jumpSeq zählt jeden Sprung-Druck des Clients hoch: Ist ein Druck samt Eintrag verloren gegangen (Lücke größer als die Liste), holt der Host ihn daran nach. */
+export const F_BOOST=1,F_SLIDE=2,F_JHELD=4,F_JUMP=8;
+const q100=v=>Math.round(Math.max(-1,Math.min(1,+v||0))*100)+0;
+/* inp = car.input-ähnliches Objekt {throttle,steer,pitch,roll,boost,slide,jumpHeld}; jump = Sprung-Druck in diesem Tick */
+export const packInput=(inp,jump)=>[q100(inp.throttle),q100(inp.steer),q100(inp.pitch),q100(inp.roll),(inp.boost?F_BOOST:0)|(inp.slide?F_SLIDE:0)|(inp.jumpHeld?F_JHELD:0)|(jump?F_JUMP:0)];
+/* Eintrag -> car.input (Werte exakt wie sie der Host sieht); out wird überschrieben */
+export function unpackInput(a,out){
+  out.throttle=a[0]/100;out.steer=a[1]/100;out.pitch=a[2]/100;out.roll=a[3]/100;
+  out.boost=!!(a[4]&F_BOOST);out.slide=!!(a[4]&F_SLIDE);out.jumpHeld=!!(a[4]&F_JHELD);out.jumpPressed=!!(a[4]&F_JUMP);
+  return out;
+}
+export function makeInput(seq,t,list,jumpSeq,epoch){
+  return{type:C2H.INPUT,seq,t,e:epoch,jumpSeq,list};
 }
 /* Host: neuer Sprung-Druck? lastSeq = zuletzt gesehener jumpSeq dieses Spielers */
 export const jumpPressedNow=(lastSeq,jumpSeq)=>jumpSeq>lastSeq;

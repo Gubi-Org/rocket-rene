@@ -8,7 +8,7 @@ import {cars,setupCars,makeState} from '../js/car.js';
 import {ball} from '../js/ball.js';
 import {pads,initPadData} from '../js/pads.js';
 import {simulate,kickoffPlace} from '../js/physics.js';
-import {emit} from '../js/events.js';
+import {emit,on} from '../js/events.js';
 import {V} from '../js/util.js';
 import {BALL_RA} from '../js/config/constants.js';
 import {GAME_VERSION,PROTOCOL} from '../js/config/version.js';
@@ -94,7 +94,7 @@ function run(host,list,sec,before){
     T+=1/60;if(before)before(i);
     for(const c of list)c.api.frame();
     flush();
-    simulate(1/60);host.frame(1/60);flush();
+    host.simulate(1/60);host.frame(1/60);flush();
   }
   for(const c of list)c.api.frame();
 }
@@ -192,26 +192,30 @@ const keysOf=l=>l.map(s=>s.team+':'+s.idx+':'+s.kind+':'+(s.pid||'')).join(',');
   host.close();flush();
 }
 
-/* ===== 5. Sprung geht nicht verloren (jumpSeq), auch bei Paketverlust ===== */
+const jumpsBy=new Map();on('jump',c=>jumpsBy.set(c,(jumpsBy.get(c)||0)+1));
+/* ===== 5. Sprung geht nicht verloren (Eingabe-Liste + jumpSeq), auch bei Paketverlust ===== */
 {
   const {host,list}=await setup({mode:'1v1',fill:[true,true],clients:['Anna']});
   const [A]=list;host.source.start();flush();
   const hA=hostCar(A.api.pid);const a=A.mine();
+  const jc=()=>jumpsBy.get(hA)||0,j0=jc();
   run(host,list,.3);
+  assert.equal(hA.onSurf,true,'steht am Boden');
   /* normaler Sprung */
-  a.input.jumpPressed=true;A.api.frame();flush();
-  assert.equal(hA.input.jumpPressed,true,'Sprung-Druck kommt an');
+  a.input.jumpPressed=true;run(host,list,.1);
   assert.equal(a.input.jumpPressed,false,'Client verbraucht die Flanke');
-  hA.input.jumpPressed=false;
-  /* Paket mit dem Sprung geht verloren, das nächste Paket holt ihn nach */
-  T+=.05;A.link.drop=1;a.input.jumpPressed=true;A.api.frame();flush();
-  assert.equal(hA.input.jumpPressed,false,'Paket verloren');
-  T+=.05;A.api.frame();flush();
-  assert.equal(hA.input.jumpPressed,true,'jumpSeq holt den verlorenen Sprung nach');
-  hA.input.jumpPressed=false;
-  /* ein Druck zählt genau einmal */
-  T+=.05;A.api.frame();flush();assert.equal(hA.input.jumpPressed,false);
-  /* doppelte/alte Eingaben (seq) werden ignoriert */
+  assert.equal(jc(),j0+1,'Sprung kommt an (genau einmal)');
+  /* wieder landen lassen; Pakete mit dem Sprung gehen verloren, die Liste der nächsten Nachrichten holt ihn nach */
+  run(host,list,1.5);assert.equal(hA.onSurf,true,'wieder gelandet');
+  A.link.drop=3;a.input.jumpPressed=true;run(host,list,.3);
+  assert.equal(jc(),j0+2,'Sprung kommt trotz Paketverlust an (Redundanz), genau einmal');
+  /* Verlust länger als die Liste (80 Ticks): jumpSeq holt den Druck nach */
+  run(host,list,1.5);assert.equal(hA.onSurf,true,'wieder gelandet');
+  A.link.drop=40;a.input.jumpPressed=true;run(host,list,.1);
+  assert.equal(A.link.drop>0,true,'Verlust läuft noch');
+  assert.equal(jc(),j0+2,'Sprung noch nicht angekommen');
+  run(host,list,1);
+  assert.equal(jc(),j0+3,'jumpSeq holt den verlorenen Sprung nach (genau einmal)');
   host.close();flush();
 }
 

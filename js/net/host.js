@@ -1,8 +1,10 @@
 /* ---------- Host: Raum, Eingaben der Mitspieler, Snapshots, Ereignisse (ohne DOM, ohne PeerJS) ----------
    Der Host rechnet das Spiel wie offline (main.js: Bots, simulate, Uhr). Dieses Modul
    - verwaltet die Raumlogik (room.js) und die Verbindungen ("Links", siehe peer.js),
-   - legt die Eingaben der Mitspieler in car.input ihres Autos,
-   - verschickt ~30 Snapshots/s und die Spielereignisse (events.js) an alle.
+   - legt die Eingaben der Mitspieler in car.input ihres Autos: jede Eingabe hat eine Tick-Nummer (seq); simulate() verbraucht pro Physik-Tick genau eine,
+     in Reihenfolge, über einen kleinen Jitter-Puffer (NET.inputBuffer). Fehlt eine, wird die letzte wiederholt; staut es sich, werden die ältesten übersprungen,
+   - verschickt ~30 Snapshots/s (jedem Spieler mit Auto zusätzlich der volle Zustand seines Autos samt ack = zuletzt verarbeitete seq, für die Client-Vorhersage)
+     und die Spielereignisse (events.js) an alle.
    game = {startMatch(slots,pid,cfg), reskinCar(c,slot), dropCar(c), abortMatch(reason)}; ui = {toast(text), chat(name,text,col)} (alles optional). */
 import {G as GG} from '../state.js';
 import {cars as CARS} from '../car.js';
@@ -12,9 +14,11 @@ import {on} from '../events.js';
 import {driverById} from '../config/drivers.js';
 import {playEmote} from '../emotes.js';
 import {NET} from '../config/net.js';
+import {DT} from '../config/constants.js';
+import {step} from '../physics.js';
 import {createRoom,MSG_VERSION} from './room.js';
-import {validateFromClient,jumpPressedNow} from './protocol.js';
-import {worldFromGame,encodeSnapshot} from './snapshot.js';
+import {validateFromClient,unpackInput,F_JUMP} from './protocol.js';
+import {worldFromGame,encodeSnapshot,encodeOwn} from './snapshot.js';
 import {carKey,applySlot,neutralInput,cleanSkin,cleanDriver} from './slots.js';
 import {GAME_VERSION,PROTOCOL} from '../config/version.js';
 
@@ -26,13 +30,13 @@ for(const ev of ['goal','count','go','overtime','demo','hit','pad','jump','match
 
 const r1=v=>Math.round(v*10)/10;
 
-export function createHost({profile={},code=null,link=null,now=()=>performance.now()/1000,game={},ui={},random=Math.random,state,onClosed,tickEvery=NET.tickEvery}={}){
+export function createHost({profile={},code=null,link=null,now=()=>performance.now()/1000,game={},ui={},random=Math.random,state,onClosed,tickEvery=NET.tickEvery,onApply=null}={}){
   const S=state||{G:GG,cars:CARS,ball:BALL,pads:PADS};
   const room=createRoom({hostProfile:{pid:HOST_PID,name:profile.name,driver:cleanDriver(profile.driver),skin:cleanSkin(profile.skin)}});
   const peers=new Map();      // pid -> Eintrag (nach hello)
   const pending=new Set();    // Verbindungen ohne hello
   const listeners=new Set();
-  let nextId=1,tick=0,snapAcc=0,matchActive=false,closed=false,lastSeed=0,hidden=false,timer=null;
+  let nextId=1,tick=0,snapAcc=0,simAcc=0,matchActive=false,closed=false,lastSeed=0,hidden=false,timer=null;
   const t0=now();
   const hostTime=()=>now()-t0;
 
@@ -43,12 +47,14 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
   const carOfPid=pid=>S.cars.find(c=>c.pid===pid&&!c.isBot)||null;
   const remoteCars=()=>{const l=[];for(const [pid,e] of peers){const c=carOfPid(pid);if(c)l.push([c,e]);}return l;};
 
-  function resetInputState(e){e.seq=-1;e.jumpSeq=null;e.inputAt=now();}
+  /* Eingabe-Zustand eines Clients: q = wartende Einträge {s,a}, nextSeq = nächste erwartete Nummer (null = noch keine), ack = zuletzt verarbeitete Nummer,
+     last = zuletzt verarbeiteter Eintrag (wird bei Lücken wiederholt), primed = Puffer gefüllt (verbrauchen erlaubt), jumpAcc = gezählte Sprung-Drücke, pendingJump = nachzuholende */
+  function resetInputState(e){e.q=[];e.nextSeq=null;e.ack=-1;e.last=null;e.primed=false;e.jumpAcc=0;e.pendingJump=0;e.inputAt=now();}
 
   /* ---- Verbindungen ---- */
   function addLink(l){
     if(closed){l.close();return;}
-    const entry={link:l,pid:null,since:now(),lastSeen:now(),seq:-1,jumpSeq:null,inputAt:now(),chatAt:-99};
+    const entry={link:l,pid:null,since:now(),lastSeen:now(),chatAt:-99};resetInputState(entry);
     pending.add(entry);
     l.onData(raw=>{entry.lastSeen=now();if(!entry.pid)onHello(entry,raw);else onMsg(entry,raw);});
     l.onClose(()=>{if(entry.pid)dropPlayer(entry.pid);else pending.delete(entry);});
@@ -108,13 +114,9 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
     const m=v.msg,pid=entry.pid;
     switch(m.type){
       case 'input':{
-        if(!matchActive)break;
-        const c=carOfPid(pid);if(!c||m.seq<=entry.seq)break;
-        entry.seq=m.seq;entry.inputAt=now();
-        const i=c.input;
-        i.throttle=m.throttle;i.steer=m.steer;i.pitch=m.pitch;i.roll=m.roll;i.boost=m.boost;i.slide=m.slide;i.jumpHeld=m.jumpHeld;
-        if(entry.jumpSeq==null)entry.jumpSeq=m.jumpSeq;
-        else if(jumpPressedNow(entry.jumpSeq,m.jumpSeq)){i.jumpPressed=true;entry.jumpSeq=m.jumpSeq;}
+        if(!matchActive||m.e!==lastSeed)break;
+        if(!carOfPid(pid))break;
+        queueInputs(entry,m);
         break;}
       case 'ping':send(pid,{type:'pong',t:m.t,h:hostTime()});break;
       case 'profile':processEvents(room.setProfile(pid,{name:m.name,driver:cleanDriver(m.driver),skin:cleanSkin(m.skin)}).events);break;
@@ -123,6 +125,58 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
       case 'chat':doChat(pid,m.i);break;
       case 'rematch':{const p=room.getPlayer(pid);if(p&&ui.toast)ui.toast(p.name+' möchte nochmal spielen');break;}
     }
+  }
+
+  /* Eingaben einreihen: Eintrag i der Liste hat die Nummer m.seq-(n-1-i). Doppelte/alte werden übersprungen, Lücken mit der letzten Eingabe aufgefüllt */
+  function queueInputs(e,m){
+    const n=m.list.length,first=m.seq-n+1;let pushed=0,jumps=0,tail=null;
+    for(let i=0;i<n;i++){
+      const s=first+i;
+      if(e.nextSeq!=null&&s<e.nextSeq)continue;
+      if(e.nextSeq==null)e.nextSeq=s;
+      if(s>e.nextSeq){ // Lücke (Paketverlust länger als die mitgeschickte Liste)
+        const gap=s-e.nextSeq;
+        if(gap>NET.inputMaxGap){e.q.length=0;e.primed=false;e.nextSeq=s;}
+        else{const tl=e.q.length?e.q[e.q.length-1].a.slice():lastOrNeutral(e);tl[4]&=~F_JUMP;for(let g=e.nextSeq;g<s;g++)e.q.push({s:g,a:tl.slice()});e.nextSeq=s;}
+      }
+      const a=m.list[i].slice();
+      e.q.push(tail={s,a});e.nextSeq=s+1;pushed++;if(a[4]&F_JUMP)jumps++;
+    }
+    if(!pushed)return;
+    e.inputAt=now();e.jumpAcc+=jumps;
+    /* Sprung-Drücke, die in keinem Eintrag angekommen sind (Lücke), über jumpSeq nachholen */
+    if(m.jumpSeq>e.jumpAcc){e.pendingJump+=m.jumpSeq-e.jumpAcc;e.jumpAcc=m.jumpSeq;}
+    while(e.q.length>NET.inputQueueCap){const o=e.q.shift();if(o.a[4]&F_JUMP)e.pendingJump++;}
+  }
+  const NEUTRAL=[0,0,0,0,0];
+  function lastOrNeutral(e){const l=e.last?e.last.a.slice():NEUTRAL.slice();l[4]&=~F_JUMP;return l;}
+  /* Eine Eingabe des Clients für den nächsten Physik-Tick in sein Auto legen */
+  function feed(e,c){
+    const q=e.q;
+    if(q.length>NET.inputMaxQueue){ // Stau: aufholen, ältere Eingaben überspringen (ein Sprung-Druck wandert in die nächste)
+      let jump=false;
+      while(q.length>NET.inputBuffer+1){const o=q.shift();e.ack=o.s;if(o.a[4]&F_JUMP)jump=true;}
+      if(jump)q[0].a[4]|=F_JUMP;
+    }
+    if(!e.primed&&q.length>=NET.inputBuffer)e.primed=true;
+    let a;
+    if(e.primed&&q.length){const o=q.shift();e.ack=o.s;e.last=o;a=o.a;}
+    else{if(e.primed)e.primed=false;a=lastOrNeutral(e);} // leer: letzte Eingabe wiederholen (ohne Sprung), danach erst wieder füllen
+    if(e.pendingJump>0&&(a[4]&F_JUMP)===0){a=a.slice();a[4]|=F_JUMP;e.pendingJump--;}
+    unpackInput(a,c.input);
+    if(onApply)onApply(e.pid,e.ack,a);
+  }
+  /* Kein Physik-Schritt (Anstoß-Countdown, Pause): wartende Eingaben verwerfen, damit später nichts Altes abgespielt wird */
+  function flushInputs(){
+    for(const e of peers.values()){e.q.length=0;e.primed=false;e.last=null;if(e.nextSeq!=null)e.ack=e.nextSeq-1;}
+  }
+  /* Physik für den Host-Frame: wie physics.simulate (feste 1/120-s-Schritte), aber vor jedem Schritt bekommt jedes Remote-Auto seine nächste nummerierte Eingabe.
+     Rückgabe false = nicht zuständig (kein laufendes Spiel): dann rechnet der Aufrufer selbst */
+  function simulate(dt){
+    if(closed||!matchActive)return false;
+    const rc=remoteCars();simAcc+=dt;
+    while(simAcc>=DT){for(const [c,e] of rc)feed(e,c);step(DT);simAcc-=DT;}
+    return true;
   }
 
   /* Quick Chat: Cooldown je Spieler, Text und Animation vom Fahrer des Autos */
@@ -184,7 +238,8 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
     tickWatch();
     if(!matchActive)return;
     const t=now();
-    for(const [c,e] of remoteCars())if(t-e.inputAt>NET.inputNeutralAfter)neutralInput(c.input);
+    if(S.G.state!=='play'&&S.G.state!=='goal')flushInputs();
+    for(const [c,e] of remoteCars())if(t-e.inputAt>NET.inputNeutralAfter){neutralInput(c.input);e.q.length=0;e.last=null;e.primed=false;}
     snapAcc+=dt;
     const step=1/NET.snapRate;
     if(snapAcc>=step-1e-6){snapAcc=Math.min(snapAcc-step,step);sendSnapshot();}
@@ -193,12 +248,13 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
     if(!peers.size)return;
     const keys=S.cars.map(carKey);
     const w=worldFromGame({G:S.G,cars:S.cars,ball:S.ball,pads:S.pads,keys,tick:tick++,time:hostTime()});
-    broadcast({type:'snap',...encodeSnapshot(w)});
+    const enc=encodeSnapshot(w);
+    for(const [pid,e] of peers){const c=carOfPid(pid);e.link.send(c?{type:'snap',...enc,x:encodeOwn(c,e.ack)}:{type:'snap',...enc});}
   }
 
   /* ---- Start / Nochmal / Lobby ---- */
   function begin(data){
-    lastSeed=data.seed;matchActive=true;snapAcc=0;tick=0;
+    lastSeed=data.seed;matchActive=true;snapAcc=0;simAcc=0;tick=0;
     for(const e of peers.values())resetInputState(e);
     broadcast({type:'start',slots:data.slots,cfg:data.cfg,seed:data.seed});
     if(game.startMatch)game.startMatch(data.slots,HOST_PID,data.cfg);
@@ -245,9 +301,9 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
   };
 
   const api={
-    source,room,addLink,frame,tick:tickWatch,setHidden,close,onGameEvent,
+    source,room,addLink,frame,simulate,tick:tickWatch,setHidden,close,onGameEvent,
     /* Anbindung an das Spiel (G.net) */
-    net:{role:'host',frame,setHidden,inMatch:()=>false,rematch:startOrRematch,toLobby,leave:()=>close('hostLeft'),sendChat:null,localChat:i=>doChat(HOST_PID,i)},
+    net:{role:'host',frame,simulate,setHidden,inMatch:()=>false,rematch:startOrRematch,toLobby,leave:()=>close('hostLeft'),sendChat:null,localChat:i=>doChat(HOST_PID,i)},
     get matchActive(){return matchActive;},
     peerCount:()=>peers.size
   };

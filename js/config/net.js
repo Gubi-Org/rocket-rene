@@ -19,7 +19,12 @@ export const NET={
   hostOpenTimeout:10,  /* s: Verbindung zum PeerJS-Server beim Raum erstellen */
   codeTries:6,         /* Raumcode-Kollisionen: so oft neu würfeln */
   snapRate:30,         /* Snapshots pro Sekunde (Host -> Clients) */
-  inputRate:60,        /* Eingaben pro Sekunde (Client -> Host), höchstens */
+  /* ---- Eingaben (Client -> Host): eine nummerierte Eingabe pro Physik-Tick (1/120 s), pro Frame gebündelt ---- */
+  inputRedundancy:32,  /* so viele der letzten (noch nicht bestätigten) Eingaben stecken in jeder Nachricht: bis ca. 0,27 s Paketverlust am Stück schaden nichts */
+  inputBuffer:3,       /* Host: Jitter-Puffer je Client in Ticks. Erst wenn so viele Eingaben da sind, wird verbraucht (1 Tick = 8,3 ms zusätzliche Verzögerung auf dem Host) */
+  inputMaxQueue:8,     /* Host: mehr als so viele wartende Eingaben = der Client ist voraus (Jitter-Stau): die ältesten werden übersprungen (Sprünge bleiben erhalten) */
+  inputQueueCap:256,   /* Host: absolute Obergrenze der Warteschlange je Client (Schutz, z. B. wenn der Host-Tab pausiert) */
+  inputMaxGap:60,      /* Host: fehlen mehr als so viele Ticks am Stück (Paketverlust > 0,5 s), wird neu synchronisiert statt aufgefüllt */
   inputNeutralAfter:.5,/* s ohne Eingabe: Auto bekommt neutrale Eingaben */
   /* Lebenszeichen laufen über einen Timer (setInterval), NICHT über requestAnimationFrame: Ein Tab im Hintergrund oder ein verdecktes Fenster
      pausiert rAF, Timer laufen dort aber weiter (gedrosselt auf ca. 1 pro Sekunde). Jede empfangene Nachricht zählt als Lebenszeichen. */
@@ -28,5 +33,20 @@ export const NET={
   silenceTimeoutGame:12,  /* s ohne jede Nachricht im Spiel (Hintergrund-Timer ~1 s, dazu Netz-Ruckler) */
   pingEvery:1,         /* s: Ping des Clients = Keepalive + Latenzmessung; der Host antwortet mit pong */
   snapStaleAfter:1.5,  /* s ohne Snapshot im Spiel (bei lebender Verbindung): Client zeigt "Host pausiert" */
-  chatCooldown:1.2     /* s je Spieler (Host prüft) */
+  chatCooldown:1.2,    /* s je Spieler (Host prüft) */
+
+  /* ---- Client-Vorhersage (Prediction) für das EIGENE Auto ----
+     Der Client rechnet sein Auto mit derselben Physik (updateCar) und seinen Eingaben sofort selbst voraus. Bei jedem Snapshot übernimmt er den
+     Host-Zustand seines Autos und wiederholt alle noch nicht bestätigten Eingaben (Replay). Der Host bleibt maßgeblich.
+     Ball und andere Autos werden NICHT vorhergesagt (bleiben interpoliert), ebenso keine Kollisionen und keine Boost-Pads. */
+  prediction:true,     /* false = Vorhersage aus (altes Verhalten: eigenes Auto wie alle anderen interpoliert, mit Ping + ca. 100 ms Verzögerung). Zum Abschalten bei Problemen */
+  predict:{
+    maxPending:60,     /* Ticks ohne Bestätigung (0,5 s), danach keine Vorhersage mehr (Verbindung hängt): das Auto zeigt dann den interpolierten Host-Stand */
+    smoothDist:1.5,    /* Spiel-Einheiten (1 Auto ca. 3,4 lang): kleinere Abweichungen werden unmerklich ausgeglichen (Zeit: smoothTime) */
+    snapDist:5,        /* größere Abweichungen (Demo, Respawn, Anstoß, Rempler) setzen das Auto sofort an den Host-Stand */
+    smoothAngle:10,    /* Grad: kleinere Drehabweichungen werden weich ausgeglichen */
+    snapAngle:45,      /* Grad: größere Drehabweichungen werden sofort gesetzt */
+    smoothTime:.07,    /* s Zeitkonstante des Ausgleichs kleiner Fehler (nach ca. 3x = 0,2 s sind 95 % weg) */
+    fastTime:.03       /* s Zeitkonstante für mittlere Fehler (zwischen smooth- und snap-Grenze): nach ca. 0,1 s weg */
+  }
 };

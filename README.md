@@ -44,7 +44,7 @@ Bis zu 6 Spieler, 1v1 bis 3v3, direkt zwischen den Browsern (WebRTC über PeerJS
 
 Quick Chat (`1`-`4`) und Scoreboard (`Tab`) funktionieren online wie offline. Siege, Tore und Spiele zählen für den Fortschritt, dazu die "Online-Spiele" für Online-Skins.
 
-**Technik:** Host-Spiel mit 120 Hz, Snapshots ca. 30 pro Sekunde, Clients zeigen mit etwa 100 ms Verzögerung (Interpolation). Es gibt bewusst **keine Client-Vorhersage**: Das eigene Auto reagiert mit Ping plus ca. 100 ms Verzögerung, dafür sehen alle dasselbe. Alle Adressen und Zeiten (auch Ping/Timeout) stehen in `js/config/net.js`.
+**Technik:** Host-Spiel mit 120 Hz, Snapshots ca. 30 pro Sekunde. Das **eigene Auto wird vorhergesagt** (Client-Prediction): Dein Browser rechnet es mit derselben Physik sofort selbst, jede Eingabe hat eine Nummer und geht gebündelt an den Host. Der Host bleibt maßgeblich: Mit jedem Snapshot bekommt dein Browser den Host-Stand deines Autos samt der zuletzt verarbeiteten Eingabe, übernimmt ihn und rechnet die noch unbestätigten Eingaben erneut. Kleine Abweichungen werden unmerklich in ca. 0,1-0,2 s ausgeglichen, große (Demo, Anstoß, Rempler) sofort gesetzt. Ball und andere Autos werden **nicht** vorhergesagt, sondern mit etwa 100 ms Verzögerung interpoliert; Zusammenstöße und Boost-Pads entscheidet der Host. Mit `prediction:false` in `js/config/net.js` lässt sich die Vorhersage abschalten. Alle Adressen und Zeiten (auch Ping/Timeout) stehen ebenfalls dort.
 
 **Bei Verbindungsproblemen:**
 - Beide Seiten die gleiche Spielversion? Bei "Andere Spielversion" die Seite neu laden (`Strg+F5`, im Safari neu laden).

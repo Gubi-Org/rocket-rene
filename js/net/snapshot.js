@@ -16,6 +16,8 @@
    Wire-Format: encodeSnapshot(world) -> JSON-taugliches Objekt mit kurzen Schlüsseln; als Nachricht {type:'snap', ...enc}.
    Ereignisse (Tor, Demo, Boost-Pad, Sprung ...) kommen getrennt als 'event'-Nachrichten. */
 
+import * as PHYS from '../physics.js';
+
 const STATES=['menu','countdown','play','goal','end','paused'];
 const rd=(v,d)=>{const f=10**d;const r=Math.round(v*f)/f;return r===0?0:r;};
 const v3=(a,d)=>[rd(a[0],d),rd(a[1],d),rd(a[2],d)];
@@ -46,7 +48,63 @@ export function encodeSnapshot(w){
   return enc;
 }
 
-/* -> world oder null bei kaputten Daten */
+/* ---- Voller Zustand des EIGENEN Autos (nur für den Empfänger, Feld x der snap-Nachricht) ----
+   Alles, was updateCar (physics.js) zum Weiterrechnen braucht, plus ack = Nummer der zuletzt vom Host verarbeiteten Eingabe dieses Spielers (-1 = noch keine).
+   Format: [ack, flags, px,py,pz, qx,qy,qz,qw, vx,vy,vz, ax,ay,az, nx,ny,nz, boost, stickCd, jumpT, airT, flipT, flipTx, flipTz, hb, boostT, superT, yawW]
+   flags: 1 onSurf, 2 boosting, 4 dead, 8 sup, 16 jumping, 32 canFlip, 64 hasFlipped */
+const O_SURF=1,O_BOOST=2,O_DEAD=4,O_SUP=8,O_JUMPING=16,O_CANFLIP=32,O_FLIPPED=64;
+export const OWN_LEN=29;
+/* Exportiert physics.js eine Liste CAR_SIM_FIELDS (Namen aller Felder, die updateCar zwischen zwei Schritten braucht), wird genau diese Liste übertragen:
+   [ack, dead, dann je Feld: Vector3 = 3 Zahlen, Quaternion = 4, Bool = 0/1, Zahl = 1]. Host und Client haben dieselbe physics.js, die Reihenfolge ist also gleich.
+   Sonst gilt das feste Format oben (Rückfall). */
+const simFields=()=>Array.isArray(PHYS.CAR_SIM_FIELDS)&&PHYS.CAR_SIM_FIELDS.length?PHYS.CAR_SIM_FIELDS:null;
+function flatten(c,fields,out){
+  for(const f of fields){const v=c[f];
+    if(v&&v.isQuaternion)out.push(rd(v.x,5),rd(v.y,5),rd(v.z,5),rd(v.w,5));
+    else if(v&&v.isVector3)out.push(rd(v.x,4),rd(v.y,4),rd(v.z,4));
+    else if(typeof v==='boolean')out.push(v?1:0);
+    else out.push(rd(+v||0,5));}
+  return out;
+}
+/* Zahlen -> Auto (gleiche Reihenfolge wie flatten); false, wenn die Länge nicht passt */
+function unflatten(c,fields,a,i){
+  for(const f of fields){const v=c[f];
+    if(v&&v.isQuaternion){v.set(a[i],a[i+1],a[i+2],a[i+3]);i+=4;}
+    else if(v&&v.isVector3){v.set(a[i],a[i+1],a[i+2]);i+=3;}
+    else if(typeof v==='boolean'){c[f]=a[i]!==0;i++;}
+    else{c[f]=a[i];i++;}}
+  return i===a.length;
+}
+/* Host-Zustand own (aus decodeOwn) auf ein Auto übertragen (Vorhersage-Auto) */
+export function applyOwn(c,own){
+  const fl=simFields();
+  if(own.flat){if(!fl)return false;return unflatten(c,fl,own.flat,0);}
+  c.pos.set(own.pos[0],own.pos[1],own.pos[2]);c.vel.set(own.vel[0],own.vel[1],own.vel[2]);
+  c.q.set(own.q[0],own.q[1],own.q[2],own.q[3]);c.ang.set(own.ang[0],own.ang[1],own.ang[2]);c.n.set(own.n[0],own.n[1],own.n[2]);
+  c.onSurf=own.onSurf;c.boosting=own.boosting;c.sup=own.sup;c.jumping=own.jumping;c.canFlip=own.canFlip;c.hasFlipped=own.hasFlipped;
+  c.boost=own.boost;c.stickCd=own.stickCd;c.jumpT=own.jumpT;c.airT=own.airT;c.flipT=own.flipT;c.flipTx=own.flipTx;c.flipTz=own.flipTz;
+  c.hb=own.hb;c.boostT=own.boostT;c.superT=own.superT;c.yawW=own.yawW;
+  return true;
+}
+export function encodeOwn(c,ack){
+  const fl0=simFields();if(fl0)return flatten(c,fl0,[ack|0,c.dead>0?1:0]);
+  const fl=(c.onSurf?O_SURF:0)|(c.boosting?O_BOOST:0)|(c.dead>0?O_DEAD:0)|(c.sup?O_SUP:0)|(c.jumping?O_JUMPING:0)|(c.canFlip?O_CANFLIP:0)|(c.hasFlipped?O_FLIPPED:0);
+  const q=normQ([c.q.x,c.q.y,c.q.z,c.q.w]);
+  return[ack|0,fl,rd(c.pos.x,3),rd(c.pos.y,3),rd(c.pos.z,3),rd(q[0],5),rd(q[1],5),rd(q[2],5),rd(q[3],5),rd(c.vel.x,2),rd(c.vel.y,2),rd(c.vel.z,2),rd(c.ang.x,3),rd(c.ang.y,3),rd(c.ang.z,3),rd(c.n.x,4),rd(c.n.y,4),rd(c.n.z,4),
+    rd(c.boost,1),rd(c.stickCd,5),rd(c.jumpT,5),rd(c.airT,5),rd(c.flipT,5),rd(c.flipTx,4),rd(c.flipTz,4),rd(c.hb,4),rd(c.boostT,5),rd(c.superT,5),rd(c.yawW,4)];
+}
+/* -> Objekt oder null bei kaputten Daten */
+export function decodeOwn(x){
+  const fl0=simFields();
+  if(fl0){if(!Array.isArray(x)||x.length<3||!x.every(isNum)||!Number.isInteger(x[0]))return null;return{ack:x[0],dead:x[1]===1,flat:x.slice(2)};}
+  if(!Array.isArray(x)||x.length!==OWN_LEN||!x.every(isNum)||!Number.isInteger(x[0])||!Number.isInteger(x[1]))return null;
+  const f=x[1];
+  return{ack:x[0],onSurf:!!(f&O_SURF),boosting:!!(f&O_BOOST),dead:!!(f&O_DEAD),sup:!!(f&O_SUP),jumping:!!(f&O_JUMPING),canFlip:!!(f&O_CANFLIP),hasFlipped:!!(f&O_FLIPPED),
+    pos:[x[2],x[3],x[4]],q:normQ([x[5],x[6],x[7],x[8]]),vel:[x[9],x[10],x[11]],ang:[x[12],x[13],x[14]],n:[x[15],x[16],x[17]],
+    boost:x[18],stickCd:x[19],jumpT:x[20],airT:x[21],flipT:x[22],flipTx:x[23],flipTz:x[24],hb:x[25],boostT:x[26],superT:x[27],yawW:x[28]};
+}
+
+/* -> world oder null bei kaputten Daten (world.own = Zustand des eigenen Autos oder null) */
 export function decodeSnapshot(d){
   if(!d||typeof d!=='object'||!Array.isArray(d.g)||!Array.isArray(d.b)||!Array.isArray(d.c)||!Array.isArray(d.p))return null;
   const g=d.g,b=d.b;
@@ -69,7 +127,7 @@ export function decodeSnapshot(d){
     tick:d.n,time:d.T,
     game:{state:STATES[g[0]]||'play',timeLeft:g[1],overtime:!!g[2],score:[g[3],g[4]],cdT:g[5],goalT:g[6],timeScale:g[7],ballActive:!!g[8],kickoff:!!g[9]},
     ball:{pos:[b[0],b[1],b[2]],vel:[b[3],b[4],b[5]],q:normQ([b[6],b[7],b[8],b[9]]),ang:[b[10],b[11],b[12]]},
-    cars,pads
+    cars,pads,own:d.x===undefined?null:decodeOwn(d.x)
   };
 }
 

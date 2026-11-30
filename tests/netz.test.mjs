@@ -1,6 +1,6 @@
 /* Netz-Logik: node tests/netz.test.mjs (Raumcode, Protokoll, Snapshots, SnapBuffer, Raum) */
 import assert from 'node:assert/strict';
-import {makeRoomCode,isRoomCode,normalizeCode,peerIdFor,parseHash,inviteLink,CODE_ALPHABET,validate,makeInput,jumpPressedNow,cleanName} from '../js/net/protocol.js';
+import {makeRoomCode,isRoomCode,normalizeCode,peerIdFor,parseHash,inviteLink,CODE_ALPHABET,validate,makeInput,packInput,unpackInput,jumpPressedNow,cleanName} from '../js/net/protocol.js';
 import {encodeSnapshot,decodeSnapshot,SnapBuffer,worldFromGame,slerp,offsetFromPong} from '../js/net/snapshot.js';
 import {createRoom,MSG_VERSION} from '../js/net/room.js';
 import {GAME_VERSION,PROTOCOL} from '../js/config/version.js';
@@ -18,11 +18,17 @@ assert.equal(inviteLink('https://x.de/spiel/#alt','ABCDE'),'https://x.de/spiel/#
 assert.equal(parseHash('#'+inviteLink('https://x.de/','FGHJK').split('#')[1]),'FGHJK');
 
 /* ---- Validierer ---- */
-const inp=makeInput(5,12.5,{throttle:1,steer:-.5,pitch:0,roll:0,boost:true,slide:false,jumpHeld:true},3);
+const inp=makeInput(5,12.5,[packInput({throttle:1,steer:-.5,pitch:0,roll:0,boost:true,slide:false,jumpHeld:true},false),packInput({throttle:1,steer:-.5,pitch:0,roll:0,boost:true,slide:false,jumpHeld:true},true)],3,77);
 assert.ok(validate(inp,'client').ok);
-assert.ok(!validate({...inp,steer:2},'client').ok);
-assert.ok(!validate({...inp,throttle:NaN},'client').ok);
-assert.ok(!validate({...inp,boost:1},'client').ok);
+assert.ok(!validate({...inp,list:[[0,101,0,0,0]]},'client').ok);
+assert.ok(!validate({...inp,list:[[NaN,0,0,0,0]]},'client').ok);
+assert.ok(!validate({...inp,list:[[0,0,0,0,16]]},'client').ok);
+assert.ok(!validate({...inp,list:[[0,0,0,0]]},'client').ok);
+assert.ok(!validate({...inp,list:[]},'client').ok);
+assert.ok(!validate({...inp,list:Array(41).fill([0,0,0,0,0])},'client').ok);
+assert.ok(validate({...inp,list:Array(40).fill([100,-100,0,50,15])},'client').ok);
+assert.ok(!validate({...inp,e:-1},'client').ok);
+assert.deepEqual(unpackInput(packInput({throttle:1,steer:-.5,pitch:.123,roll:0,boost:true,slide:false,jumpHeld:true},true),{}),{throttle:1,steer:-.5,pitch:.12,roll:0,boost:true,slide:false,jumpHeld:true,jumpPressed:true},'Eingabe packen/entpacken');
 const {jumpSeq,...ohne}=inp;assert.ok(!validate(ohne,'client').ok);
 assert.ok(!validate({type:'unbekannt'},'client').ok);
 assert.ok(!validate(null,'client').ok);assert.ok(!validate('x','host').ok);assert.ok(!validate([],'client').ok);
