@@ -144,7 +144,7 @@ function fitBox(root){root.updateMatrixWorld(true);const bb=new THREE.Box3(),t=n
   walk(root);return bb;}
 /* Debug: Hitbox als Drahtgitter, per ?hitbox in der URL oder Taste F9 (standardmäßig aus) */
 const hbBoxes=[];let hbOn=false;
-try{hbOn=/[?&]hitbox/.test(location.search);}catch(e){}
+try{hbOn=/[?&]hitbox/.test(location.search);}catch(e){}
 function hbToggle(){hbOn=!hbOn;for(const h of hbBoxes)h.visible=hbOn;}
 try{addEventListener('keydown',e=>{if(e.code==='F9'){e.preventDefault();hbToggle();}});}catch(e){}
 function hitboxLines(){const h=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(HB.W,HB.H,HB.L)),new THREE.LineBasicMaterial({color:0x00ff66,depthTest:false}));
