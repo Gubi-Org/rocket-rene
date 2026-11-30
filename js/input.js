@@ -1,9 +1,9 @@
 import {IS_TOUCH} from './platform.js';
 import {$} from './util.js';
 import {G} from './state.js';
-import {rene} from './car.js';
+import {localCar} from './car.js';
 import {toggleMute} from './audio.js';
-import {chat,hintEl,exportOpen,closeExport,toast} from './ui.js';
+import {chat,hintEl,exportOpen,closeExport,toast,setBoard} from './ui.js';
 import {driverById} from './config/drivers.js';
 import {playEmote} from './emotes.js';
 import {toMenu,togglePause} from './match.js';
@@ -16,7 +16,7 @@ export const touchEl=$('#touch');
 const keys={};let mouseIgn=0,mouseL=false,mouseR=false,jumpQueued=false,prevJump=false,prevCam=false,prevStart=false;const prevPad=[false,false,false,false];
 export const touch={active:false,x:0,y:0,jump:false,boost:false,slide:false,cam:false};
 /* Controller zuletzt benutzt: Fokus-Rahmen in den Menüs, Touch-Knöpfe weg (body.padmode). Berührung, Maus-Klick oder Taste schaltet zurück. */
-let padMode=false,padKnown=false,curPad=null;
+let padMode=false,padKnown=false,curPad=null,touchBoard=false;
 function setPadMode(on){
   if(on===padMode)return;padMode=on;document.body.classList.toggle('padmode',on);
   if(on){closeChatMenu();touch.active=false;touch.x=touch.y=0;releaseTouchButtons();}
@@ -28,14 +28,14 @@ export function rumbleNow(strength,ms){if(!getSetting('vibration')||!curPad)retu
 const CHAT_STATES=['play','goal','countdown'];
 export function sendQuick(i){
   if(!CHAT_STATES.includes(G.state)||G.chatCd>0)return false;
-  const d=driverById(rene.driver),q=d.quickChats[i];if(!q)return false;
-  chat(d.name,q.text,d.farbe);playEmote(rene,q.anim,1.8);G.chatCd=1.2;return true;
+  const me=localCar(),d=driverById(me.driver),q=d.quickChats[i];if(!q)return false;
+  chat(d.name,q.text,d.farbe);playEmote(me,q.anim,1.8);G.chatCd=1.2;return true;
 }
 /* Touch-Menü für Quick Chat */
 const chatMenu=$('#chatMenu');let chatMenuT=0;
 export function closeChatMenu(){chatMenuT=0;chatMenu.classList.add('hidden');$('#chatBtn').setAttribute('aria-expanded','false');}
 function openChatMenu(){
-  const d=driverById(rene.driver);
+  const d=driverById(localCar().driver);
   chatMenu.querySelectorAll('button').forEach((b,i)=>{b.textContent=d.quickChats[i]?d.quickChats[i].text:'';});
   chatMenu.classList.remove('hidden');$('#chatBtn').setAttribute('aria-expanded','true');chatMenuT=performance.now()+6000;
 }
@@ -45,6 +45,7 @@ export function initInput(){
     /* In Textfeldern (Export-Dialog) soll normal getippt werden */
     if(e.target&&e.target.closest&&e.target.closest('textarea,input')){if(e.code==='Escape'&&exportOpen())closeExport();return;}
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+    if(e.code==='Tab'&&CHAT_STATES.includes(G.state))e.preventDefault(); // Tab hält das Scoreboard, nicht den Fokus wechseln
     if(e.repeat)return;keys[e.code]=true;
     if(e.code==='KeyJ')jumpQueued=true; // Flanke merken, auch wenn die Taste vor dem nächsten Frame wieder losgelassen wird
     if(e.code==='Escape'){if(exportOpen())closeExport();else if(G.state==='garage')toMenu();else togglePause();}
@@ -78,6 +79,7 @@ export function initInput(){
   addEventListener('contextmenu',e=>e.preventDefault());
   if(IS_TOUCH){
     document.body.classList.add('touch');
+    $('#boardBtn').addEventListener('click',()=>{touchBoard=!touchBoard;$('#boardBtn').setAttribute('aria-pressed',touchBoard?'true':'false');});
     $('#chatBtn').addEventListener('click',()=>{if(chatMenu.classList.contains('hidden'))openChatMenu();else closeChatMenu();});
     chatMenu.querySelectorAll('button').forEach((b,i)=>b.addEventListener('click',()=>{sendQuick(i);closeChatMenu();}));
     const zone=$('#stickZone'),base=$('#stickBase'),knob=$('#stickKnob');let sid=null,ox=0,oy=0;
@@ -107,7 +109,7 @@ function initTouchButtons(){
   wrap.addEventListener('pointerup',ende);wrap.addEventListener('pointercancel',ende);wrap.addEventListener('lostpointercapture',ende);
 }
 export function pollInput(){
-  const k=keys,inp=rene.input;
+  const k=keys,me=localCar(),inp=me.input;
   let thr=(k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0),st=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0),pitch=thr;
   let jump=mouseR||!!k.KeyJ||touch.jump,boost=mouseL||!!k.KeyK||touch.boost,slide=!!(k.ShiftLeft||k.ShiftRight)||touch.slide,roll=(k.KeyE?1:0)-(k.KeyQ?1:0),cam=!!k.Space||touch.cam;
   if(touch.active){const m=Math.hypot(touch.x,touch.y);st=Math.abs(touch.x)>.12?touch.x:0;pitch=-touch.y;thr=m<.2?0:(touch.y>.55?-1:1);}
@@ -116,11 +118,14 @@ export function pollInput(){
   if(c){padFound();if(c.active){markPadUsed(gp);}}
   const fresh=!!(c&&c.active&&!padMode);if(fresh)setPadMode(true);
   menuUpdate(c,performance.now(),padMode,fresh);
+  /* Scoreboard: Tab / Back (Share) halten; auf Touch schaltet der kleine Knopf um */
+  const showBoard=CHAT_STATES.includes(G.state)&&(!!k.Tab||touchBoard||!!(c&&c.down[PAD.BACK]&&!swallowed[PAD.BACK]));
+  setBoard(showBoard);
   if(c){const d=i=>c.down[i]&&!swallowed[i];
     if(c.steer)st=c.steer;if(c.pitch)pitch=c.pitch;if(Math.abs(c.thr)>.05)thr=c.thr;
     jump=jump||d(PAD.A);boost=boost||d(PAD.B);slide=slide||d(PAD.X);cam=cam||d(PAD.Y);if(d(PAD.LB))roll=-1;if(d(PAD.RB))roll=1;
     const sp=c.down[PAD.START];if(sp&&!prevStart)togglePause();prevStart=sp;
-    /* Steuerkreuz: hoch/rechts/runter/links = Quick Chat 1/2/3/4 (nur bei neuem Druck). Back/Share (8) ist für das Scoreboard (M4/M5) frei. */
+    /* Steuerkreuz: hoch/rechts/runter/links = Quick Chat 1/2/3/4 (nur bei neuem Druck). Back/Share (8) hält das Scoreboard. */
     [PAD.UP,PAD.RIGHT,PAD.DOWN,PAD.LEFT].forEach((bi,i)=>{const p=d(bi);if(p&&!prevPad[i])sendQuick(i);prevPad[i]=p;});}
   else{prevPad.fill(false);prevStart=false;}
   if(chatMenuT>0&&(performance.now()>chatMenuT||!CHAT_STATES.includes(G.state))){chatMenuT=0;closeChatMenu();}

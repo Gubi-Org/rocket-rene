@@ -27,16 +27,21 @@
   <div id="cam">Ball-Cam</div>
   <div id="boost"><svg viewBox="0 0 120 120"><circle class="bgc" cx="60" cy="60" r="58"/><circle class="trk" cx="60" cy="60" r="50"/><circle id="bArc" cx="60" cy="60" r="50"/></svg><b id="bNum">33</b><small>BOOST</small></div>
   <button id="pauseBtn" aria-label="Pause">II</button>
-  <div id="hint"><b>W/S</b> Gas · <b>A/D</b> Lenken · <b>Rechtsklick/J</b> Springen · <b>Linksklick/K</b> Boost<br><b>Shift</b> Drift/Air Roll · <b>Leertaste</b> Ball-Cam · <b>1-4</b> Quick Chat · <b>H</b> Hilfe aus<br>Fahr mit Tempo in die Rampen, dann geht es die Wand hoch.</div>
+  <div id="hint"><b>W/S</b> Gas · <b>A/D</b> Lenken · <b>Rechtsklick/J</b> Springen · <b>Linksklick/K</b> Boost<br><b>Shift</b> Drift/Air Roll · <b>Leertaste</b> Ball-Cam · <b>1-4</b> Quick Chat · <b>Tab</b> Scoreboard · <b>H</b> Hilfe aus<br>Fahr mit Tempo in die Rampen, dann geht es die Wand hoch.</div>
 </div>
 
 <div id="menu" class="screen">
   <div class="panel">
     <h1>ROCKET RENÉ</h1>
-    <p class="sub">Du gegen den Julius-Bot, eins gegen eins in der großen Arena. Die runden Rampen an den Wänden bringen dich mit genug Tempo bis an die Decke. Wähle deinen Fahrer, gewinne Spiele, schieß Tore und schalte neue Autos frei.</p>
-    <div class="opt"><label>Julius-Bot</label><div class="seg" data-k="diff"><button data-v="leicht">Leicht</button><button data-v="normal" class="on">Normal</button><button data-v="profi">Profi</button></div></div>
+    <p class="sub">Eins gegen eins bis drei gegen drei gegen Sigma-Bots in der großen Arena. Die runden Rampen an den Wänden bringen dich mit genug Tempo bis an die Decke. Wähle deinen Fahrer, gewinne Spiele, schieß Tore und schalte neue Autos frei.</p>
+    <div class="opt"><label>Modus</label><div class="seg" data-k="mode"><button data-v="1v1" class="on">1 gegen 1</button><button data-v="2v2">2 gegen 2</button><button data-v="3v3">3 gegen 3</button></div></div>
+    <div class="opt"><label>Mein Team</label><div class="seg" data-k="team"><button data-v="0" class="on tb">Blau</button><button data-v="1" class="to">Orange</button></div></div>
+    <div class="opt"><label>Blau mit Bots füllen</label><div class="seg" data-k="fill0"><button data-v="1" class="on">Ja</button><button data-v="0">Nein</button></div></div>
+    <div class="opt"><label>Orange mit Bots füllen</label><div class="seg" data-k="fill1"><button data-v="1" class="on">Ja</button><button data-v="0">Nein</button></div></div>
+    <div class="opt"><label>Bot-Stärke</label><div class="seg" data-k="diff"><button data-v="leicht">Leicht</button><button data-v="normal" class="on">Normal</button><button data-v="profi">Profi</button></div></div>
     <div class="opt"><label>Spielzeit</label><div class="seg" data-k="len"><button data-v="120">2 Min</button><button data-v="180" class="on">3 Min</button><button data-v="300">5 Min</button></div></div>
     <div class="opt"><label>Kamera an der Wand</label><div class="seg" data-k="wallcam"><button data-v="0" class="on">Fest</button><button data-v="1">Mitdrehen</button></div></div>
+    <p id="startHint" class="startHint" role="status"></p>
     <div class="row"><button id="play" class="btn go">Anstoß</button><button id="toGarage" class="btn" style="min-height:56px">Fahrer + Auto · <span id="curSkin">René · René-Mobil</span></button></div>
     <div class="tlist"><b>Linker Daumen:</b> irgendwo links auflegen und ziehen. Nach oben, links oder rechts gibt Gas und lenkt, nach unten fährt dein Auto rückwärts. In der Luft neigst du damit das Auto.<br><b>Sprung:</b> einmal tippen springt, zweimal ist Doppelsprung, zweimal mit Stick in eine Richtung ist ein Flip. An der Wand springst du von der Wand weg.<br><b>Boost:</b> gedrückt halten. <b>Drift:</b> halten, in der Luft ist das Air Roll. <b>Cam:</b> Ball-Cam an oder aus. <b>Chat-Knopf</b> oben rechts: Quick Chat mit 4 Sprüchen.<br><b>II</b> oben rechts pausiert. Am besten das iPad quer halten.</div>
     <div class="ctrl">
@@ -50,6 +55,7 @@
       <span>Air Roll links / rechts</span><span><kbd>Q</kbd> <kbd>E</kbd></span><span class="pad"><kbd>LB</kbd> <kbd>RB</kbd></span>
       <span>Ball-Cam an/aus</span><span><kbd>Leertaste</kbd></span><span class="pad"><kbd>Y</kbd></span>
       <span>Quick Chat</span><span><kbd>1</kbd>-<kbd>4</kbd></span><span class="pad"><kbd>Steuerkreuz</kbd> hoch / rechts / runter / links</span>
+      <span>Scoreboard</span><span><kbd>Tab</kbd> halten</span><span class="pad"><kbd>Back</kbd> / <kbd>Share</kbd> halten</span>
       <span>Pause · Ton</span><span><kbd>Esc</kbd> · <kbd>M</kbd></span><span class="pad"><kbd>Start</kbd></span>
       <span>Menüs</span><span>Maus oder Tippen</span><span class="pad"><kbd>Steuerkreuz</kbd> / <kbd>Stick</kbd> · <kbd>A</kbd> OK · <kbd>B</kbd> zurück</span>
     </div>
@@ -90,7 +96,7 @@
 </div>
 
 <div id="end" class="screen hidden">
-  <div class="panel" style="width:min(540px,100%)">
+  <div class="panel endPanel">
     <h2 id="endTitle">René gewinnt</h2>
     <div class="big"><span class="b" id="e0">0</span> : <span class="o" id="e1">0</span></div>
     <div class="stats" id="stats"></div>
@@ -99,9 +105,12 @@
   </div>
 </div>
 
+<div id="sboard" class="hidden" aria-label="Scoreboard"><div class="bdPanel" id="sbBody"></div></div>
+
 <div id="toast" role="status" aria-live="polite"></div>
 
 <div id="touch" class="hidden">
+  <button id="boardBtn" aria-label="Scoreboard ein oder aus" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h16v3H4z"/></svg></button>
   <button id="chatBtn" aria-label="Quick Chat" aria-expanded="false" aria-controls="chatMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H11l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg></button>
   <div id="chatMenu" class="hidden" role="menu"><button role="menuitem"></button><button role="menuitem"></button><button role="menuitem"></button><button role="menuitem"></button></div>
   <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
