@@ -3,8 +3,8 @@
    steht in `swallowed`, bis der Knopf losgelassen wird; so rutscht z. B. das A von "Anstoß" nicht als Sprung ins Spiel. */
 import {$} from './util.js';
 import {G} from './state.js';
-import {exportOpen,closeExport} from './ui.js';
-import {toMenu,togglePause} from './match.js';
+import {closeExport,backToLobby} from './ui.js';
+import {togglePause} from './match.js';
 import {PAD,navDir,makeRepeater} from './gamepad.js';
 
 export const swallowed=new Array(17).fill(false);
@@ -13,12 +13,12 @@ const repeat=makeRepeater();
 let lastScreen=null;
 
 /* Welcher Bildschirm nimmt gerade Eingaben an (oberster zuerst), sonst null */
-const SCREENS=['xport','garage','pause','end','menu'];
+const SCREENS=['notice','help','xport','garage','pause','end','menu'];
 export function menuScreen(){
   for(const id of SCREENS){const e=$('#'+id);if(e&&!e.classList.contains('hidden'))return id;}
   return null;
 }
-const sel={xport:'#xCopy',garage:'#gNext',pause:'#resume',end:'#again',menu:'#play'};
+const sel={notice:'#nBtns button',help:'#hClose',xport:'#xCopy',garage:'#gNext',pause:'#resume',end:'#again',menu:'#lbStart'};
 const focusables=root=>[...root.querySelectorAll('button')].filter(b=>!b.disabled&&b.getClientRects().length>0);
 
 /* Nächstes Element in Richtung dir (Mittelpunkte; Abweichung quer zählt stärker) */
@@ -42,16 +42,15 @@ function step(dir,root,cur){
   /* Segment-Umschalter: links/rechts wechselt den Wert (am Rand bleibt es stehen) */
   const seg=cur.closest('.seg');
   if(seg&&horiz){const kids=[...seg.children],i=kids.indexOf(cur)+(dir==='left'?-1:1);if(kids[i]){setFocus(kids[i]);kids[i].click();}return;}
-  /* Garage: links/rechts in der Fahrer- bzw. Auto-Zeile schaltet weiter, hoch/runter wechselt die Zeile */
+  /* Garage und Lobby: links/rechts in der Fahrer- bzw. Auto-Zeile schaltet weiter, hoch/runter wechselt die Zeile */
   const row=cur.closest('.gsel');
   if(row&&horiz){const a=row.querySelectorAll('.arrow');const b=dir==='left'?a[0]:a[a.length-1];if(b)b.click();return;}
   setFocus(nearest(dir,cur,focusables(root)));
 }
 function back(screen){
-  if(screen==='xport')closeExport();
-  else if(screen==='garage')toMenu();
+  if(screen==='notice'||screen==='help'||screen==='xport')closeExport();
+  else if(screen==='garage'||screen==='end')backToLobby();
   else if(screen==='pause')togglePause();
-  else if(screen==='end')toMenu();
 }
 const clickIf=el=>{if(el&&!el.disabled)el.click();};
 
@@ -78,6 +77,12 @@ export function menuUpdate(c,now,padMode,fresh){
         if(edge(PAD.X))clickIf($('#gSelect'));
         else if(edge(PAD.LB))$('#dPrev').click();
         else if(edge(PAD.RB))$('#dNext').click();
+      }
+      else if(screen==='menu'){
+        /* Lobby: LB/RB wechseln den Fahrer, Y startet (Host) bzw. meldet bereit (alle anderen) */
+        if(edge(PAD.LB))clickIf($('#lbDPrev'));
+        else if(edge(PAD.RB))clickIf($('#lbDNext'));
+        else if(edge(PAD.Y))clickIf($('#lbStart').classList.contains('hidden')?$('#lbReady'):$('#lbStart'));
       }
     }
   }else repeat(null,now);

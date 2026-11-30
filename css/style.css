@@ -191,3 +191,92 @@ body.touch #boardBtn{display:grid;place-items:center}
 body.padmode.touch #boardBtn{display:none}
 @media(max-height:520px){.bdTab th,.bdTab td{padding:3px 10px}.bdTab{font-size:14px}.bdHead{margin-bottom:2px}.bdScore{font-size:30px}}
 @media(prefers-reduced-motion:reduce){.bdPanel{animation:none}}
+
+/* ---------- Lobby (Hauptmenü): Panels an den Rändern, in der Mitte bleibt die 3D-Bühne frei ----------
+   Kein backdrop-filter hier: hinter der Lobby läuft der Canvas jeden Frame, Weichzeichnen würde auf dem iPad bremsen. */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#menu.lobby{display:grid;grid-template-columns:minmax(250px,310px) minmax(0,1fr) minmax(250px,310px);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head head" "teams hole rules" "bar bar bar";gap:10px 14px;place-items:stretch;overflow:hidden;touch-action:pan-y;
+  padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  background:linear-gradient(rgba(5,10,30,.62),rgba(5,10,30,0) 20%,rgba(5,10,30,0) 58%,rgba(5,10,30,.74))}
+.lbHead{grid-area:head;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lbTitle{font:400 clamp(26px,3.6vw,38px)/1 "Russo One",sans-serif;font-style:italic;margin:0;text-shadow:-2px 2px 0 var(--blue),2px 4px 0 var(--orange)}
+.chip{font:800 italic 14px/1.2 "Exo 2",sans-serif;padding:7px 14px;border-radius:999px;background:var(--glass);border:1px solid rgba(255,255,255,.16)}
+.chip.ok{border-color:rgba(126,224,161,.65)}.chip.warn{border-color:#ffd24a}.chip.wait{border-color:rgba(255,255,255,.4)}.chip.bad{border-color:#ff9a8a;color:#ffb0a4}
+.lbTeams{grid-area:teams}.lbHole{grid-area:hole;min-height:0}.lbRules{grid-area:rules}
+.lbPanel{width:auto;min-height:0;padding:14px 16px;border-radius:16px;background:rgba(8,14,34,.8);backdrop-filter:none;-webkit-backdrop-filter:none;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.lbPanel h2{font-size:22px;margin:0 0 8px}
+.lbPanel .lbH2{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}
+.lbNote{font-size:14px;opacity:.82;margin:0 0 6px;max-width:none}
+.lbPanel .opt{display:block;margin:10px 0}
+.lbPanel .opt label{display:block;flex:none;width:auto;min-width:0;font-size:14px;opacity:.78;margin-bottom:4px}
+.lbPanel .seg{display:inline-flex}
+.lbPanel .seg button{padding:0 14px;font-size:15px}
+.seg button:disabled{opacity:.5;cursor:default}
+.seg button.on:disabled{opacity:.9;background:rgba(31,134,255,.6)}.seg button.to.on:disabled{background:rgba(255,138,26,.7)}
+.lbMore{margin-top:14px}
+.lbMore .btn{padding:0 14px}
+/* Aufstellung */
+.lbTeam h3{font:400 15px/1 "Russo One",sans-serif;font-style:italic;margin:10px 0 6px}
+h3.tb{color:#5fb0ff}h3.to{color:#ffa040}
+.slots{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.slots.blue{--tc:var(--blue)}.slots.orange{--tc:var(--orange)}
+.slot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:50px;padding:3px 4px 3px 14px;border-radius:10px;background:rgba(255,255,255,.07);box-shadow:inset 4px 0 0 var(--tc)}
+.slot.me{background:rgba(255,255,255,.16)}
+.slot.empty{background:rgba(255,255,255,.03)}
+.slot.empty .sName{opacity:.55;font-weight:700}
+.sTxt{min-width:0;line-height:1.25}
+.sName{display:block;font-weight:800;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sSub{display:block;font-size:13px;opacity:.72;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sKind{min-height:44px;min-width:78px;padding:0 10px;font-size:14px}
+.lbSpec{font-size:14px;opacity:.8;margin:8px 0 0}
+/* Online */
+.lbOnline{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12)}
+#lbOnPanel{margin-top:10px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.btn.sm{font-size:17px;min-height:48px;padding:0 22px}
+.lbJoin,.lbLink{display:flex;gap:8px;align-items:center;max-width:100%;width:100%}
+#lbCode,#lbName,#lbLink{font:700 17px/1.2 "Exo 2",sans-serif;color:var(--ink);background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.22);border-radius:10px;min-height:44px;padding:0 12px;user-select:text;-webkit-user-select:text;touch-action:manipulation;min-width:0}
+#lbCode{width:7.4em;text-align:center;letter-spacing:.2em;text-transform:uppercase}
+#lbLink{flex:1;font-size:13px;font-weight:600}
+#lbCode:focus-visible,#lbName:focus-visible,#lbLink:focus-visible{outline:3px solid #fff;outline-offset:2px;border-color:var(--blue)}
+.lbCodeL{font-weight:800;font-size:14px;opacity:.75}
+.roomCode{font:400 clamp(40px,5vw,56px)/1.05 "Russo One",sans-serif;font-style:italic;letter-spacing:.12em;text-shadow:-3px 3px 0 var(--blue),3px 6px 0 var(--orange);margin:2px 0 10px;user-select:text;-webkit-user-select:text}
+#lbRoomBox .xmsg{display:block;margin:6px 0 8px}
+/* Leiste unten: Name, Fahrer, Auto, Start */
+.lbBar{grid-area:bar;width:auto;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 18px;padding:10px 14px;border-radius:16px;background:rgba(8,14,34,.8);backdrop-filter:none;-webkit-backdrop-filter:none}
+.lbField{display:flex;flex-direction:column;gap:3px;flex:0 1 190px}
+.lbField label{font-size:13px;font-weight:800;opacity:.65}
+.lbField input{width:100%}
+.lbPick{flex:1 1 230px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;align-items:center}
+.lbPick+.lbPick{flex-basis:270px}
+.lbPick .gl{grid-column:1/-1;width:auto;font-size:13px;margin-bottom:3px}
+.lbPick .gname{text-align:center;line-height:1.15;min-width:0}
+.lbPick .gname b{display:block;font:400 21px/1.15 "Russo One",sans-serif;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbPick .gname small{display:block;font-weight:800;font-size:13px;min-height:1.2em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbPick .arrow{min-width:48px;min-height:48px;font-size:26px}
+#lbSState.ok{color:#7ee0a1}#lbSState.lock{color:#ffb36b}
+.lbMain{flex:0 0 auto;margin-left:auto;display:flex}
+.lbMain .btn.go{min-width:176px}
+.lbMain .btn.go[aria-pressed=true]{background:linear-gradient(100deg,#3fcf86,#7ee0a1);box-shadow:0 8px 24px rgba(63,207,134,.3)}
+.lbBar .lbNote{flex:1 1 100%;margin:0}
+.lbBar .kbhint{flex:1 1 100%;margin:0;text-align:left}
+#menu:not(.hidden)~#netPing{display:none}
+/* Dialoge */
+.nText{font-size:17px;margin:0 0 6px;max-width:none;opacity:.92}
+#notice,#help{z-index:30;touch-action:manipulation}
+.hpanel{width:min(780px,100%);max-height:100%;overflow:auto}
+.hpanel .tlist{margin-top:6px}
+/* Einstieg: Panels gleiten leicht hoch (nur Transform und Deckkraft) */
+@keyframes lbIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#menu.lobby .lbPanel{animation:lbIn .35s cubic-bezier(.2,.9,.3,1) both}
+#menu.lobby .lbRules{animation-delay:.06s}#menu.lobby .lbBar{animation-delay:.12s}
+@media(prefers-reduced-motion:reduce){#menu.lobby .lbPanel{animation:none}}
+/* Schmal oder hochkant: eine Spalte, die Bühne oben, alles darunter scrollt */
+@media(max-width:900px),(max-aspect-ratio:1/1){
+  #menu.lobby{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"head" "hole" "bar" "teams" "rules";overflow:auto;align-content:start;gap:10px}
+  .lbHole{min-height:min(38vh,380px)}
+  .lbPanel{overflow:visible}
+  .lbMain{margin-left:0;flex:1 1 100%}
+  .lbMain .btn.go{flex:1}
+}
+@media(max-height:520px){.lbPanel{padding:10px 12px}.lbPanel .opt{margin:6px 0}.lbPick .gl{display:none}.lbBar{padding:6px 10px}.lbTitle{font-size:24px}}
+.lbBar .gsel+.gsel{margin-top:0}

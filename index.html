@@ -30,36 +30,72 @@
   <div id="hint"><b>W/S</b> Gas · <b>A/D</b> Lenken · <b>Rechtsklick/J</b> Springen · <b>Linksklick/K</b> Boost<br><b>Shift</b> Drift/Air Roll · <b>Leertaste</b> Ball-Cam · <b>1-4</b> Quick Chat · <b>Tab</b> Scoreboard · <b>H</b> Hilfe aus<br>Fahr mit Tempo in die Rampen, dann geht es die Wand hoch.</div>
 </div>
 
-<div id="menu" class="screen">
-  <div class="panel">
-    <h1>ROCKET RENÉ</h1>
-    <p class="sub">Eins gegen eins bis drei gegen drei gegen Sigma-Bots in der großen Arena. Die runden Rampen an den Wänden bringen dich mit genug Tempo bis an die Decke. Wähle deinen Fahrer, gewinne Spiele, schieß Tore und schalte neue Autos frei.</p>
-    <div class="opt"><label>Modus</label><div class="seg" data-k="mode"><button data-v="1v1" class="on">1 gegen 1</button><button data-v="2v2">2 gegen 2</button><button data-v="3v3">3 gegen 3</button></div></div>
-    <div class="opt"><label>Mein Team</label><div class="seg" data-k="team"><button data-v="0" class="on tb">Blau</button><button data-v="1" class="to">Orange</button></div></div>
-    <div class="opt"><label>Blau mit Bots füllen</label><div class="seg" data-k="fill0"><button data-v="1" class="on">Ja</button><button data-v="0">Nein</button></div></div>
-    <div class="opt"><label>Orange mit Bots füllen</label><div class="seg" data-k="fill1"><button data-v="1" class="on">Ja</button><button data-v="0">Nein</button></div></div>
-    <div class="opt"><label>Bot-Stärke</label><div class="seg" data-k="diff"><button data-v="leicht">Leicht</button><button data-v="normal" class="on">Normal</button><button data-v="profi">Profi</button></div></div>
-    <div class="opt"><label>Spielzeit</label><div class="seg" data-k="len"><button data-v="120">2 Min</button><button data-v="180" class="on">3 Min</button><button data-v="300">5 Min</button></div></div>
-    <div class="opt"><label>Kamera an der Wand</label><div class="seg" data-k="wallcam"><button data-v="0" class="on">Fest</button><button data-v="1">Mitdrehen</button></div></div>
-    <p id="startHint" class="startHint" role="status"></p>
-    <div class="row"><button id="play" class="btn go">Anstoß</button><button id="toGarage" class="btn" style="min-height:56px">Fahrer + Auto · <span id="curSkin">René · René-Mobil</span></button></div>
-    <div class="tlist"><b>Linker Daumen:</b> irgendwo links auflegen und ziehen. Nach oben, links oder rechts gibt Gas und lenkt, nach unten fährt dein Auto rückwärts. In der Luft neigst du damit das Auto.<br><b>Sprung:</b> einmal tippen springt, zweimal ist Doppelsprung, zweimal mit Stick in eine Richtung ist ein Flip. An der Wand springst du von der Wand weg.<br><b>Boost:</b> gedrückt halten. <b>Drift:</b> halten, in der Luft ist das Air Roll. <b>Cam:</b> Ball-Cam an oder aus. <b>Chat-Knopf</b> oben rechts: Quick Chat mit 4 Sprüchen.<br><b>II</b> oben rechts pausiert. Am besten das iPad quer halten.</div>
-    <div class="ctrl">
-      <span class="h">Aktion</span><span class="h">Tastatur + Maus</span><span class="h pad">Controller</span>
-      <span>Gas / Rückwärts</span><span><kbd>W</kbd> <kbd>S</kbd></span><span class="pad"><kbd>RT</kbd> <kbd>LT</kbd></span>
-      <span>Lenken, in der Luft neigen</span><span><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd></span><span class="pad"><kbd>Linker Stick</kbd></span>
-      <span>Springen (2x = Doppelsprung)</span><span><kbd>Rechtsklick</kbd> oder <kbd>J</kbd></span><span class="pad"><kbd>A</kbd></span>
-      <span>Flip: 2x springen + Richtung</span><span><kbd>J</kbd> + <kbd>W</kbd>/<kbd>A</kbd>/<kbd>S</kbd>/<kbd>D</kbd></span><span class="pad"><kbd>A</kbd> + Stick</span>
-      <span>Boost (halten)</span><span><kbd>Linksklick</kbd> oder <kbd>K</kbd></span><span class="pad"><kbd>B</kbd></span>
-      <span>Drift / Air Roll</span><span><kbd>Shift</kbd></span><span class="pad"><kbd>X</kbd></span>
-      <span>Air Roll links / rechts</span><span><kbd>Q</kbd> <kbd>E</kbd></span><span class="pad"><kbd>LB</kbd> <kbd>RB</kbd></span>
-      <span>Ball-Cam an/aus</span><span><kbd>Leertaste</kbd></span><span class="pad"><kbd>Y</kbd></span>
-      <span>Quick Chat</span><span><kbd>1</kbd>-<kbd>4</kbd></span><span class="pad"><kbd>Steuerkreuz</kbd> hoch / rechts / runter / links</span>
-      <span>Scoreboard</span><span><kbd>Tab</kbd> halten</span><span class="pad"><kbd>Back</kbd> / <kbd>Share</kbd> halten</span>
-      <span>Pause · Ton</span><span><kbd>Esc</kbd> · <kbd>M</kbd></span><span class="pad"><kbd>Start</kbd></span>
-      <span>Menüs</span><span>Maus oder Tippen</span><span class="pad"><kbd>Steuerkreuz</kbd> / <kbd>Stick</kbd> · <kbd>A</kbd> OK · <kbd>B</kbd> zurück</span>
+<div id="menu" class="screen lobby" aria-label="Lobby">
+  <header class="lbHead">
+    <h1 class="lbTitle">ROCKET RENÉ</h1>
+    <span id="lbConn" class="chip" role="status">Offline · gegen Bots</span>
+  </header>
+
+  <section class="panel lbPanel lbTeams" aria-labelledby="lbTeamsH">
+    <h2 id="lbTeamsH">Aufstellung</h2>
+    <div class="lbTeam">
+      <h3 class="tb">Team Blau</h3>
+      <ul id="lbSlots0" class="slots blue"></ul>
     </div>
-  </div>
+    <div class="lbTeam">
+      <h3 class="to">Team Orange</h3>
+      <ul id="lbSlots1" class="slots orange"></ul>
+    </div>
+    <p id="lbSpec" class="lbSpec hidden"></p>
+    <p id="startHint" class="startHint" role="status"></p>
+    <div class="opt"><label>Mein Team</label><div class="seg" data-lb="team"><button type="button" data-v="0" class="tb">Blau</button><button type="button" data-v="1" class="to">Orange</button></div></div>
+    <div class="lbOnline">
+      <div id="lbOffBox">
+        <button type="button" id="lbOnBtn" class="btn" aria-expanded="false" aria-controls="lbOnPanel">Online spielen</button>
+        <div id="lbOnPanel" class="hidden">
+          <button type="button" id="lbCreate" class="btn go sm">Raum erstellen</button>
+          <div class="lbJoin">
+            <label for="lbCode" class="sr">Raumcode</label>
+            <input id="lbCode" type="text" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" inputmode="text">
+            <button type="button" id="lbJoin" class="btn">Beitreten</button>
+          </div>
+          <p id="lbOnMsg" class="xmsg" role="status"></p>
+        </div>
+      </div>
+      <div id="lbRoomBox" class="hidden">
+        <div class="lbCodeL">Raumcode</div>
+        <div id="lbRoomCode" class="roomCode" aria-live="polite"></div>
+        <div class="lbLink"><input id="lbLink" type="text" readonly aria-label="Link zum Raum" spellcheck="false"><button type="button" id="lbCopy" class="btn">Kopieren</button></div>
+        <span id="lbCopyMsg" class="xmsg" role="status"></span>
+        <button type="button" id="lbLeave" class="btn">Raum verlassen</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="lbHole" class="lbHole" aria-hidden="true"></div>
+
+  <section class="panel lbPanel lbRules" aria-labelledby="lbRulesH">
+    <h2 id="lbRulesH">Spiel</h2>
+    <p id="lbRulesNote" class="lbNote hidden">Nur der Host ändert die Spielregeln.</p>
+    <div class="opt"><label>Modus</label><div class="seg" data-lb="mode"><button type="button" data-v="1v1">1v1</button><button type="button" data-v="2v2">2v2</button><button type="button" data-v="3v3">3v3</button></div></div>
+    <div class="opt"><label>Spielzeit</label><div class="seg" data-lb="len"><button type="button" data-v="120">2 Min</button><button type="button" data-v="180">3 Min</button><button type="button" data-v="300">5 Min</button></div></div>
+    <div class="opt"><label>Bot-Stärke</label><div class="seg" data-lb="diff"><button type="button" data-v="leicht">Leicht</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="profi">Profi</button></div></div>
+    <div class="opt"><label>Blau mit Bots füllen</label><div class="seg" data-lb="fill0"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div></div>
+    <div class="opt"><label>Orange mit Bots füllen</label><div class="seg" data-lb="fill1"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div></div>
+    <h2 class="lbH2">Einstellungen</h2>
+    <div class="opt"><label>Kamera an der Wand</label><div class="seg" data-lb="wallcam"><button type="button" data-v="0">Fest</button><button type="button" data-v="1">Mitdrehen</button></div></div>
+    <div class="opt" id="lbQRow"><label>Grafikqualität</label><div class="seg" data-lb="quality"><button type="button" data-v="niedrig">Niedrig</button><button type="button" data-v="mittel">Mittel</button><button type="button" data-v="hoch">Hoch</button></div></div>
+    <div class="row lbMore"><button type="button" id="toGarage" class="btn">Garage</button><button type="button" id="lbProg" class="btn">Fortschritt</button><button type="button" id="lbHelp" class="btn">Steuerung</button></div>
+  </section>
+
+  <footer class="panel lbBar">
+    <div class="lbField"><label for="lbName">Dein Name</label><input id="lbName" type="text" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="René"></div>
+    <div class="gsel lbPick"><span class="gl">Fahrer</span><button type="button" class="btn arrow" id="lbDPrev" aria-label="Vorheriger Fahrer">‹</button><div class="gname"><b id="lbDName">René</b></div><button type="button" class="btn arrow" id="lbDNext" aria-label="Nächster Fahrer">›</button></div>
+    <div class="gsel lbPick"><span class="gl">Auto</span><button type="button" class="btn arrow" id="lbSPrev" aria-label="Vorheriges Auto">‹</button><div class="gname"><b id="lbSName">René-Mobil</b><small id="lbSState"></small></div><button type="button" class="btn arrow" id="lbSNext" aria-label="Nächstes Auto">›</button></div>
+    <div class="lbMain"><button type="button" id="lbStart" class="btn go">Anstoß</button><button type="button" id="lbReady" class="btn go hidden" aria-pressed="false">Bereit</button></div>
+    <p id="lbSNote" class="lbNote hidden">In Team Orange fährt jeder das orange Standard-Auto.</p>
+    <div class="kbhint padhint"><kbd>◄</kbd><kbd>►</kbd> Wert ändern · <kbd>LB</kbd><kbd>RB</kbd> Fahrer · <kbd>Y</kbd> Start / Bereit · <kbd>A</kbd> OK</div>
+  </footer>
 </div>
 
 <div id="garage" class="screen garageWrap hidden">
@@ -88,10 +124,41 @@
   </div>
 </div>
 
+<div id="notice" class="screen hidden" role="alertdialog" aria-modal="true" aria-labelledby="nTitle" aria-describedby="nText">
+  <div class="panel xpanel">
+    <h2 id="nTitle">Hinweis</h2>
+    <p id="nText" class="sub nText"></p>
+    <div class="row" id="nBtns"></div>
+  </div>
+</div>
+
+<div id="help" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="hTitle">
+  <div class="panel xpanel hpanel">
+    <h2 id="hTitle">Steuerung</h2>
+    <div class="tlist"><b>Linker Daumen:</b> irgendwo links auflegen und ziehen. Nach oben, links oder rechts gibt Gas und lenkt, nach unten fährt dein Auto rückwärts. In der Luft neigst du damit das Auto.<br><b>Sprung:</b> einmal tippen springt, zweimal ist Doppelsprung, zweimal mit Stick in eine Richtung ist ein Flip. An der Wand springst du von der Wand weg.<br><b>Boost:</b> gedrückt halten. <b>Drift:</b> halten, in der Luft ist das Air Roll. <b>Cam:</b> Ball-Cam an oder aus. <b>Chat-Knopf</b> oben rechts: Quick Chat mit 4 Sprüchen.<br><b>II</b> oben rechts pausiert. Am besten das iPad quer halten.</div>
+    <div class="ctrl">
+      <span class="h">Aktion</span><span class="h">Tastatur + Maus</span><span class="h pad">Controller</span>
+      <span>Gas / Rückwärts</span><span><kbd>W</kbd> <kbd>S</kbd></span><span class="pad"><kbd>RT</kbd> <kbd>LT</kbd></span>
+      <span>Lenken, in der Luft neigen</span><span><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd></span><span class="pad"><kbd>Linker Stick</kbd></span>
+      <span>Springen (2x = Doppelsprung)</span><span><kbd>Rechtsklick</kbd> oder <kbd>J</kbd></span><span class="pad"><kbd>A</kbd></span>
+      <span>Flip: 2x springen + Richtung</span><span><kbd>J</kbd> + <kbd>W</kbd>/<kbd>A</kbd>/<kbd>S</kbd>/<kbd>D</kbd></span><span class="pad"><kbd>A</kbd> + Stick</span>
+      <span>Boost (halten)</span><span><kbd>Linksklick</kbd> oder <kbd>K</kbd></span><span class="pad"><kbd>B</kbd></span>
+      <span>Drift / Air Roll</span><span><kbd>Shift</kbd></span><span class="pad"><kbd>X</kbd></span>
+      <span>Air Roll links / rechts</span><span><kbd>Q</kbd> <kbd>E</kbd></span><span class="pad"><kbd>LB</kbd> <kbd>RB</kbd></span>
+      <span>Ball-Cam an/aus</span><span><kbd>Leertaste</kbd></span><span class="pad"><kbd>Y</kbd></span>
+      <span>Quick Chat</span><span><kbd>1</kbd>-<kbd>4</kbd></span><span class="pad"><kbd>Steuerkreuz</kbd> hoch / rechts / runter / links</span>
+      <span>Scoreboard</span><span><kbd>Tab</kbd> halten</span><span class="pad"><kbd>Back</kbd> / <kbd>Share</kbd> halten</span>
+      <span>Pause · Ton</span><span><kbd>Esc</kbd> · <kbd>M</kbd></span><span class="pad"><kbd>Start</kbd></span>
+      <span>Menüs</span><span>Maus oder Tippen</span><span class="pad"><kbd>Steuerkreuz</kbd> / <kbd>Stick</kbd> · <kbd>A</kbd> OK · <kbd>B</kbd> zurück</span>
+    </div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn go" id="hClose">Schließen</button></div>
+  </div>
+</div>
+
 <div id="pause" class="screen hidden">
   <div class="panel" style="width:min(440px,100%)">
     <h2>Pause</h2>
-    <div class="row"><button class="btn go" id="resume">Weiter</button><button class="btn" id="restart">Neustart</button><button class="btn" id="toMenu">Menü</button></div>
+    <div class="row"><button class="btn go" id="resume">Weiter</button><button class="btn" id="restart">Neustart</button><button class="btn" id="toMenu">Zur Lobby</button></div>
   </div>
 </div>
 
@@ -101,7 +168,7 @@
     <div class="big"><span class="b" id="e0">0</span> : <span class="o" id="e1">0</span></div>
     <div class="stats" id="stats"></div>
     <div id="unlocks"></div>
-    <div class="row"><button class="btn go" id="again">Nochmal</button><button class="btn" id="endGarage">Garage</button><button class="btn" id="toMenu2">Menü</button></div>
+    <div class="row"><button class="btn go" id="again">Nochmal</button><button class="btn" id="toMenu2">Zur Lobby</button></div>
   </div>
 </div>
 

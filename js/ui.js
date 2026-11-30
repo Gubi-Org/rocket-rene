@@ -10,7 +10,6 @@ import {encodeProgress,decodeProgress,mergeProgress} from './savecode.js';
 import {ball} from './ball.js';
 import {place} from './physics.js';
 import {setLook} from './carmodel.js';
-import {SETTINGS,setSetting} from './settings.js';
 
 /* ---------- HUD und Bildschirme ---------- */
 export const hud=$('#hud'),feed=$('#feed'),bnEl=$('#banner'),bnBig=$('#bnBig'),bnSmall=$('#bnSmall'),countEl=$('#count'),hintEl=$('#hint');
@@ -20,7 +19,9 @@ export function chat(who,msg,col){const d=document.createElement('div');d.classN
 let toastT=0;
 export function toast(text){const e=$('#toast');if(!e)return;e.textContent=text;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),3200);}
 export function banner(big,small,col,dur=2){bnBig.textContent=big;bnBig.style.color=col;bnSmall.textContent=small;bnEl.classList.add('show');G.bnT=dur;}
-export function hideScreens(){for(const id of['#menu','#end','#pause','#garage','#xport'])$(id).classList.add('hidden');}
+/* hooks.hide: die Lobby (lobby/lobby.js) meldet sich hier ab, sobald ein Bildschirm-Wechsel die Menüs schließt (Spielstart, Garage) */
+export const hooks={hide:null};
+export function hideScreens(){for(const id of['#menu','#end','#pause','#garage','#xport','#notice','#help']){const e=$(id);if(e)e.classList.add('hidden');}if(hooks.hide)hooks.hide();}
 /* Namen im Scoreboard und Menü-Knopf */
 /* Hat ein Team genau ein Auto, steht dessen Name im Spielstand, sonst "BLAU" / "ORANGE" */
 export function applyNames(){
@@ -51,8 +52,8 @@ export function offlineRoster(){
   return buildRoster(offlineConfig(),[{pid:'local',name:d.name,driver:prog.driver,skin:prog.skin,team:G.cfg.team}]);
 }
 const NO_START='Ein Team hätte keinen Spieler. Stelle "mit Bots füllen" auf Ja oder wähle ein anderes Team.';
-export function updStartHint(){const ok=canStart(offlineRoster());$('#startHint').textContent=ok?'':NO_START;return ok;}
-export function updMenuLabel(){$('#curSkin').textContent=driverById(prog.driver).name+' · '+skinById(prog.skin).name;}
+export function updStartHint(){const ok=canStart(offlineRoster());const e=$('#startHint');if(e)e.textContent=ok?'':NO_START;return ok;}
+export function updMenuLabel(){const e=$('#curSkin');if(e)e.textContent=driverById(prog.driver).name+' · '+skinById(prog.skin).name;}
 /* Garage */
 export function showSkin(){
   const s=SKINS[G.gIdx],ok=unlocked(s);
@@ -79,37 +80,62 @@ export function updHud(dt){
   updateEngine(G.state==='play'||G.state==='goal'||G.state==='countdown',me);
 }
 
-/* Buttons verdrahten (die Spielablauf-Funktionen kommen aus match.js und werden von main.js übergeben) */
+/* Buttons verdrahten (die Spielablauf-Funktionen kommen aus match.js und werden von main.js übergeben).
+   Die Lobby-Bedienung selbst (Segmente, Fahrer, Auto, Start, Online) steckt in lobby/lobby.js. */
 export function bindUI({playOffline,rematch,toMenu,togglePause,openGarage}){
   G.cfg=Object.assign(defaultConfig(),{team:0});
+  const on=(sel,fn)=>{const e=$(sel);if(e)e.onclick=fn;};
   const stepDriver=n=>{const i=Math.max(0,DRIVERS.findIndex(d=>d.id===prog.driver));prog.driver=DRIVERS[(i+n+DRIVERS.length)%DRIVERS.length].id;saveProg();sfx.pad();updMenuLabel();showSkin();};
-  $('#dPrev').onclick=()=>stepDriver(-1);$('#dNext').onclick=()=>stepDriver(1);
+  on('#dPrev',()=>stepDriver(-1));on('#dNext',()=>stepDriver(1));
   bindExport();
-  $('#gPrev').onclick=()=>{G.gIdx=(G.gIdx+SKINS.length-1)%SKINS.length;showSkin();};
-  $('#gNext').onclick=()=>{G.gIdx=(G.gIdx+1)%SKINS.length;showSkin();};
-  $('#gSelect').onclick=()=>{const s=SKINS[G.gIdx];if(!unlocked(s))return;prog.skin=s.id;saveProg();sfx.pad();showSkin();};
-  $('#gBack').onclick=toMenu;
-  for(const seg of document.querySelectorAll('.seg'))seg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of seg.children)x.classList.toggle('on',x===b);
-    const k=seg.dataset.k,v=b.dataset.v;
-    if(k==='diff')G.diff=v;else if(k==='wallcam')setSetting('followWall',v==='1');else if(k==='len')G.matchLen=+v;
-    else if(k==='mode'&&PER_TEAM[v])G.cfg.mode=v;else if(k==='team')G.cfg.team=+v;else if(k==='fill0')G.cfg.fill[0]=v==='1';else if(k==='fill1')G.cfg.fill[1]=v==='1';
-    updStartHint();});
-  /* gespeicherte Einstellung im Umschalter anzeigen */
-  for(const b of document.querySelectorAll('.seg[data-k=wallcam] button'))b.classList.toggle('on',(b.dataset.v==='1')===SETTINGS.followWall);
-  $('#play').onclick=playOffline;$('#again').onclick=rematch;$('#restart').onclick=rematch;$('#resume').onclick=togglePause;$('#toMenu').onclick=toMenu;$('#toMenu2').onclick=toMenu;
-  $('#toGarage').onclick=openGarage;$('#endGarage').onclick=openGarage;$('#pauseBtn').addEventListener('click',togglePause);
-  updMenuLabel();applyNames();updStartHint();
+  on('#gPrev',()=>{G.gIdx=(G.gIdx+SKINS.length-1)%SKINS.length;showSkin();});
+  on('#gNext',()=>{G.gIdx=(G.gIdx+1)%SKINS.length;showSkin();});
+  on('#gSelect',()=>{const s=SKINS[G.gIdx];if(!unlocked(s))return;prog.skin=s.id;saveProg();sfx.pad();showSkin();});
+  on('#gBack',toMenu);
+  on('#again',rematch);on('#restart',rematch);on('#resume',togglePause);on('#toMenu',toMenu);on('#toMenu2',toMenu);
+  on('#toGarage',openGarage);on('#pauseBtn',togglePause);
+  updMenuLabel();applyNames();
+  toMenuFn=toMenu;
 }
+/* "Zur Lobby" für menunav.js (B-Taste): nutzt dieselbe Funktion wie die Knöpfe */
+let toMenuFn=null;
+export function backToLobby(){if(toMenuFn)toMenuFn();}
 
-/* ---------- Fortschritt exportieren / importieren ---------- */
-const xport=()=>$('#xport');
-export const exportOpen=()=>!xport().classList.contains('hidden');
-export function closeExport(){xport().classList.add('hidden');const b=$('#gProg');if(b)b.focus();}
+/* ---------- Dialoge: Fortschritt, Hinweis, Steuerung ----------
+   exportOpen() / closeExport() heißen noch so, weil input.js (Esc) und menunav.js (B) sie benutzen; sie gelten jetzt für jeden offenen Dialog. */
+const DIALOGS=['notice','help','xport'];
+let opener=null;
+const dlgOpen=id=>{const e=$('#'+id);return !!e&&!e.classList.contains('hidden');};
+export const exportOpen=()=>DIALOGS.some(dlgOpen);
+function openDlg(id){opener=document.activeElement;$('#'+id).classList.remove('hidden');}
+function closeDlg(id){
+  $('#'+id).classList.add('hidden');
+  const o=opener;opener=null;
+  if(o&&o.isConnected&&o.getClientRects().length){try{o.focus();}catch(e){}}
+}
+export function closeExport(){for(const id of DIALOGS)if(dlgOpen(id)){closeDlg(id);return;}}
+/* Hinweis-Dialog: {title, text, buttons:[{label, action}]}; Knopf 0 ist der Hauptknopf (auch primary:true), Esc/B schließt ohne Aktion */
+export function showNotice({title='Hinweis',text='',buttons}={}){
+  $('#nTitle').textContent=title;$('#nText').textContent=text;
+  const wrap=$('#nBtns');wrap.textContent='';
+  const list=buttons&&buttons.length?buttons:[{label:'OK'}];
+  list.forEach((b,i)=>{
+    const el=document.createElement('button');el.type='button';el.className='btn'+(i===0||b.primary?' go':'');el.textContent=b.label||b.text||'OK';
+    el.onclick=()=>{closeDlg('notice');if(typeof b.action==='function')b.action();};wrap.append(el);
+  });
+  if(dlgOpen('xport'))closeDlg('xport');
+  openDlg('notice');const f=wrap.querySelector('button');if(f)f.focus();
+}
+export function openHelp(){openDlg('help');const c=$('#hClose');if(c)c.focus();}
+export function openExport(){
+  $('#xOut').value=encodeProgress(prog);$('#xIn').value='';xMsg($('#xCopyMsg'),'');xMsg($('#xMsg'),'');
+  openDlg('xport');$('#xCopy').focus();
+}
 function xMsg(el,text,kind){el.textContent=text;el.className='xmsg '+(kind||'');}
 function bindExport(){
   const out=$('#xOut'),inp=$('#xIn'),msgC=$('#xCopyMsg'),msgI=$('#xMsg');
-  $('#gProg').onclick=()=>{out.value=encodeProgress(prog);inp.value='';xMsg(msgC,'');xMsg(msgI,'');xport().classList.remove('hidden');$('#xCopy').focus();};
-  $('#xClose').onclick=closeExport;
+  $('#gProg').onclick=openExport;
+  $('#xClose').onclick=closeExport;$('#hClose').onclick=closeExport;
   out.addEventListener('focus',()=>out.select());
   $('#xCopy').onclick=async()=>{
     const txt=out.value;
