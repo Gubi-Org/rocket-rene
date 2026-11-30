@@ -17,7 +17,7 @@ import {createOfflineSource} from './source.js';
 import {initGarage,enterGarage,renderGarage,previewSkin,storedName} from './garage.js';
 import {enterSettings} from '../settingsui.js';
 import {focusMain} from '../menunav.js';
-import {normalizeCode,codeValid,roomLink,stageEntries,stageEntriesFor,stageViewFor,slotKindOf,nextSlotKind,SLOT_LABEL,slotText,canSwitchTeam,canEdit,startHint,perTeam} from './logic.js';
+import {normalizeCode,codeValid,evaluateConnTest,roomLink,stageEntries,stageEntriesFor,stageViewFor,slotKindOf,nextSlotKind,SLOT_LABEL,slotText,canSwitchTeam,canEdit,startHint,perTeam} from './logic.js';
 export {createOfflineSource,showNotice};
 
 /* Profil des lokalen Spielers: Name (gespeichert, sonst der Fahrername), Fahrer und Auto aus dem Fortschritt */
@@ -120,6 +120,7 @@ function init(){
   const code=$('#lbCode');
   code.addEventListener('input',()=>{const v=normalizeCode(code.value);if(code.value!==v)code.value=v;onMsg('');});
   code.addEventListener('keydown',e=>{if(e.key==='Enter')doJoin();});
+  for(const b of m.querySelectorAll('[data-test]'))b.onclick=()=>doConnTest(b);
   $('#lbCopy').onclick=copyLink;$('#lbLeave').onclick=()=>{leaveRoom();};
   $('#lbLink').addEventListener('focus',e=>e.target.select());
 }
@@ -229,6 +230,7 @@ function renderConn(){
 }
 function renderOnline(online){
   $('#lbRoomBox').classList.toggle('hidden',!online);
+  $('#lbTest2').closest('.rule').classList.toggle('hidden',!online); /* offline gibt es nichts zu testen */
   if(online){
     $('#lbRoomCode').textContent=src.code||'';
     const link=src.link||(src.code?roomLink(src.code,location.href.split('#')[0]):'');
@@ -264,6 +266,21 @@ async function doJoin(){
     onMsg('');showLobby(s);
   }catch(e){onMsg('');showNotice({title:'Beitritt nicht möglich',text:(e&&e.userMessage)||'Der Raum konnte nicht betreten werden.',buttons:[{label:'OK'}]});}
   finally{setBusy(false);}
+}
+/* Verbindung testen: Server + WebRTC (net/conntest.js, wird erst bei Bedarf geladen), Ergebnis als Ampel unter dem Knopf */
+let testing=false;
+async function doConnTest(btn){
+  if(testing)return;testing=true;
+  const res=document.getElementById(btn.id==='lbTest2'?'lbTestRes2':'lbTestRes');
+  const label=btn.textContent;
+  btn.classList.add('busy');btn.setAttribute('aria-busy','true');btn.textContent='Teste …';
+  res.className='testRes hidden';res.textContent='';
+  let out;
+  try{const m=await import('../net/conntest.js');out=evaluateConnTest(await m.runConnTest());}
+  catch(e){out=evaluateConnTest({server:false});}
+  btn.classList.remove('busy');btn.removeAttribute('aria-busy');btn.textContent=label;testing=false;
+  res.textContent='';const t=document.createElement('b');t.textContent=out.title;res.append(t,out.text);
+  res.className='testRes '+out.level;
 }
 async function leaveRoom(){
   const old=src;

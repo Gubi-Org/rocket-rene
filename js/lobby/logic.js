@@ -207,3 +207,17 @@ export function confirmKeyAccepted({code,repeat,alt,ctrl,meta,typing}){
   if(!isConfirmCode(code)||alt||ctrl||meta||typing)return false;
   return !repeat;
 }
+
+/* ---------- Verbindungstest: Auswertung der Teilergebnisse (Ampel + Text) ----------
+   r = {server:Boolean (Verbindungsserver erreicht), channel:Boolean (lokaler DataChannel offen), srflx:Boolean (STUN-Kandidat), relay:Boolean (TURN-Kandidat)}
+   Rückgabe: {level:'ok'|'warn'|'bad', title, text} */
+export function evaluateConnTest(r){
+  r=r||{};
+  if(!r.server)return{level:'bad',title:'Wahrscheinlich blockiert',text:'Dieses WLAN lässt die Verbindung nicht zu (Verbindungsserver nicht erreichbar). Tipp: Handy-Hotspot probieren.'};
+  if(!r.channel)return{level:'bad',title:'Wahrscheinlich blockiert',text:'Dieses WLAN lässt die Verbindung nicht zu (WebRTC baut keine Verbindung auf). Tipp: Handy-Hotspot probieren.'};
+  if(r.srflx)return{level:'ok',title:'Bereit',text:'Bereit – Online-Spielen sollte funktionieren.'};
+  if(r.relay)return{level:'ok',title:'Bereit',text:'Bereit – Online-Spielen sollte funktionieren (über Relay, etwas mehr Verzögerung).'};
+  return{level:'warn',title:'Eingeschränkt',text:'Server erreichbar, aber kein STUN/TURN-Kandidat. Könnte in diesem Netz Probleme geben. Tipp: Handy-Hotspot probieren.'};
+}
+/* Kandidatentyp aus der Kandidaten-Zeile ("candidate:… typ srflx …") */
+export function candidateType(line){const m=/ typ (host|srflx|prflx|relay)\b/.exec(String(line||''));return m?m[1]:null;}
