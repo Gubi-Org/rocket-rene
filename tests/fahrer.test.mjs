@@ -2,7 +2,8 @@
    Prüft die Fahrer-Config, die Animationen und den Fortschritts-Code (Export/Import). */
 import assert from 'node:assert/strict';
 import {DRIVERS,driverById,isDriverId,spruchVon} from '../js/config/drivers.js';
-import {SKINS} from '../js/config/skins.js';
+import {SKINS,skinFrei,needFortschritt} from '../js/config/skins.js';
+import {prog,unlocked,needProgress} from '../js/progress.js';
 import {EMOTES,EMOTE_NAMEN,neuerEmote,playEmote,updEmote} from '../js/emotes.js';
 import {encodeProgress,decodeProgress,mergeProgress,COUNTERS} from '../js/savecode.js';
 
@@ -111,7 +112,23 @@ for(const k of COUNTERS)assert.ok(k in p);
   mergeProgress(q,{...r.data,onlineMatches:4});assert.equal(q.onlineMatches,9);mergeProgress(q,{...r.data,onlineMatches:12});assert.equal(q.onlineMatches,12);}
 /* Online-Skin: erst nach den Online-Spielen frei, im Code wählbar */
 {const q={goals:0,wins:0,touches:0,demos:0,proWins:0,matches:0,onlineMatches:2,skin:'standard',driver:'rene'};
-  const d=decodeProgress(bau({...gut,skin:'ungarn',onlineMatches:3})).data;mergeProgress(q,d);assert.equal(q.onlineMatches,3);assert.equal(q.skin,'ungarn');}
+  const d=decodeProgress(bau({...gut,skin:'ungarn',onlineMatches:10})).data;mergeProgress(q,d);assert.equal(q.onlineMatches,10);assert.equal(q.skin,'ungarn');}
 assert.ok(SKINS.length>=13);for(const id of ['rollstuhl','laptop','uhr','rakete','ungarn','breitbau','buerostuhl'])assert.ok(SKINS.some(k=>k.id===id),id);
+/* Skin-Texte: kein Julius als Gegner mehr; Breitbau = 25 Siege ODER 2 Profi-Siege; Online-Skins mit 10 Spielen */
+for(const k of SKINS)assert.ok(!/Julius/.test(k.desc+(k.req||'')),k.id+' nennt Julius');
+assert.match(SKINS.find(k=>k.id==='goldkippe').req,/Sigma-Bot/);
+for(const id of ['ungarn','buerostuhl']){const k=SKINS.find(x=>x.id===id);assert.deepEqual(k.need,['onlineMatches',10]);assert.equal(k.req,'Spiele 10 Online-Spiele');}
+{const bb=SKINS.find(k=>k.id==='breitbau'),f=(wins,pro)=>skinFrei(bb,{wins,proWins:pro});
+  assert.deepEqual(bb.need,['wins',25]);assert.deepEqual(bb.alt,['proWins',2]);assert.equal(bb.req,'Gewinne 25 Spiele oder 2 auf Profi');
+  assert.ok(f(24,2),'24 Siege + 2 Profi');assert.ok(f(25,0),'25 Siege');assert.ok(!f(24,1),'24 + 1 gesperrt');assert.ok(!f(0,0));assert.ok(f(0,5));
+  assert.ok(skinFrei(SKINS[0],{}),'Standard immer frei');
+  const n=needFortschritt(bb,{wins:10,proWins:1});assert.deepEqual(n,{cur:1,max:2,frac:.5},'bester Weg: Profi 1/2');
+  assert.deepEqual(needFortschritt(bb,{wins:20,proWins:0}),{cur:20,max:25,frac:.8});assert.equal(needFortschritt(bb,{wins:99,proWins:0}).frac,1);
+  assert.deepEqual(needFortschritt(SKINS[0],{}),{cur:1,max:1,frac:1});
+  /* progress.js: unlocked/needProgress folgen prog */
+  prog.wins=24;prog.proWins=2;assert.ok(unlocked(bb));prog.proWins=1;assert.ok(!unlocked(bb));assert.equal(needProgress(bb).frac,24/25);prog.wins=25;assert.ok(unlocked(bb));
+  /* Speicher-Code: Breitbau über Profi-Siege wählbar */
+  const q={goals:0,wins:0,touches:0,demos:0,proWins:0,matches:0,onlineMatches:0,skin:'standard',driver:'rene'};
+  mergeProgress(q,decodeProgress(bau({...gut,skin:'breitbau',proWins:2,wins:3})).data);assert.equal(q.skin,'breitbau');}
 assert.equal(SKINS.find(k=>k.id==='ungarn').need[0],'onlineMatches');assert.match(SKINS.find(k=>k.id==='ungarn').req,/Online/);
 console.log('OK');

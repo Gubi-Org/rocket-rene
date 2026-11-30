@@ -4,7 +4,7 @@
      (onlineMatches darf in alten Codes fehlen und zählt dann als 0), onlineMatches (optional)
    - Prüfsumme: FNV-1a (32 Bit) über den base64url-Teil, 8 Hex-Zeichen
    Reine Funktionen ohne Browser-Zugriff (testbar mit node). */
-import {SKINS} from './config/skins.js';
+import {SKINS,skinFrei} from './config/skins.js';
 import {isDriverId,driverById} from './config/drivers.js';
 
 export const COUNTERS=['goals','wins','touches','demos','proWins','matches','onlineMatches'];
@@ -17,7 +17,6 @@ function fnv(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCode
 const toB64=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const fromB64=s=>{let b=s.replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';return atob(b);};
 const skinOf=id=>SKINS.find(s=>s.id===id);
-const skinFrei=(s,p)=>!s.need||p[s.need[0]]>=s.need[1];
 
 /* Code aus dem Fortschritt (prog) erzeugen */
 export function encodeProgress(p){
