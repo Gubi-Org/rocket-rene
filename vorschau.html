@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rocket René – Vorschau</title>
+<link rel="stylesheet" href="css/fonts.css">
+<style>
+/* Vorschau-Seite: nicht im Spielmenü verlinkt. Gleiche Farben und Schriften wie das Spiel (Nachtblau, Blau/Orange, Russo One + Exo 2). */
+:root{--blue:#1f86ff;--orange:#ff8a1a;--ink:#f4f7ff;--glass:rgba(8,14,34,.82);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#0a1230;color:var(--ink);font:16px/1.5 "Exo 2",system-ui,sans-serif}
+/* ein gemeinsamer Renderer: Das Canvas liegt fest hinter der Seite, jede Kachel bekommt per Scissor ihren Ausschnitt */
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:0}
+main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:28px 16px 64px}
+h1{font:400 34px/1.1 "Russo One",sans-serif;margin:0 0 4px;letter-spacing:.02em}
+h2{font:400 22px/1.2 "Russo One",sans-serif;margin:40px 0 14px;color:var(--orange)}
+.sub{margin:0;opacity:.75;max-width:60ch}
+.raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.kachel{display:flex;flex-direction:column;border-radius:10px;overflow:hidden;outline:1px solid rgba(255,255,255,.12)}
+.view{aspect-ratio:4/3;width:100%}
+.fuss{background:var(--glass);padding:10px 14px 14px;flex:1}
+.fuss h3{font:400 19px/1.2 "Russo One",sans-serif;margin:0 0 2px}
+.fuss p{margin:0;font-size:14px;opacity:.78}
+.req{margin-top:4px;font-size:13px;font-weight:700;color:var(--blue)}
+.knoepfe{display:flex;gap:8px;margin-top:10px;align-items:center}
+button{font:italic 800 14px "Exo 2",sans-serif;color:var(--ink);background:rgba(31,134,255,.28);border:1px solid var(--blue);border-radius:6px;padding:5px 14px;cursor:pointer}
+button.frust{background:rgba(255,138,26,.22);border-color:var(--orange)}
+button:hover{filter:brightness(1.25)}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.spruch{font-size:14px;font-style:italic;min-height:1.5em;margin-top:6px;opacity:.9}
+#fehler{display:none;background:#5a1620;padding:12px 16px;border-radius:8px;margin-top:16px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<main>
+  <h1>Vorschau</h1>
+  <p class="sub">Alle Fahrer im René-Mobil und alle neuen Autos mit René. Gleicher Code wie im Spiel, nur zum Ansehen.</p>
+  <div id="fehler"></div>
+  <h2>Fahrer</h2>
+  <div class="raster" id="fahrer"></div>
+  <h2>Neue Auto-Skins</h2>
+  <div class="raster" id="skins"></div>
+</main>
+<script type="module" src="js/vorschau.js"></script>
+</body>
+</html>
