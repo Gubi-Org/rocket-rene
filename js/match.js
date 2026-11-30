@@ -24,8 +24,8 @@ export function startMatch(){initAudio();if(rene.model.skin!==prog.skin)setSkin(
 export function scored(team){
   if(G.state!=='play')return;G.score[team]++;cars[team].goals++;$('#s'+team).textContent=G.score[team];
   G.state='goal';G.goalT=3.6;G.timeScale=.3;boom(ball.pos,team?0xff8a1a:0x1f86ff,200);G.ballActive=false;ball.mesh.visible=false;G.shakeA=1;sfx.goal();
-  if(team===0){banner('TOR!','Rene trifft','#5fb0ff',2.8);setTimeout(()=>chat('Julius',pick(['Schöner Schuss!','Glück gehabt.','Nochmal!','Okay, okay.']),'#ffb36b'),900);}
-  else{banner('TOR!','Julius trifft','#ffa040',2.8);rene.shrug=2.4;chat('Rene','Keine Ahnung.','#9fd0ff');setTimeout(()=>chat('Julius',pick(['Berechnet.','Was für ein Schuss!','Zu einfach.']),'#ffb36b'),900);}
+  if(team===0){banner('TOR!','René trifft','#5fb0ff',2.8);setTimeout(()=>chat('Julius',pick(['Schöner Schuss!','Glück gehabt.','Nochmal!','Okay, okay.']),'#ffb36b'),900);}
+  else{banner('TOR!','Julius trifft','#ffa040',2.8);rene.shrug=2.4;chat('René','Keine Ahnung.','#9fd0ff');setTimeout(()=>chat('Julius',pick(['Berechnet.','Was für ein Schuss!','Zu einfach.']),'#ffb36b'),900);}
 }
 export function afterGoal(){G.timeScale=1;if(G.overtime||G.timeLeft<=0){if(G.score[0]===G.score[1])startOT();else endMatch();return;}startKick();}
 export function startOT(){G.overtime=true;G.timeLeft=0;banner('VERLÄNGERUNG','Das nächste Tor entscheidet','#ffffff',2.6);startKick();}
@@ -33,9 +33,9 @@ export function endMatch(){
   G.state='end';const w=G.score[0]>G.score[1];
   prog.matches++;prog.goals+=rene.goals;prog.touches+=rene.touches;prog.demos+=rene.demos;if(w){prog.wins++;if(G.diff==='profi')prog.proWins++;}saveProg();
   const fresh=SKINS.filter(s=>unlocked(s)&&!G.unlockedBefore.includes(s.id));
-  $('#endTitle').textContent=w?'Rene gewinnt':'Julius gewinnt';$('#e0').textContent=G.score[0];$('#e1').textContent=G.score[1];
+  $('#endTitle').textContent=w?'René gewinnt':'Julius gewinnt';$('#e0').textContent=G.score[0];$('#e1').textContent=G.score[1];
   if(!w)rene.shrug=3;
-  const rows=[['','Rene','Julius'],['Tore',rene.goals,julius.goals],['Ballkontakte',rene.touches,julius.touches],['Demos',rene.demos,julius.demos]];
+  const rows=[['','René','Julius'],['Tore',rene.goals,julius.goals],['Ballkontakte',rene.touches,julius.touches],['Demos',rene.demos,julius.demos]];
   $('#stats').innerHTML=rows.map((r,i)=>`<span${i?'':' style="opacity:.6"'}>${r[0]}</span><span class="r" style="color:#5fb0ff">${r[1]}</span><span class="r" style="color:#ffa040">${r[2]}</span>`).join('');
   $('#unlocks').innerHTML=fresh.map(s=>`<div class="unl">Neuer Skin freigeschaltet: ${s.name}<small>${s.desc}</small></div>`).join('');
   setTimeout(()=>{if(G.state==='end'){$('#end').classList.remove('hidden');if(fresh.length)sfx.unlock();}},1200);

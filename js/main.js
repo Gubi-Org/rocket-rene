@@ -1,4 +1,4 @@
-/* Rocket Rene: verdrahtet alle Module und startet die Game-Loop */
+/* Rocket René: verdrahtet alle Module und startet die Game-Loop */
 import {R,DT} from './config/constants.js';
 import {IS_TOUCH,loadFonts} from './platform.js';
 import {G} from './state.js';

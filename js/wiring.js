@@ -22,7 +22,7 @@ export function wireEvents(){
   });
   on('demo',(victim,killer)=>{
     boom(victim.pos,0xff5522,100);sfx.demo();G.shakeA=.8;
-    chat(killer===rene?'Rene':'Julius',killer===rene?'Julius wurde zerlegt!':'Rene wurde zerlegt!',killer===rene?'#9fd0ff':'#ffb36b');
+    chat(killer===rene?'René':'Julius',killer===rene?'Julius wurde zerlegt!':'René wurde zerlegt!',killer===rene?'#9fd0ff':'#ffb36b');
     if(victim===rene)rene.shrug=2;
   });
   on('ballInGoal',team=>{if(G.state==='menu')resetKick();else scored(team);});

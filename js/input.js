@@ -21,7 +21,7 @@ export function initInput(){
     if(e.code==='KeyM')toggleMute();
     if(e.code==='KeyH'){G.hintT=0;hintEl.style.opacity=hintEl.style.opacity==='0'?1:0;}
     const qi=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);
-    if(qi>=0&&['play','goal','countdown'].includes(G.state)&&G.chatCd<=0){chat('Rene',QC[qi][0],'#9fd0ff');if(QC[qi][1])rene.shrug=1.8;G.chatCd=1.2;}
+    if(qi>=0&&['play','goal','countdown'].includes(G.state)&&G.chatCd<=0){chat('René',QC[qi][0],'#9fd0ff');if(QC[qi][1])rene.shrug=1.8;G.chatCd=1.2;}
   });
   addEventListener('keyup',e=>{keys[e.code]=false;});
   addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseL=mouseR=false;});

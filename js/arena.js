@@ -90,8 +90,8 @@ export function buildArena(){
     const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:0xcfe3ff,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));gl.scale.set(40,40,1);gl.position.copy(hd.position);scene.add(gl);}
 }
 
-/* Stadion-Banner "ROCKET RENE" (braucht die geladene Schrift) */
+/* Stadion-Banner "ROCKET RENÉ" (braucht die geladene Schrift) */
 export function buildBanners(){
-  for(const [z,ry] of [[B+22,Math.PI],[-(B+22),0]]){const t=cv(1024,160,(g,w,h)=>{g.fillStyle='#0b1022';g.fillRect(0,0,w,h);g.font='italic 400 112px "Russo One", sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#1f86ff';g.fillText('ROCKET RENE',w/2-5,h/2+11);g.fillStyle='#ff8a1a';g.fillText('ROCKET RENE',w/2+5,h/2+3);g.fillStyle='#fff';g.fillText('ROCKET RENE',w/2,h/2+7);});
+  for(const [z,ry] of [[B+22,Math.PI],[-(B+22),0]]){const t=cv(1024,160,(g,w,h)=>{g.fillStyle='#0b1022';g.fillRect(0,0,w,h);g.font='italic 400 112px "Russo One", sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#1f86ff';g.fillText('ROCKET RENÉ',w/2-5,h/2+11);g.fillStyle='#ff8a1a';g.fillText('ROCKET RENÉ',w/2+5,h/2+3);g.fillStyle='#fff';g.fillText('ROCKET RENÉ',w/2,h/2+7);});
   const m=new THREE.Mesh(new THREE.PlaneGeometry(64,10),new THREE.MeshBasicMaterial({map:t}));m.position.set(0,H+12,z);m.rotation.y=ry;scene.add(m);}
 }

@@ -111,5 +111,5 @@ export function buildModel(skin,isJulius){
 export function makeTag(text,col){const t=cv(512,128,(g,w,h)=>{g.font='italic 900 66px "Exo 2", sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=12;g.strokeStyle='rgba(0,0,0,.65)';g.strokeText(text,w/2,h/2);g.fillStyle=col;g.fillText(text,w/2,h/2);});
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));s.scale.set(5,1.25,1);s.renderOrder=10;scene.add(s);return s;}
 export const tags=[];
-export function buildTags(){tags.push(makeTag('Rene','#9fd0ff'),makeTag('Julius','#ffb36b'));}
+export function buildTags(){tags.push(makeTag('René','#9fd0ff'),makeTag('Julius','#ffb36b'));}
 export function setSkin(id){scene.remove(rene.model.root);rene.model=buildModel(id,false);}
