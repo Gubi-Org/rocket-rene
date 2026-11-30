@@ -9,6 +9,7 @@ import {encodeProgress,decodeProgress,mergeProgress} from './savecode.js';
 import {ball} from './ball.js';
 import {place} from './physics.js';
 import {setLook} from './carmodel.js';
+import {SETTINGS,setSetting} from './settings.js';
 
 /* ---------- HUD und Bildschirme ---------- */
 export const hud=$('#hud'),feed=$('#feed'),bnEl=$('#banner'),bnBig=$('#bnBig'),bnSmall=$('#bnSmall'),countEl=$('#count'),hintEl=$('#hint');
@@ -53,7 +54,10 @@ export function bindUI({startMatch,toMenu,togglePause,openGarage}){
   $('#gNext').onclick=()=>{G.gIdx=(G.gIdx+1)%SKINS.length;showSkin();};
   $('#gSelect').onclick=()=>{const s=SKINS[G.gIdx];if(!unlocked(s))return;prog.skin=s.id;saveProg();sfx.pad();showSkin();};
   $('#gBack').onclick=toMenu;
-  for(const seg of document.querySelectorAll('.seg'))seg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of seg.children)x.classList.toggle('on',x===b);if(seg.dataset.k==='diff')G.diff=b.dataset.v;else G.matchLen=+b.dataset.v;});
+  for(const seg of document.querySelectorAll('.seg'))seg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of seg.children)x.classList.toggle('on',x===b);
+    if(seg.dataset.k==='diff')G.diff=b.dataset.v;else if(seg.dataset.k==='wallcam')setSetting('followWall',b.dataset.v==='1');else G.matchLen=+b.dataset.v;});
+  /* gespeicherte Einstellung im Umschalter anzeigen */
+  for(const b of document.querySelectorAll('.seg[data-k=wallcam] button'))b.classList.toggle('on',(b.dataset.v==='1')===SETTINGS.followWall);
   $('#play').onclick=startMatch;$('#again').onclick=startMatch;$('#restart').onclick=startMatch;$('#resume').onclick=togglePause;$('#toMenu').onclick=toMenu;$('#toMenu2').onclick=toMenu;
   $('#toGarage').onclick=openGarage;$('#endGarage').onclick=openGarage;$('#pauseBtn').addEventListener('click',togglePause);
   updMenuLabel();applyNames();

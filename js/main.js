@@ -19,6 +19,7 @@ import {visuals} from './visuals.js';
 import {countEl,updHud,bindUI} from './ui.js';
 import {resetKick,startMatch,startOT,endMatch,afterGoal,toMenu,togglePause,openGarage} from './match.js';
 import {wireEvents} from './wiring.js';
+import {loadSettings} from './settings.js';
 
 /* ---------- Loop ---------- */
 let last=performance.now();
@@ -60,6 +61,7 @@ async function init(){
   buildPads();
   buildTags();
   buildBanners();
+  loadSettings(); // vor bindUI, damit der Umschalter den gespeicherten Wert zeigt
   wireEvents();
   initInput();
   bindUI({startMatch,toMenu,togglePause,openGarage});

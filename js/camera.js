@@ -1,5 +1,5 @@
 import {A,B,H,SUPER} from './config/constants.js';
-import {CAM,camTarget,camPosRate,camLookRate,vfovFromHfov} from './config/camera.js';
+import {CAM,camTarget,camPosRate,camLookRate,vfovFromHfov,camFlatFwd} from './config/camera.js';
 import {V,rnd} from './util.js';
 import {tv,tv3,tD,fwd} from './scratch.js';
 import {sdf,normalAt} from './sdf.js';
@@ -9,7 +9,7 @@ import {ball} from './ball.js';
 import {camera} from './render.js';
 
 /* ---------- Kamera ---------- Werte und Rechnung: config/camera.js (CAM, zur Laufzeit änderbar) */
-const camPos=V(0,30,-110),camLook=V(),camFw=V(0,0,1),camUp=V(0,1,0),want=V(),look=V();
+const camPos=V(0,30,-110),camLook=V(),camFw=V(0,0,1),camPrevFw=V(0,0,1),camUp=V(0,1,0),want=V(),look=V();
 export function camConfine(p){for(let i=0;i<3;i++){const s=sdf(p.x,p.y,p.z);if(s>=1.5)break;normalAt(p,tD);p.addScaledVector(tD,1.5-s);}}
 export function updCam(dt){
   if(G.state==='menu'){G.menuT+=dt;camera.up.set(0,1,0);camera.position.set(Math.sin(G.menuT*.07)*A*1.33,H*1.18,Math.cos(G.menuT*.07)*B*1.34);camera.lookAt(ball.pos.x*.4,3.5,ball.pos.z*.4);camera.fov=58;camera.updateProjectionMatrix();G.camSnap=true;return;}
@@ -17,9 +17,14 @@ export function updCam(dt){
   if(G.state==='garage'){G.menuT+=dt;camera.up.set(0,1,0);const a=G.menuT*.35;camera.position.set(Math.sin(a)*6.8,2.9,Math.cos(a)*6.8);camera.lookAt(0,.56,0);camera.fov=50;camera.updateProjectionMatrix();G.camSnap=true;return;}
   const c=rene,p=c.dead>0?c.deathPos:c.pos;
   const wantUp=tv3.set(0,1,0);
-  if(c.onSurf&&c.dead<=0){fwd(c,tv);if(c.n.y<.75)wantUp.copy(c.n);}
+  const follow=CAM.followWall; // an: Kamera-Oben folgt der Fläche; aus: Kamera-Oben bleibt Welt-oben, Blickrichtung waagerecht
+  if(c.onSurf&&c.dead<=0){fwd(c,tv);if(follow){if(c.n.y<.75)wantUp.copy(c.n);}else camFlatFwd(tv,camFw,tv);}
   else{tv.set(c.vel.x,0,c.vel.z);if(tv.length()>6)tv.normalize();else tv.copy(camFw);}
-  camFw.lerp(tv,G.camSnap?1:1-Math.exp(-6*dt)).normalize();
+  camPrevFw.copy(camFw);
+  camFw.lerp(tv,G.camSnap?1:1-Math.exp(-6*dt));
+  if(!follow)camFw.y=0;
+  if(camFw.lengthSq()<1e-6)camFw.copy(camPrevFw);
+  camFw.normalize();
   camUp.lerp(wantUp,G.camSnap?1:1-Math.exp(-4*dt)).normalize();
   camTarget(p,camFw,camUp,c.dead>0?0:c.vel.length(),G.ballCam&&G.ballActive?ball.pos:null,want,look);
   camConfine(want);

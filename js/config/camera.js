@@ -22,6 +22,8 @@ export const CAM_DEFAULT=Object.freeze({
   ballCam:true,
   /* Nicht in RL: Sichtfeld-Erhöhung bei Supersonic (Grad). Standard 0 = aus. */
   superFovBoost:0,
+  /* Kamera folgt der Wand: an = Kamera-Oben passt sich der Fläche an (Kamera dreht an Wand/Decke mit), aus (Standard) = Kamera-Oben bleibt Welt-oben. */
+  followWall:false,
 });
 export const CAM={...CAM_DEFAULT};
 export const setCam=part=>Object.assign(CAM,part);
@@ -53,6 +55,15 @@ export function camTarget(p,fw,up,speed,ballPos,want,look){
     _dir.copy(fw).multiplyScalar(Math.cos(a)).addScaledVector(up,Math.sin(a));
     look.copy(want).addScaledVector(_dir,CAM.distance*UU);
   }
+}
+/* Kamera ohne Mitdrehen: Blickrichtung des Autos waagerecht projiziert. Zeigt das Auto fast senkrecht (Wand hoch/runter, h < CAM_FLAT_MIN),
+   ist die Projektion unzuverlässig: dann bleibt die letzte gültige Richtung (prev). Ergebnis in out (Länge 1, y = 0). */
+export const CAM_FLAT_MIN=.3;
+export function camFlatFwd(fw,prev,out){
+  const h=Math.hypot(fw.x,fw.z);
+  if(h>=CAM_FLAT_MIN)return out.set(fw.x/h,0,fw.z/h);
+  const p=Math.hypot(prev.x,prev.z);
+  return p>1e-6?out.set(prev.x/p,0,prev.z/p):out.set(0,0,1);
 }
 /* Folge-Raten (1/s) aus der Steifheit */
 export const camPosRate=()=>5+20*CAM.stiffness;
