@@ -151,4 +151,9 @@ near(hitFactor(9000*UU),RL.BALL_HIT_CURVE.at(-1)[1],1e-12,'Kurve oberhalb 4600 g
 {setCar();car.q.setFromAxisAngle(UP,Math.PI/2);setBall([front,car.pos.y+OFFU,0],[-u(1000),0,0]);carBall(car);
   assert.ok(ball.vel.x>0,'Auto um 90° gedreht: Vorderseite zeigt nach +x, Ball wird weggeschossen');}
 
+/* RS _OnHit läuft bei jedem Kontakt, auch ohne Annäherung: Ball berührt die Front, fliegt aber schneller weg als das Auto fährt (vn >= 0) -> trotzdem Extra-Impuls */
+{setCar();car.vel.set(0,0,u(500));setBall([0,car.pos.y+OFFU,front],[0,0,u(900)]);carBall(car);
+  const rs=u(400),dv=rs*hitFactor(rs),zEnd=u(900)+dv*hitDir(0,OFFU,front)[2];
+  near(ball.vel.z,zEnd,1e-9,'Extra-Impuls auch bei Kontakt ohne Annäherung');}
+
 console.log('OK');

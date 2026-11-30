@@ -221,13 +221,16 @@ export function carBall(c){
   cr.copy(cn).multiplyScalar(-R);                                 // Berührpunkt relativ zum Ballmittelpunkt
   ct.crossVectors(w,cr).add(cd);                                  // Relativgeschwindigkeit am Berührpunkt
   const vn=ct.dot(cn);
-  if(vn>=0)return;
+  /* RS Arena.cpp _BtCallback_OnCarBallCollision -> Ball::_OnHit läuft bei JEDEM Kontakt, auch ohne Annäherung (Ball liegt auf dem Dach, Auto bremst): Extra-Impuls
+     und Zeitsperre gelten deshalb vor der Prüfung auf Annäherung. Der Impuls wird (wie RS _velocityImpulseCache) nach dem Stoß addiert; Ball.cpp _OnHit: tick > letzterTick + 1 */
+  const extra=c.xCd<=0&&relSpd>0;if(extra)c.xCd=(BALL_HIT_MIN_TICKS-.5)*DT;
+  if(vn>=0){if(extra){const rs=Math.min(relSpd,REL_MAX);v.addScaledVector(cj,rs*hitFactor(rs));clampBall();}return;}
   const J=-(1+CARBALL_RESTITUTION)*vn*M_RED;            // Normalimpuls
   v.addScaledVector(cn,J/BALL_MASS);c.vel.addScaledVector(cn,-J/CAR_MASS);
   ct.addScaledVector(cn,-vn);const vt=ct.length();                // Gleiten tangential, Coulomb mit μ = 2,0
   if(vt>1e-9){const Jt=Math.min(vt*M_TAN,CARBALL_FRICTION*J);ct.multiplyScalar(-Jt/vt);
     v.addScaledVector(ct,1/BALL_MASS);c.vel.addScaledVector(ct,-1/CAR_MASS);spinImpulse(w,cr,ct.multiplyScalar(1/BALL_MASS),R*R);}
-  if(c.xCd<=0&&relSpd>0){c.xCd=(BALL_HIT_MIN_TICKS-.5)*DT;const rs=Math.min(relSpd,REL_MAX);v.addScaledVector(cj,rs*hitFactor(rs));}
+  if(extra){const rs=Math.min(relSpd,REL_MAX);v.addScaledVector(cj,rs*hitFactor(rs));}
   if(c.hitCd<=0&&vn<-1.5){c.hitCd=.12;c.touches++;G.kickoff=false;G.lastBy[c.team]=c;emit('hit',c,cp,Math.min(relSpd,BOOSTSPD));} // Sound, Kamerawackeln, Funken
   clampBall();
 }
