@@ -27,7 +27,7 @@ s=readPad(g);
 assert.equal(s.steer,.8);assert.equal(s.pitch,.6);assert.ok(Math.abs(s.thr-.4)<1e-9);
 assert.ok([PAD.A,PAD.B,PAD.X,PAD.Y,PAD.LB,PAD.START,PAD.UP].every(i=>s.down[i]));assert.ok(!s.down[PAD.RB]);assert.equal(s.active,true);
 /* Deadzone, Trigger nur mit pressed (Safari), fehlende/kaputte Daten */
-assert.equal(readPad(mk({axes:[.1,.14,0,0]})).steer,0);
+assert.equal(readPad(mk({axes:[.05,.08,0,0]})).steer,0);assert.equal(readPad(mk({axes:[.1,.14,0,0]}),.2).steer,0,'eigene Totzone');
 assert.equal(bValue({buttons:[{pressed:true,value:0}]},0),1);
 assert.doesNotThrow(()=>readPad({}));assert.doesNotThrow(()=>readPad({axes:[undefined,NaN],buttons:[null,undefined,{},5]}));
 assert.equal(readPad({axes:[NaN,undefined],buttons:[]}).steer,0);

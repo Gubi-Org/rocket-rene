@@ -1,7 +1,8 @@
 /* Gamepad-Hilfen ohne DOM (damit sie sich in Node testen lassen).
    Safari/iPad meldet Controller oft erst nach dem ersten Tastendruck, liefert null-Einträge oder gar kein getGamepads:
    alles hier liest defensiv und wirft nie. Belegung = Standard-Mapping (Rocket-League-Layout). */
-export const PAD_DEADZONE=.15;
+/* Standard-Totzone des Sticks (Rocket League: 0,10); der Spieler stellt sie in den Einstellungen ein (deadzone, Prozent) */
+export const PAD_DEADZONE=.10;
 export const PAD={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,BACK:8,START:9,UP:12,DOWN:13,LEFT:14,RIGHT:15};
 let lastIdx=-1;
 
@@ -32,11 +33,20 @@ export function bDown(gp,i){const b=btnObj(gp,i);if(b===null)return false;if(typ
 /* Analogwert 0..1 (Trigger); Safari: value, sonst pressed als 1 */
 export function bValue(gp,i){const b=btnObj(gp,i);if(b===null)return 0;if(typeof b==='number')return Math.max(0,Math.min(1,num(b)));const v=num(b.value);return v>0?Math.min(v,1):(b.pressed?1:0);}
 export function axis(gp,i,dz=PAD_DEADZONE){const v=num(gp&&gp.axes?gp.axes[i]:0);return Math.abs(v)>dz?v:0;}
+/* Radiale Totzone für einen Stick (x,y): innerhalb dz = 0, dahinter wird auf 0..1 neu skaliert (voller Ausschlag bleibt 1, Ecken des quadratischen
+   Wertebereichs werden auf Länge 1 begrenzt). Keine Glättung, keine Verzögerung. out optional (wiederverwendbares Objekt, spart Müll pro Frame). */
+export function radialDeadzone(x,y,dz=PAD_DEADZONE,out={x:0,y:0}){
+  x=num(x);y=num(y);dz=Math.max(0,Math.min(.95,dz));const m=Math.hypot(x,y);
+  if(m<=dz||m===0){out.x=0;out.y=0;return out;}
+  const k=Math.min(1,(m-dz)/(1-dz))/m;out.x=x*k;out.y=y*k;return out;
+}
+/* Lenk-Empfindlichkeit: Wert mal Faktor (1 = unverändert), auf -1..1 begrenzt; die Tastatur (immer ±1) bleibt davon unberührt */
+export const applySensitivity=(v,sens=1)=>Math.max(-1,Math.min(1,num(v)*sens));
 
 /* Ein Frame Controller-Zustand. down[i] = Knopf i gedrückt (0..16). */
 export function readPad(gp,dz=PAD_DEADZONE){
   const down=[];for(let i=0;i<17;i++)down.push(bDown(gp,i));
-  const rt=bValue(gp,PAD.RT),lt=bValue(gp,PAD.LT),lx=axis(gp,0,dz),ly=axis(gp,1,dz);
+  const rt=bValue(gp,PAD.RT),lt=bValue(gp,PAD.LT),st=radialDeadzone(gp&&gp.axes?gp.axes[0]:0,gp&&gp.axes?gp.axes[1]:0,dz),lx=st.x,ly=st.y;
   const active=down.some(Boolean)||rt>.2||lt>.2||Math.hypot(lx,ly)>.4;
   return {down,rt,lt,lx,ly,steer:lx,pitch:-ly,thr:rt-lt,active};
 }

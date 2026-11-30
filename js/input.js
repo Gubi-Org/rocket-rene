@@ -7,7 +7,7 @@ import {chat,hintEl,exportOpen,closeExport,toast,setBoard} from './ui.js';
 import {driverById} from './config/drivers.js';
 import {playEmote} from './emotes.js';
 import {toMenu,togglePause} from './match.js';
-import {PAD,pickPad,listPads,markPadUsed,forgetPad,readPad,rumble} from './gamepad.js';
+import {PAD,pickPad,listPads,markPadUsed,forgetPad,readPad,rumble,radialDeadzone,applySensitivity} from './gamepad.js';
 import {menuUpdate,swallowed} from './menunav.js';
 import {getSetting} from './settings.js';
 
@@ -15,6 +15,8 @@ import {getSetting} from './settings.js';
 export const touchEl=$('#touch');
 const keys={};let mouseIgn=0,mouseL=false,mouseR=false,jumpQueued=false,prevJump=false,prevCam=false,prevStart=false;const prevPad=[false,false,false,false];
 export const touch={active:false,x:0,y:0,jump:false,boost:false,slide:false,cam:false};
+/* Stick-Einstellungen (Prozent -> Faktor); wird nur gelesen, keine Glättung: Werte gehen direkt vom Ereignis ins nächste pollInput */
+const dzNow=()=>(getSetting('deadzone')??10)/100,sensNow=()=>(getSetting('sensitivity')??100)/100,_r={x:0,y:0};
 /* Controller zuletzt benutzt: Fokus-Rahmen in den Menüs, Touch-Knöpfe weg (body.padmode). Berührung, Maus-Klick oder Taste schaltet zurück. */
 let padMode=false,padKnown=false,curPad=null,touchBoard=false;
 function setPadMode(on){
@@ -104,10 +106,14 @@ function syncTouchButtons(){
 export function releaseTouchButtons(){tPtr.clear();if(tBtnEls.length)syncTouchButtons();}
 function initTouchButtons(){
   const wrap=$('#tBtns');for(const b of wrap.querySelectorAll('button'))tBtnEls.push(b);
-  /* Knopf unter dem Finger: Lücke zwischen Knöpfen = vorheriger Knopf bleibt, außerhalb des Blocks = keiner */
-  const unter=(e,alt)=>{const el=document.elementFromPoint(e.clientX,e.clientY),b=el&&el.closest?el.closest('#tBtns button'):null;
-    if(b)return b.dataset.b;return el&&el.closest&&el.closest('#tBtns')?alt:null;};
-  wrap.addEventListener('pointerdown',e=>{e.preventDefault();tPtr.set(e.pointerId,unter(e,null));syncTouchButtons();});
+  /* Knopf unter dem Finger: Lücke zwischen Knöpfen = vorheriger Knopf bleibt, außerhalb des Blocks = keiner.
+     Die Kreise der Knöpfe werden einmal pro Fingerdruck gemessen (nicht bei jeder Bewegung: elementFromPoint/getBoundingClientRect erzwingen sonst bei jedem pointermove ein Layout). */
+  let kreise=[],block=null;
+  const messen=()=>{const w=wrap.getBoundingClientRect();block=w;kreise=tBtnEls.map(b=>{const r=b.getBoundingClientRect();return{k:b.dataset.b,x:r.left+r.width/2,y:r.top+r.height/2,r:Math.min(r.width,r.height)/2};});};
+  const unter=(e,alt)=>{
+    for(const c of kreise)if(Math.hypot(e.clientX-c.x,e.clientY-c.y)<=c.r)return c.k;
+    return block&&e.clientX>=block.left&&e.clientX<=block.right&&e.clientY>=block.top&&e.clientY<=block.bottom?alt:null;};
+  wrap.addEventListener('pointerdown',e=>{e.preventDefault();messen();tPtr.set(e.pointerId,unter(e,null));syncTouchButtons();});
   wrap.addEventListener('pointermove',e=>{if(!tPtr.has(e.pointerId))return;const k=unter(e,tPtr.get(e.pointerId));if(k!==tPtr.get(e.pointerId)){tPtr.set(e.pointerId,k);syncTouchButtons();}});
   const ende=e=>{if(tPtr.delete(e.pointerId))syncTouchButtons();};
   wrap.addEventListener('pointerup',ende);wrap.addEventListener('pointercancel',ende);wrap.addEventListener('lostpointercapture',ende);
@@ -116,9 +122,9 @@ export function pollInput(){
   const k=keys,me=localCar(),inp=me.input;
   let thr=(k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0),st=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0),pitch=thr;
   let jump=mouseR||!!k.KeyJ||touch.jump,boost=mouseL||!!k.KeyK||touch.boost,slide=!!(k.ShiftLeft||k.ShiftRight)||touch.slide,roll=(k.KeyE?1:0)-(k.KeyQ?1:0),cam=!!k.Space||touch.cam;
-  if(touch.active){const m=Math.hypot(touch.x,touch.y);st=Math.abs(touch.x)>.12?touch.x:0;pitch=-touch.y;thr=m<.2?0:(touch.y>.55?-1:1);}
+  if(touch.active){const r=radialDeadzone(touch.x,touch.y,dzNow(),_r);st=applySensitivity(r.x,sensNow());pitch=-r.y;thr=Math.hypot(touch.x,touch.y)<.2?0:(touch.y>.55?-1:1);}
   /* Controller (Standard-Mapping): defensiv lesen, Menüs zuerst (was ein Menü braucht, zählt nicht im Spiel) */
-  const gp=pickPad(),c=gp?readPad(gp):null;curPad=gp;
+  const gp=pickPad(),c=gp?readPad(gp,dzNow()):null;curPad=gp;
   if(c){padFound();if(c.active){markPadUsed(gp);}}
   const fresh=!!(c&&c.active&&!padMode);if(fresh)setPadMode(true);
   menuUpdate(c,performance.now(),padMode,fresh);
@@ -126,7 +132,7 @@ export function pollInput(){
   const showBoard=CHAT_STATES.includes(G.state)&&(!!k.Tab||touchBoard||!!(c&&c.down[PAD.BACK]&&!swallowed[PAD.BACK]));
   setBoard(showBoard);
   if(c){const d=i=>c.down[i]&&!swallowed[i];
-    if(c.steer)st=c.steer;if(c.pitch)pitch=c.pitch;if(Math.abs(c.thr)>.05)thr=c.thr;
+    if(c.steer)st=applySensitivity(c.steer,sensNow());if(c.pitch)pitch=c.pitch;if(Math.abs(c.thr)>.05)thr=c.thr;
     jump=jump||d(PAD.A);boost=boost||d(PAD.B);slide=slide||d(PAD.X);cam=cam||d(PAD.Y);if(d(PAD.LB))roll=-1;if(d(PAD.RB))roll=1;
     const sp=c.down[PAD.START];if(sp&&!prevStart)togglePause();prevStart=sp;
     /* Steuerkreuz: hoch/rechts/runter/links = Quick Chat 1/2/3/4 (nur bei neuem Druck). Back/Share (8) hält das Scoreboard. */
