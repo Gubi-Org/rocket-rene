@@ -148,7 +148,7 @@ near(CAR_HB.offF,13.8757*UU,1e-12,'Hitbox-Offset vorwärts');near(CAR_HB.offU,20
   for(const v of [500,1500]){const d0=lerp(RL.STEER_ANGLE_CURVE,v),d1=lerp(RL.POWERSLIDE_STEER_CURVE,v);
     rel(yawRate(v,true),v*kappa(v)*Math.tan(d1)/Math.tan(d0),.002,`Gierrate im Powerslide bei ${v} uu/s`);}
   /* gefahrene Bahn: 1,2 s Vollausschlag, Radius = Weglänge / Richtungsänderung der Geschwindigkeit im Zeitfenster 0,6–1,2 s.
-     Abweichung zur Kurve: Rutschwinkel (die Bahn ist um den Faktor √(1+(ω/GRIP)²) ≈ 1–3 % länger) und Tempoverlust in der Kurve -> Toleranz 4 % */
+     Abweichung zur Kurve: Rutschwinkel (die Bahn ist um den Faktor √(1+(ω/GRIP)²) ≈ 1–2 % länger) und Tempoverlust in der Kurve -> Toleranz 4 % */
   for(const v0 of [1500,1800,2100]){
     const c=frisch(0);c.vel.set(0,0,u(v0));c.input.throttle=1;c.input.steer=1;let s=0,p0=null,a0=null,a1=null,pPrev=c.pos.clone(),vm=0,n=0;
     for(let i=0;i<Math.round(1.2/DT);i++){P.step(DT);const t=(i+1)*DT;if(t>.6){if(!p0){p0=c.pos.clone();a0=Math.atan2(c.vel.x,c.vel.z);}s+=c.pos.distanceTo(pPrev);vm+=c.vel.length();n++;a1=Math.atan2(c.vel.x,c.vel.z);}pPrev.copy(c.pos);}
@@ -161,12 +161,12 @@ near(CAR_HB.offF,13.8757*UU,1e-12,'Hitbox-Offset vorwärts');near(CAR_HB.offU,20
   const c=frisch();c.input.slide=true;c.vel.set(0,0,u(1000));for(let i=0;i<Math.round(.1/DT);i++)P.step(DT);near(c.hb,.5,.02,'Handbremse steigt mit 5/s');
   for(let i=0;i<Math.round(.2/DT);i++)P.step(DT);near(c.hb,1,1e-9,'Handbremse bis 1');
   c.input.slide=false;for(let i=0;i<Math.round(.25/DT);i++)P.step(DT);near(c.hb,.5,.02,'Handbremse fällt mit 2/s');
-  /* Seitenabklingen in einem Schritt: ls · exp(-GRIP · lat · dt) mit lat = (1 - 0,8·Rutschanteil) · 0,1 */
+  /* Seitenabklingen in einem Schritt: ls · (1 - LAT_GRIP_PER_TICK · lat) mit lat = (1 - 0,8·Rutschanteil) · 0,1 */
   const d=frisch(0);d.input.slide=true;d.hb=1;d.vel.set(u(100),0,u(1000));d.input.throttle=0;
   const slip=100/1100,lat=(1-.8*slip)*RL.HANDBRAKE_LAT_FACTOR,qv=d.vel.x;
   P.updateCar(d,DT);
   /* Das Auto zeigt nach +z, Seitengeschwindigkeit liegt auf x */
-  near(d.vel.x,100*UU*Math.exp(-13*lat*DT),1e-7,'Seitenhaftung im Powerslide (Rate 13·0,1·Rutschfaktor)');
+  near(d.vel.x,100*UU*(1-RL.LAT_GRIP_PER_TICK*lat),1e-7,'Seitenhaftung im Powerslide (0,17·0,1·Rutschfaktor je Tick)');
   /* Schwung: mit Powerslide und ohne Gas rollt das Auto nicht aus */
   const e=frisch();e.vel.set(0,0,u(1200));e.input.slide=true;e.hb=1;for(let i=0;i<Math.round(1/DT);i++)P.step(DT);
   near(e.vel.length()/UU,1200,2,'Powerslide ohne Gas: Tempo bleibt (kein Ausrollen)');

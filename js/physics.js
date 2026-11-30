@@ -114,7 +114,7 @@ export function updateCar(c,dt){
     if(brake>0)fs-=Math.sign(fs)*Math.min(asp,H.BRAKE*brake*lng*dt);
     if(motor!==0)fs+=motor*H.ACCEL*curve(H.DRIVE,asp)*lng*dt;
     if(c.boosting)fs+=H.BOOST_GROUND*dt;
-    ls*=Math.exp(-H.GRIP*lat*dt);
+    ls*=Math.pow(1-H.GRIP_TICK*lat,dt/DT);
     c.vel.set(f.x*fs+rt.x*ls,f.y*fs+rt.y*ls,f.z*fs+rt.z*ls);
     c.vel.y-=GRAV*dt;const gn=c.vel.dot(n);c.vel.addScaledVector(n,-gn);
     const sv=c.vel.length();if(sv>H.MAX_SPEED)c.vel.multiplyScalar(H.MAX_SPEED/sv);

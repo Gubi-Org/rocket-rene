@@ -73,6 +73,17 @@ export const HANDBRAKE_LAT_FACTOR=0.1;                         // RS HANDBRAKE_L
 export const HANDBRAKE_LONG_CURVE=[[0,0.5],[1,0.9]];          // RS HANDBRAKE_LONG_FRICTION_FACTOR_CURVE
 export const NON_STICKY_CURVE=[[0,0.1],[0.7075,0.5],[1,1.0]]; // RS NON_STICKY_FRICTION_FACTOR_CURVE (Flächen-Normale hoch -> Faktor, ohne Gas)
 export const STICKY_BASE=0.5;              // RS: Sticky-Kraft = (0,5 + (Gas oder |v|>25 ? 1-|n.hoch| : 0)) · 650 in die Fläche
+/* Seitenhaftung der Räder, aus RocketSim hergeleitet (btVehicleRL.cpp calcFrictionImpulses/applyFrictionImpulses + btContactConstraint.cpp resolveSingleBilateral):
+   je Rad Seitenimpuls = 0,2 (contactDamping) · m_eff · v_quer · Haftfaktor, angewandt mit (Masse/3) · dt; m_eff = 1/(1/m + (rz²/Ixx) + (rx²/Izz)) am Aufstandspunkt
+   (Quer-Achse n=(0,1,0): r×n = (-rz, 0, rx)); Quader-Trägheit der Octane-Hitbox (RS Car.cpp _BulletSetup: calculateLocalInertia der Box). Summe über vier Räder
+   -> Anteil der Quergeschwindigkeit, der pro 1/120-s-Tick abgebaut wird (bei Haftfaktor 1). Ergebnis ≈ 0,17 (≈ 22 /s). Nur die Translation; die Giranteile (Räder drehen das Auto)
+   übernimmt die Lenkkurve in handling.js. */
+export const BT_CONTACT_DAMPING=0.2;       // RS btContactConstraint.cpp resolveSingleBilateral
+export const LAT_GRIP_PER_TICK=(()=>{
+  const m=CAR_MASS,[L,W,Hh]=CAR_HB_SIZE,Ixx=m/12*(W*W+Hh*Hh),Izz=m/12*(L*L+W*W),rz=CAR_SPAWN_REST_Z;
+  let sum=0;for(const [rx] of CAR_WHEELS)sum+=1/(1/m+rz*rz/Ixx+rx*rx/Izz);
+  return BT_CONTACT_DAMPING*sum/3/120;     // (Masse/3 aus calcFrictionImpulses) / m · dt, dt = 1/120
+})();
 export const SLIP_MIN_SPEED=5;             // uu/s: Rutschanteil erst ab dieser Quergeschwindigkeit
 /* ---------- Auto: Sprung / Flip (RS RLConst.h, Car.cpp) ---------- */
 export const JUMP_IMMEDIATE=875/3;         // uu/s sofort beim Absprung (entlang Auto-Oben)

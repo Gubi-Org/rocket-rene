@@ -3,7 +3,7 @@ import * as RL from './rl.js';
 /* Fahrgefühl: alle Werte, die das Verhalten der Autos bestimmen, an einer Stelle.
    Maßstab: 1 uu (Rocket-League-Einheit) = UU Spiel-Einheiten. Tempo in Spiel-Einheiten/s = uu/s × UU, Beschleunigung = uu/s² × UU, Zeiten in s, Winkel in rad.
    Zu jedem Wert steht: RL-Wert in uu · Quelle (RS = RocketSim RLConst.h/Car.cpp, MIT-Lizenz; RLB = RLBot-Wiki; Rohwerte in rl.js). Eigene Näherungen sind als solche markiert.
-   Die Fahrwerte (außer GRIP und WALL_PUSH) sind unverändert die von RocketSim; zum Zurückstellen die Rohwerte in rl.js ändern. */
+   Die Fahrwerte (außer WALL_PUSH) sind unverändert die von RocketSim; zum Zurückstellen die Rohwerte in rl.js ändern. */
 const sc=pts=>pts.map(([x,y])=>[x*UU,y]);
 const sc2=pts=>pts.map(([x,y])=>[x*UU,y*UU]);   // Tempo-Kurven: x und y sind uu/s
 /* Lineare Kurve, außerhalb der Stützpunkte auf die Randwerte geklemmt (wie RocketSim LinearPieceCurve) */
@@ -41,9 +41,10 @@ export const H={
   STEER_ANGLE:sc(RL.STEER_ANGLE_CURVE),SLIDE_ANGLE:sc(RL.POWERSLIDE_STEER_CURVE),WHEELBASE:RL.CAR_WHEELBASE,
   /* Powerslide-Taste: Handbremsen-Wert steigt mit 5/s, fällt mit 2/s (RS) */
   HB_RISE:RL.POWERSLIDE_RISE_RATE,HB_FALL:RL.POWERSLIDE_FALL_RATE,
-  /* Seitenhaftung: Abklingrate der Quergeschwindigkeit (1/s) bei voller Haftung · EIGENE Näherung (RS löst es über Rad-Reibimpulse); 13 war schon vorher so.
-     Wird mit LAT (Rutschanteil -> Faktor, RS LAT_FRICTION_CURVE) und im Powerslide mit 0,1 (RS HANDBRAKE_LAT_FRICTION_FACTOR) multipliziert -> 1,3/s im Powerslide */
-  GRIP:13,LAT:RL.LAT_FRICTION_CURVE,HB_LAT:RL.HANDBRAKE_LAT_FACTOR,HB_LONG:RL.HANDBRAKE_LONG_CURVE,SLIP_MIN:RL.SLIP_MIN_SPEED*UU,
+  /* Seitenhaftung: Anteil der Quergeschwindigkeit, der pro 1/120-s-Tick abgebaut wird, bei Haftfaktor 1 · aus RS-Quelltext hergeleitet (rl.js LAT_GRIP_PER_TICK, ≈ 0,17 = 22/s),
+     gilt für die Translation; die Lenkung (Giranteil der Radimpulse) ersetzt die Lenkkurve. Wird mit LAT (Rutschanteil -> Faktor, RS LAT_FRICTION_CURVE) und im Powerslide
+     mit 0,1 (RS HANDBRAKE_LAT_FRICTION_FACTOR) multipliziert. */
+  GRIP_TICK:RL.LAT_GRIP_PER_TICK,LAT:RL.LAT_FRICTION_CURVE,HB_LAT:RL.HANDBRAKE_LAT_FACTOR,HB_LONG:RL.HANDBRAKE_LONG_CURVE,SLIP_MIN:RL.SLIP_MIN_SPEED*UU,
   /* Haftung ohne Gas nach Flächen-Normale hoch (Boden 1, Wand 0): RS NON_STICKY_FRICTION_FACTOR_CURVE */
   NON_STICKY:RL.NON_STICKY_CURVE,
   /* Sticky-Kraft in die Fläche: (STICKY_BASE + (Gas oder |v| > STOP_SPD ? 1-|n.hoch| : 0)) · Gravitation · RS _UpdateWheels.
