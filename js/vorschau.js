@@ -59,7 +59,7 @@ function skinKachel(s,idx){
 /* Größenvergleich: alle Fahrer stehend nebeneinander, ohne Auto. Jede Figur kommt mit genau dem Maßstab aus dem Auto-Modell (wie im Spiel). */
 function vergleichKachel(){
   const sc=szene(),figuren=[];
-  for(const d of DRIVERS){const m=buildModel('standard',d.id);const g=m.per.g;m.root.removeFromParent();g.position.set(0,0,0);g.rotation.set(0,0,0);sc.add(g);
+  for(const d of DRIVERS){const m=buildModel('standard',d.id);const g=m.per.g;if(m.root.parent)m.root.parent.remove(m.root);g.position.set(0,0,0);g.rotation.set(0,0,0);sc.add(g);
     g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(g);figuren.push({d,g,b,w:b.max.x-b.min.x,h:b.max.y-b.min.y});}
   const gap=Math.max(...figuren.map(f=>f.w))*1.25,hm=Math.max(...figuren.map(f=>f.h)),n=figuren.length,breite=gap*(n-1);
   figuren.forEach((f,i)=>{f.g.position.set(-breite/2+i*gap,-f.b.min.y,0);f.x=f.g.position.x;});
