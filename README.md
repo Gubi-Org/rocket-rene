@@ -4,7 +4,7 @@
 
 ## Spielen
 
-https://gubi-org.github.io/rocket-rene/
+https://rocketrene.gubicraft.de/ (auch: https://gubi-org.github.io/rocket-rene/)
 
 ## Steuerung
 
