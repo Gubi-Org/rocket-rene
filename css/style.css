@@ -30,6 +30,9 @@ html,body{margin:0;height:100%;overflow:hidden;-webkit-touch-callout:none;-webki
 #fpBox .fpGoals b{font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
 #fpBox small{font-size:14px;text-transform:uppercase;letter-spacing:.06em;opacity:.75}
 #hud.freeplay .fpOnly{display:inline}
+#hud.freeplay .fpOff{display:none}
+#fpBox .fpInfTag{display:none;font-size:18px;color:#9fd0ff;letter-spacing:.06em}
+#hud.freeplay.fpInf #fpBox .fpInfTag{display:inline}
 #pause .pKeys{margin:14px 0 0;font-size:13px;line-height:1.5;opacity:.75}
 #pause.freeplay .pKeys{display:block}
 #pause .pKeys kbd{font:700 12px "Exo 2",sans-serif;background:rgba(255,255,255,.12);border-radius:5px;padding:1px 6px;white-space:nowrap}

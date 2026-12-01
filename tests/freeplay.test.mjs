@@ -7,7 +7,12 @@ import {cars,setupCars} from '../js/car.js';
 import {ball} from '../js/ball.js';
 import {KICK_BLUE} from '../js/config/kickoff.js';
 import {prog} from '../js/progress.js';
-import {freeplayRoster,freeplayBegin,freeplayReset,freeplayScored,freeplayTick,FP_GOAL_T} from '../js/freeplay.js';
+import {freeplayRoster,freeplayBegin,freeplayReset,freeplayScored,freeplayTick,freeplayAction,freeplayBallToMe,freeplayBallToRoof,freeplayToggleBoost,FP_ACTIONS,FP_GOAL_T} from '../js/freeplay.js';
+import {CAR_HB,R,DT} from '../js/config/constants.js';
+import {updateBall} from '../js/physics.js';
+import {fwd,upOf} from '../js/scratch.js';
+import {on} from '../js/events.js';
+on('ballInGoal',()=>{});
 
 const progVorher=JSON.stringify(prog);
 const slots=freeplayRoster({name:'René',driver:'rene',skin:'standard'});
@@ -55,6 +60,49 @@ for(const st of ['play','goal','paused']){
   assert.ok(atSpot(car),'Reset: Auto auf einem blauen Anstoß-Platz');
 }
 assert.equal(G.fpGoals,7,'Reset ändert den Zähler nicht');
+
+// ---- Übungsfunktionen (statt Quick Chat) ----
+assert.equal(FP_ACTIONS.length,4);
+G.freeplay=true;
+// 1: Reset
+car.pos.set(500,car.pos.y,-900);ball.pos.set(-300,40,600);ball.vel.set(5,5,5);G.state='play';
+assert.equal(freeplayAction(0),true);near(ball.pos.x,0,'Reset Ball x');assert.equal(ball.vel.length(),0);assert.ok(atSpot(car));
+// 2: Ball zu mir – Auto mit Tempo, Ball fliegt in flachem Bogen heran
+{
+  car.pos.set(30,car.pos.y,-50);car.vel.set(0,0,0);car.q.set(0,Math.sin(.2),0,Math.cos(.2));G.state='play';
+  const f=fwd(car,car.pos.clone()).setY(0).normalize(); // Fahrtrichtung
+  assert.equal(freeplayAction(1),true);
+  const d0=ball.pos.clone().sub(car.pos);d0.y=0;
+  assert.ok(Math.abs(d0.length()-1500*(2.6/91.25))<1e-6,'Ball ca. 1500 uu vor dem Auto');assert.ok(d0.normalize().dot(f)>.99,'in Fahrtrichtung');
+  assert.ok(ball.pos.y>BALL_RA,'Ball in der Luft');
+  let dmin=1e9,t=0,ymax=ball.pos.y;
+  for(;t<2;t+=DT){updateBall(DT);dmin=Math.min(dmin,Math.hypot(ball.pos.x-car.pos.x,ball.pos.z-car.pos.z));ymax=Math.max(ymax,ball.pos.y);}
+  assert.ok(dmin<1.5,'Ball erreicht das Auto ungefähr: '+dmin);
+  assert.ok(ymax<ball.pos.y+60,'flacher Bogen');
+  // deterministisch
+  freeplayBallToMe();const a=ball.vel.clone();freeplayBallToMe();assert.ok(a.equals(ball.vel),'deterministisch');
+  // Auto in Bewegung: Ball bewegt sich relativ zum Auto auf es zu
+  car.vel.copy(f).multiplyScalar(20);freeplayBallToMe();
+  const rv=ball.vel.clone().sub(car.vel);rv.y=0;assert.ok(rv.dot(f)<0,'relativ auf das Auto zu');
+}
+// 3: Ball aufs Dach
+{
+  car.pos.set(-40,car.pos.y,60);car.vel.set(10,0,-7);G.state='goal';G.ballActive=false;
+  assert.equal(freeplayAction(2),true);
+  const up=upOf(car,car.pos.clone());const exp=car.pos.clone().addScaledVector(up,CAR_HB.offU+CAR_HB.H/2+R);
+  assert.ok(ball.pos.distanceTo(exp)<1e-9,'Ball mittig auf dem Dach');
+  assert.ok(ball.vel.distanceTo(car.vel)<1e-9,'gleiche Geschwindigkeit');
+  assert.equal(G.state,'play');assert.equal(G.ballActive,true);
+}
+// 4: Unendlich Boost
+{
+  car.boost=20;assert.equal(freeplayAction(3),true);assert.equal(G.fpInfBoost,true);assert.equal(car.boost,100);
+  car.boost=3;G.state='play';freeplayTick(1/60);assert.equal(car.boost,100,'Boost bleibt 100');
+  G.state='goal';car.boost=0;freeplayTick(1/60);assert.equal(car.boost,100,'auch in der Tor-Pause');
+  freeplayAction(3);assert.equal(G.fpInfBoost,false);car.boost=5;freeplayTick(1/60);assert.equal(car.boost,5,'aus: kein Auffüllen');
+  freeplayToggleBoost();freeplayBegin();assert.equal(G.fpInfBoost,false,'neuer Freeplay-Start: aus');
+}
+G.freeplay=false;assert.equal(freeplayAction(1),false,'außerhalb Freeplay nichts');
 G.freeplay=false;assert.equal(freeplayReset(),false,'Reset nur im Freeplay');
 
 assert.equal(JSON.stringify(prog),progVorher,'Fortschritt unverändert');

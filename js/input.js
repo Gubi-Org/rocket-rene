@@ -6,7 +6,8 @@ import {toggleMute} from './audio.js';
 import {chat,hintEl,exportOpen,closeExport,toast,setBoard} from './ui.js';
 import {driverById} from './config/drivers.js';
 import {playEmote} from './emotes.js';
-import {toMenu,togglePause,resetFreeplay} from './match.js';
+import {toMenu,togglePause,resetFreeplay,freeplayDo} from './match.js';
+import {FP_ACTIONS} from './freeplay.js';
 import {PAD,pickPad,listPads,markPadUsed,forgetPad,readPad,rumble,radialDeadzone,applySensitivity} from './gamepad.js';
 import {menuUpdate,swallowed} from './menunav.js';
 import {getSetting,setSetting} from './settings.js';
@@ -29,6 +30,7 @@ export function rumbleNow(strength,ms){if(!getSetting('vibration')||!curPad)retu
 /* Quick Chat: Texte und Animationen kommen vom gewählten Fahrer (config/drivers.js). i = 0..3 */
 const CHAT_STATES=['play','goal','countdown'];
 export function sendQuick(i){
+  if(G.freeplay)return freeplayDo(i); /* Freeplay: kein Quick Chat, stattdessen Übungsfunktionen */
   if(!CHAT_STATES.includes(G.state)||G.chatCd>0)return false;
   const me=localCar(),d=driverById(me.driver),q=d.quickChats[i];if(!q)return false;
   /* Online-Client: nur anfragen; Text, Animation und Cooldown kommen vom Host (Ereignis 'chat' an alle, auch an mich) */
@@ -42,7 +44,7 @@ const chatMenu=$('#chatMenu');let chatMenuT=0;
 export function closeChatMenu(){chatMenuT=0;chatMenu.classList.add('hidden');$('#chatBtn').setAttribute('aria-expanded','false');}
 function openChatMenu(){
   const d=driverById(localCar().driver);
-  chatMenu.querySelectorAll('button').forEach((b,i)=>{b.textContent=d.quickChats[i]?d.quickChats[i].text:'';});
+  chatMenu.querySelectorAll('button').forEach((b,i)=>{b.textContent=G.freeplay?FP_ACTIONS[i].label:(d.quickChats[i]?d.quickChats[i].text:'');});
   chatMenu.classList.remove('hidden');$('#chatBtn').setAttribute('aria-expanded','true');chatMenuT=performance.now()+6000;
 }
 export function initInput(){
@@ -137,7 +139,7 @@ export function pollInput(){
   if(c){const d=i=>c.down[i]&&!swallowed[i];
     if(c.steer)st=applySensitivity(c.steer,sensNow());if(c.pitch)pitch=c.pitch;if(Math.abs(c.thr)>.05)thr=c.thr;
     jump=jump||d(PAD.A);boost=boost||d(PAD.B);slide=slide||d(PAD.X);cam=cam||d(PAD.Y);if(d(PAD.LB))roll=-1;if(d(PAD.RB))roll=1;
-    /* Freeplay: rechten Stick drücken (R3) setzt Ball und Auto zurück; Quick Chat (Steuerkreuz) und Scoreboard (Back) bleiben unberührt */
+    /* Freeplay: rechten Stick drücken (R3) setzt Ball und Auto zurück; das Steuerkreuz löst im Freeplay die Übungen aus (sendQuick) */
     const r3=d(PAD.R3);if(r3&&!prevR3&&G.freeplay)resetFreeplay();prevR3=r3;
     const sp=c.down[PAD.START];if(sp&&!prevStart)togglePause();prevStart=sp;
     /* Steuerkreuz: hoch/rechts/runter/links = Quick Chat 1/2/3/4 (nur bei neuem Druck). Back/Share (8) hält das Scoreboard. */

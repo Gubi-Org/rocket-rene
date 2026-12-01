@@ -15,8 +15,8 @@ import {setLook,buildModel} from './carmodel.js';
 import {playEmote} from './emotes.js';
 import {canStart,botBaseName,BOT_DRIVER} from './teams.js';
 import {refreshTags,freeTag} from './visuals.js';
-import {freeplayRoster,freeplayBegin,freeplayReset,freeplayScored,freeplayTick} from './freeplay.js';
-import {hud,chat,hideScreens,showSkin,applyNames,updMenuLabel,offlineRoster,updStartHint,boardHTML,setBoard,toast,applyFreeplayUI} from './ui.js';
+import {freeplayRoster,freeplayBegin,freeplayReset,freeplayScored,freeplayTick,freeplayAction,FP_ACTIONS} from './freeplay.js';
+import {hud,chat,hideScreens,showSkin,applyNames,updMenuLabel,offlineRoster,updStartHint,boardHTML,setBoard,toast,applyFreeplayUI,setFpBoostUI} from './ui.js';
 
 /* ---------- Spielablauf ----------
    Die Abläufe hier (Start, Anstoß, Tor, Zeit, Ende) ändern nur Spielzustand (G, Autos) und melden Ereignisse über events.js:
@@ -73,7 +73,7 @@ export function startKick(){resetKick();G.state='countdown';G.cdT=3;G.lastCd=4;G
 /* Spiel starten: slots = Aufstellung (teams.js buildRoster), localPid = Spieler-id des Menschen an diesem Rechner */
 export function startMatch(slots=G.slots,localPid=G.localPid,free=false){
   initAudio();
-  G.freeplay=!!free;applyFreeplayUI(G.freeplay);G.fpGoals=0;
+  G.freeplay=!!free;G.fpInfBoost=false;applyFreeplayUI(G.freeplay);setFpBoostUI(false);G.fpGoals=0;
   G.slots=slots;G.localPid=localPid;
   freeMatchCars();
   if(julius.model)julius.model.root.visible=false;
@@ -99,6 +99,15 @@ export function startFreeplay(){
 }
 /* Ball zurücksetzen (Taste R, Controller R3, Pause-Menü); schließt das Pause-Menü */
 export function resetFreeplay(){if(!freeplayReset())return false;$('#pause').classList.add('hidden');return true;}
+/* Freeplay-Übung statt Quick Chat (Taste 1-4, Steuerkreuz, Touch-Menü): 0 Reset, 1 Ball zu mir, 2 Ball aufs Dach, 3 Unendlich Boost */
+export function freeplayDo(i){
+  if(!G.freeplay||!['play','goal'].includes(G.state))return false;
+  if(!freeplayAction(i))return false;
+  $('#pause').classList.add('hidden');
+  setFpBoostUI(!!G.fpInfBoost);
+  toast(i===3?(G.fpInfBoost?'Unendlich Boost an':'Unendlich Boost aus'):FP_ACTIONS[i].label);
+  return true;
+}
 export const rematch=()=>G.freeplay?resetFreeplay():G.slots?startMatch(G.slots,G.localPid):playOffline();
 /* Tor: Stand, Schütze (letzter Ballkontakt des treffenden Teams seit dem Anstoß, auch bei Eigentor des Gegners), Zustand "goal" */
 export function scored(team){
@@ -143,7 +152,7 @@ export function endMatch(){
   emit('matchEnd',{score:G.score.slice(),winner:w});
   setTimeout(()=>{if(G.state==='end'){$('#end').classList.remove('hidden');if(fresh.length&&mine)sfx.unlock();}},1200);
 }
-export function toMenu(){G.freeplay=false;applyFreeplayUI(false);G.state='menu';hideScreens();hud.classList.add('hidden');setBoard(false);$('#menu').classList.remove('hidden');toMenuCars();updMenuLabel();resetKick();G.timeScale=1;}
+export function toMenu(){G.freeplay=false;G.fpInfBoost=false;applyFreeplayUI(false);setFpBoostUI(false);G.state='menu';hideScreens();hud.classList.add('hidden');setBoard(false);$('#menu').classList.remove('hidden');toMenuCars();updMenuLabel();resetKick();G.timeScale=1;}
 /* Online läuft das Spiel weiter: "Pause" zeigt nur das Menü (der Host würde sonst für alle anhalten) */
 export function togglePause(){
   if(G.net){if(!['play','countdown','goal'].includes(G.state))return;$('#pause').classList.toggle('hidden');return;}

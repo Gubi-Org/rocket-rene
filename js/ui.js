@@ -71,6 +71,8 @@ export function applyFreeplayUI(on){
   const p=$('#pause');if(p)p.classList.toggle('freeplay',!!on);
   const r=$('#restart b');if(r)r.textContent=on?'Ball zurücksetzen':'Neustart';
 }
+/* "∞ Boost" im Freeplay-HUD an/aus */
+export function setFpBoostUI(on){hud.classList.toggle('fpInf',!!on);}
 export function updHud(dt){
   const fp=G.freeplay;
   const tl=G.overtime?Math.floor(G.timeLeft):Math.ceil(G.timeLeft);
