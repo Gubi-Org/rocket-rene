@@ -87,6 +87,8 @@ export function createAuth({load=defaultLoad,timeout=TIMEOUT_MS,storage}={}){
     async signUp(name,password,extra={}){
       const ne=nameError(name);if(ne)throw accountError('name',ne);
       const pe=passwordError(password);if(pe)throw accountError('weak',pe);
+      /* Ohne Bestätigung der Datenschutzhinweise wird weder geladen noch etwas gesendet (die Datenbank prüft es zusätzlich) */
+      if(!extra||extra.privacy_ack!==true)throw accountError('privacy');
       return guard(async()=>{
         const c=await getClient();
         /* erst prüfen, ob der Name frei ist (Datenbankfunktion username_available; prüft Groß/Klein-unabhängig) */

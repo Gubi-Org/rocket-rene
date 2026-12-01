@@ -2,12 +2,12 @@
    Konto: Namens-/Passwortregeln, Pseudo-Mail, Fehlerübersetzung, Zusammenführen, Drosselung, Ablauf mit Attrappen (keine echte Supabase-Verbindung). */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {nameError,nameValid,passwordError,pseudoMail,displayName,translateError,toAccountError,MSG,NAME_MIN,NAME_MAX,PASS_MIN} from '../js/account/names.js';
+import {registerBlocked,nameError,nameValid,passwordError,pseudoMail,displayName,translateError,toAccountError,MSG,NAME_MIN,NAME_MAX,PASS_MIN} from '../js/account/names.js';
 import {statsRow,createThrottle} from '../js/account/sync.js';
 import {sanitizeData,dataFromLocal,mergeData,DEVICE_SETTINGS,COUNTERS} from '../js/progressmerge.js';
 import {createAuth,hasStoredSession,withTimeout,SESSION_KEY} from '../js/account/auth.js';
 import {createAccount,UID_KEY} from '../js/account/account.js';
-import {PSEUDO_MAIL_DOMAIN,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from '../js/config/supabase.js';
+import {PRIVACY_VERSION,PSEUDO_MAIL_DOMAIN,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from '../js/config/supabase.js';
 
 /* ---- Konfiguration ---- */
 assert.ok(SUPABASE_URL.startsWith('https://')&&SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_'),'nur Publishable key im Repo');
@@ -35,7 +35,10 @@ assert.equal(passwordError('12345678'),null);assert.equal(passwordError('ein lan
 /* ---- Fehlerübersetzung ---- */
 const T=(m,extra={})=>translateError({message:m,...extra}).code;
 assert.equal(T('User already registered'),'taken');
-assert.equal(T('Database error saving new user',{status:500}),'taken');
+assert.equal(T('Database error saving new user',{status:500}),'create','generische Trigger-Meldung ist nicht mehr pauschal "Name vergeben"');
+assert.equal(T('privacy_ack_missing'),'privacy');
+assert.equal(translateError({message:'ERROR: privacy_ack_missing'}).text,'Bitte bestätige zuerst die Datenschutzhinweise.');
+assert.ok(/Datenschutz/.test(MSG.create)&&/vergeben/.test(MSG.create));
 assert.equal(T('username_taken'),'taken');
 assert.equal(T('x',{code:'user_already_exists'}),'taken');
 assert.equal(T('Invalid login credentials',{status:400}),'login');
@@ -65,11 +68,11 @@ for(const e of [{message:'Invalid login credentials for '+PW,status:400},{messag
 assert.equal(toAccountError(toAccountError({message:'User already registered'})).code,'taken','AccountError bleibt unverändert');
 
 /* Datenbank-Trigger-Fehler und weitere Meldungen */
-assert.equal(T('Database error saving new user'),'taken');
-assert.equal(T('Database error saving new user',{status:500,code:'unexpected_failure'}),'taken');
+assert.equal(T('Database error saving new user'),'create');
+assert.equal(T('Database error saving new user',{status:500,code:'unexpected_failure'}),'create');
 assert.equal(T('x',{code:'user_banned'}),'banned');
 assert.equal(T('User not allowed',{status:403,code:'user_banned'}),'banned');
-for(const c of ['taken','login','weak','offline','rate','banned','other'])assert.ok(MSG[c]&&MSG[c].length>10,c);
+for(const c of ['taken','create','privacy','login','weak','offline','rate','banned','other'])assert.ok(MSG[c]&&MSG[c].length>10,c);
 for(const f of ['account.js','auth.js','names.js','index.js','ui.js','sync.js'])assert.ok(!/console\./.test(readFileSync(new URL('../js/account/'+f,import.meta.url),'utf8')),'kein console in '+f);
 
 /* ---- Zusammenführen (Regeln in progressmerge.js, hier nur der Anschluss ans Konto) ---- */
@@ -101,6 +104,7 @@ const NOW=1_800_000_000_000;
 }
 
 /* ---- Auth mit Attrappe (kein Netz) ---- */
+const ACK={privacy_ack:true,privacy_ack_version:1,privacy_ack_at:'2026-01-01T00:00:00.000Z'};
 const mkClient=({fail}={})=>{
   const log=[];const rows={progress:null};
   const user={id:'u1',email:'ben@'+PSEUDO_MAIL_DOMAIN,user_metadata:{username:'Ben'}};
@@ -127,8 +131,8 @@ const mem=()=>{const d={};return{d,getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d
   let loads=0;const c=mkClient();
   const auth=createAuth({load:async()=>{loads++;return{createClient:()=>c};},storage:mem()});
   assert.equal(await auth.restore(),null);assert.equal(loads,0,'ohne gespeicherte Sitzung wird nichts geladen');
-  await assert.rejects(()=>auth.signUp('Be','12345678'),e=>e.code==='name'&&e.message.length>5);
-  await assert.rejects(()=>auth.signUp('Ben','kurz'),e=>e.code==='weak');
+  await assert.rejects(()=>auth.signUp('Be','12345678',ACK),e=>e.code==='name'&&e.message.length>5);
+  await assert.rejects(()=>auth.signUp('Ben','kurz',ACK),e=>e.code==='weak');
   await assert.rejects(()=>auth.signIn('René','x'),e=>e.code==='name');
   assert.equal(loads,0,'ungültige Eingaben laden die Bibliothek nicht');
   const u=await auth.signUp('Ben','12345678',{privacy_ack:true,username:'Evil'});
@@ -138,9 +142,9 @@ const mem=()=>{const d={};return{d,getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d
   await auth.signIn('BEN','12345678');assert.equal(c.log.at(-1)[1],'ben@'+PSEUDO_MAIL_DOMAIN);
   await auth.signOut();assert.equal(auth.user(),null);assert.equal(c.log.at(-1)[0],'signOut');
 }
-for(const [fail,code] of [['taken','taken'],['dbtaken','taken'],['rpc','offline'],['login','login']]){
+for(const [fail,code] of [['taken','taken'],['dbtaken','create'],['rpc','offline'],['login','login']]){
   const auth=createAuth({load:async()=>({createClient:()=>mkClient({fail})}),storage:mem()});
-  await assert.rejects(()=>fail==='login'?auth.signIn('Ben','12345678'):auth.signUp('Ben','12345678'),e=>e.code===code&&!e.message.includes('12345678'),fail);
+  await assert.rejects(()=>fail==='login'?auth.signIn('Ben','12345678'):auth.signUp('Ben','12345678',ACK),e=>e.code===code&&!e.message.includes('12345678'),fail);
   assert.equal(auth.user(),null);
 }
 {
@@ -230,7 +234,7 @@ const updates=s=>s.c.log.filter(l=>l[0]==='update').length;
 }
 {
   /* Neues Konto: leere Cloud, lokaler Fortschritt ohne Besitzer wird übernommen und hochgeladen */
-  const s=setup();await s.acc.register('Ben','12345678',{privacy_ack:true});
+  const s=setup();await s.acc.register('Ben','12345678',ACK);
   assert.equal(s.prog.goals,6);const pr=s.c.log.find(l=>l[0]==='update'&&l[1]==='progress');assert.equal(pr[2].data.counters.goals,6);
   assert.equal(s.acc.state().status,'in');assert.equal(s.store.getItem(UID_KEY),'u1');
   assert.equal(s.c.log.find(l=>l[0]==='signUp')[2].data.privacy_ack,true);
@@ -247,7 +251,7 @@ const updates=s=>s.c.log.filter(l=>l[0]==='update').length;
   assert.equal(pr[2].data.counters.goals,1);assert.equal(pr[2].data.counters.matches,0,'nichts davon landet in der Cloud des neuen Kontos');
   assert.equal(s.store.getItem(UID_KEY),'u1','Besitzer ist jetzt das neue Konto');
   /* Neues, leeres Konto auf einem Gerät eines anderen Kontos startet leer */
-  const n=setup({prevUid:'andere'});await n.acc.register('Neu','12345678');
+  const n=setup({prevUid:'andere'});await n.acc.register('Neu','12345678',ACK);
   assert.equal(n.prog.goals,0);assert.equal(n.prog.seconds,0);
   assert.equal(n.c.log.find(l=>l[0]==='update'&&l[1]==='progress')[2].data.counters.goals,0);
   /* dasselbe Konto wie zuletzt: lokaler Stand zählt (höherer Zähler gewinnt) */
@@ -260,7 +264,7 @@ const updates=s=>s.c.log.filter(l=>l[0]==='update').length;
   await bad.acc.login('Ben','12345678');
   assert.equal(bad.acc.state().status,'offline');assert.equal(bad.acc.state().msg,MSG.offline);assert.equal(bad.prog.goals,6,'lokaler Stand unverändert');
   const dead=setup({fail:'rpc'});
-  await assert.rejects(()=>dead.acc.register('Ben','12345678'),e=>e.code==='offline');
+  await assert.rejects(()=>dead.acc.register('Ben','12345678',ACK),e=>e.code==='offline');
   assert.equal(dead.acc.state().status,'local');assert.equal(dead.prog.goals,6);
 }
 {
@@ -317,6 +321,37 @@ const updates=s=>s.c.log.filter(l=>l[0]==='update').length;
   s=await mk();s.c.rpc=async()=>({data:null,error:{message:'Failed to fetch'}});
   e=await rec(s.acc.deleteAccount(OLD,true));assert.equal(e.code,'offline');assert.equal(s.acc.state().signedIn,true);assert.ok(s.store.getItem(SESSION_KEY));
   for(const t of texts)assert.ok(!t.includes(OLD)&&!t.includes(NEW)&&!t.includes('falsch-falsch'),'Passwort in Meldung: '+t);
+}
+
+/* ---- Teil 3: Datenschutz-Bestätigung beim Registrieren ---- */
+{
+  assert.equal(registerBlocked('reg',false),true);assert.equal(registerBlocked('reg',undefined),true);assert.equal(registerBlocked('reg','ja'),true);
+  assert.equal(registerBlocked('reg',true),false);assert.equal(registerBlocked('login',false),false,'Anmelden braucht keinen Haken');
+  assert.equal(PRIVACY_VERSION,1);
+  /* ohne Haken: Logikschicht bricht ab, ohne die Bibliothek zu laden oder etwas zu senden */
+  let loads=0;const c=mkClient();
+  const auth=createAuth({load:async()=>{loads++;return{createClient:()=>c};},storage:mem()});
+  for(const extra of [undefined,{},{privacy_ack:false},{privacy_ack:'true'},{privacy_ack:1}]){
+    await assert.rejects(()=>auth.signUp('Ben','12345678',extra),e=>e.code==='privacy'&&e.message===MSG.privacy);
+  }
+  assert.equal(loads,0,'Bibliothek nicht geladen');assert.equal(c.log.length,0,'keine Anfrage');
+  const s=setup();
+  await assert.rejects(()=>s.acc.register('Ben','12345678'),e=>e.code==='privacy');
+  assert.equal(s.loads(),0);assert.equal(s.c.log.length,0);assert.equal(s.acc.state().status,'local');
+  /* mit Haken: genau diese Metadaten */
+  const extra={privacy_ack:true,privacy_ack_version:PRIVACY_VERSION,privacy_ack_at:new Date().toISOString()};
+  await auth.signUp('Ben','12345678',extra);
+  const opt=c.log.find(l=>l[0]==='signUp')[2];
+  assert.deepEqual(Object.keys(opt.data).sort(),['privacy_ack','privacy_ack_at','privacy_ack_version','username']);
+  assert.equal(opt.data.privacy_ack,true);assert.equal(opt.data.privacy_ack_version,1);assert.equal(opt.data.username,'Ben');
+  assert.ok(!isNaN(Date.parse(opt.data.privacy_ack_at)));
+  /* die Oberfläche liefert dieselben Felder (Quelltext-Prüfung, ui.js braucht den DOM) */
+  const ui=readFileSync(new URL('../js/account/ui.js',import.meta.url),'utf8');
+  assert.ok(/privacy_ack:true,privacy_ack_version:PRIVACY_VERSION,privacy_ack_at:new Date\(\)\.toISOString\(\)/.test(ui));
+  assert.ok(/registerBlocked\(mode,ack/.test(ui)&&/go\.disabled=registerBlocked/.test(ui),'Knopf wird über registerBlocked gesperrt');
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.ok(/id="acAck" type="checkbox"/.test(html)&&/href="datenschutz\.html" target="_blank" rel="noopener"/.test(html));
+  assert.ok(html.includes('Wenn du unter 16 bist, frag bitte kurz deine Eltern.')&&html.includes('Ich habe die Datenschutzhinweise gelesen'));
 }
 
 /* ---- Bibliothek: lokal, lädt ohne Netz ---- */

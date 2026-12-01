@@ -28,7 +28,7 @@ const MAIN={
   garage:['#gaSNext'],settings:['#stTabs .tab.on']
 };
 /* Im Konto-Dialog zählen auch die Textfelder (Name, Passwort); sonst nur Knöpfe und Regler */
-const focusables=root=>[...root.querySelectorAll(root.id==='account'?'button,input[type=range],input[type=text],input[type=password]':'button,input[type=range]')].filter(b=>!b.disabled&&b.getClientRects().length>0);
+const focusables=root=>[...root.querySelectorAll(root.id==='account'?'button,input[type=range],input[type=text],input[type=password],input[type=checkbox]':'button,input[type=range]')].filter(b=>!b.disabled&&b.getClientRects().length>0);
 const keyOf=screen=>screen==='menu'?'menu:'+menuPage():screen;
 const mainList=screen=>MAIN[screen==='menu'?menuPage():screen]||[];
 

@@ -6,4 +6,6 @@ export const SUPABASE_URL='https://ybhwaumfqbliahdtsiob.supabase.co';
 export const SUPABASE_PUBLISHABLE_KEY='sb_publishable_glRlFX4z1k0DIXA_Za2Npw_yPru95RO';
 export const SUPABASE_PROJECT_REF='ybhwaumfqbliahdtsiob';
 /* Anmeldung nur mit Name + Passwort: intern wird daraus eine Pseudo-E-Mail (Name in Kleinbuchstaben @ diese Domain). Es wird nie eine Mail verschickt. */
+/* Version der Datenschutzhinweise, der beim Registrieren zugestimmt wird (wandert als privacy_ack_version ins Konto). Bei Textänderung erhöhen. */
+export const PRIVACY_VERSION=1;
 export const PSEUDO_MAIL_DOMAIN='spieler.rocketrene.gubicraft.de';

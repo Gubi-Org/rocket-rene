@@ -318,6 +318,12 @@
     <form id="acForm" novalidate>
       <p class="sub acLead">Ein Konto ist freiwillig. Es speichert deinen Fortschritt online, damit du ihn auf jedem Gerät hast.</p>
       <div class="seg" id="acMode" role="group" aria-label="Anmelden oder registrieren"><button type="button" data-v="login" class="on" aria-pressed="true">Anmelden</button><button type="button" data-v="reg" aria-pressed="false">Registrieren</button></div>
+      <div id="acRegBox" class="acInfo hidden">
+        <p><b>Was wir speichern:</b> deinen Namen, dein Passwort (nur als unlesbarer Hash, ich kann es nicht sehen) und deinen Fortschritt, damit du auf jedem Gerät weiterspielen kannst. Keine E-Mail, keine Adresse. Du kannst dein Konto jederzeit selbst löschen.</p>
+        <p>Wenn du unter 16 bist, frag bitte kurz deine Eltern.</p>
+        <a class="acLink" href="datenschutz.html" target="_blank" rel="noopener">Mehr zum Datenschutz</a>
+        <label class="acCheck" for="acAck"><input id="acAck" type="checkbox"><span>Ich habe die Datenschutzhinweise gelesen</span></label>
+      </div>
       <div class="field"><label for="acUser">Name</label><input id="acUser" type="text" maxlength="16" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>
       <div class="field"><label for="acPass">Passwort</label><input id="acPass" type="password" maxlength="72" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></div>
       <p id="acRule" class="acRule"></p>

@@ -4,7 +4,8 @@
    Dieses Modul lädt die Supabase-Bibliothek nicht; das passiert erst im Konto-Ablauf, wenn wirklich abgeschickt wird. */
 import {$} from '../util.js';
 import {account} from './index.js';
-import {NAME_RULE,PASS_RULE,nameError,passwordError,MSG} from './names.js';
+import {NAME_RULE,PASS_RULE,nameError,passwordError,registerBlocked,MSG} from './names.js';
+import {PRIVACY_VERSION} from '../config/supabase.js';
 import {NAME_KEY,storedName} from '../lobby/garage.js';
 import {updMenuLabel,toast,hooks,accountHook,closeAccount,showNotice} from '../ui.js';
 
@@ -19,7 +20,10 @@ const STATUS={
 const setMsg=(t,k)=>{const e=$('#acMsg');if(!e)return;e.textContent=t||'';e.className='xmsg '+(k||'');};
 
 /* Weitere Angaben, die bei der Registrierung als Metadaten mitgehen (Teil 3 ergänzt hier die Datenschutz-Bestätigung) */
-export function registerExtras(){return {};}
+export function registerExtras(){return {privacy_ack:true,privacy_ack_version:PRIVACY_VERSION,privacy_ack_at:new Date().toISOString()};}
+const acked=()=>{const c=$('#acAck');return !!c&&c.checked;};
+/* Registrieren-Knopf gesperrt, solange der Haken fehlt (Anmelden nie) */
+function updGo(){const go=$('#acGo');if(go&&!busy)go.disabled=registerBlocked(mode,acked());}
 
 /* Kontoname als Spielername vorschlagen: nur wenn der Spieler keinen eigenen Namen gesetzt hat (leer oder der frühere Vorschlag). Bleibt änderbar. */
 export function suggestName(name){
@@ -53,9 +57,10 @@ function setMode(m){
   $('#acPass').autocomplete=reg?'new-password':'current-password';
   const r=$('#acRule');r.textContent='';
   if(reg){
-    r.append('Name: '+NAME_RULE+' Passwort: '+PASS_RULE+' Dein bisheriger Fortschritt auf diesem Gerät wird ins Konto übernommen. Was gespeichert wird, steht in der ');
-    const a=document.createElement('a');a.href='datenschutz.html';a.target='_blank';a.rel='noopener';a.className='acLink';a.textContent='Datenschutzerklärung';r.append(a,'.');
+    r.append('Name: '+NAME_RULE+' Passwort: '+PASS_RULE+' Dein bisheriger Fortschritt auf diesem Gerät wird ins Konto übernommen.');
   }
+  $('#acRegBox').classList.toggle('hidden',!reg);
+  $('#acAck').checked=false;updGo();
   setMsg('');
 }
 async function submit(e){
@@ -63,6 +68,7 @@ async function submit(e){
   if(busy)return;
   const name=$('#acUser').value.trim(),pw=$('#acPass').value;
   const reg=mode==='reg';
+  if(registerBlocked(mode,acked())){setMsg(MSG.privacy,'err');return;}
   const ne=nameError(name);if(ne){setMsg(ne,'err');$('#acUser').focus();return;}
   const pe=reg?passwordError(pw):(pw?null:'Bitte ein Passwort eintragen.');if(pe){setMsg(pe,'err');$('#acPass').focus();return;}
   busy=true;const go=$('#acGo');go.disabled=true;go.classList.add('busy');setMsg(reg?'Konto wird erstellt …':'Anmeldung läuft …');
@@ -73,7 +79,7 @@ async function submit(e){
   }catch(err){
     $('#acPass').value=''; /* Passwort nie stehen lassen */
     setMsg((err&&err.name==='AccountError'&&err.message)||MSG.other,'err');
-  }finally{busy=false;go.disabled=false;go.classList.remove('busy');render();}
+  }finally{busy=false;go.classList.remove('busy');updGo();render();}
 }
 /* Angemeldet: Hauptansicht, Passwort ändern oder Konto löschen */
 function showSub(which){
@@ -113,6 +119,7 @@ export function bindAccountUI(){
   if(bound)return;bound=true;
   for(const b of document.querySelectorAll('#acMode button'))b.onclick=()=>setMode(b.dataset.v);
   $('#acForm').addEventListener('submit',submit);
+  $('#acAck').addEventListener('change',updGo);
   $('#acOut').onclick=async()=>{await account.logout();toast('Abgemeldet – dein Fortschritt bleibt auf diesem Gerät');};
   $('#acClose').onclick=closeAccount;
   $('#acPwOpen').onclick=()=>showSub('pw');$('#acDelOpen').onclick=()=>showSub('del');

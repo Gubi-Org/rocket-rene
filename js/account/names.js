@@ -17,6 +17,8 @@ export function nameError(name){
   if(!NAME_RE.test(n))return 'Im Namen sind nur Buchstaben a–z, Ziffern, _ und - erlaubt (keine Umlaute, keine Leerzeichen).';
   return null;
 }
+/* Registrieren nur mit Haken bei den Datenschutzhinweisen (Anmelden braucht ihn nicht) */
+export const registerBlocked=(mode,ack)=>mode==='reg'&&ack!==true;
 export const nameValid=n=>nameError(n)===null;
 /* Passwort prüfen: null = gültig */
 export function passwordError(pw){
@@ -41,6 +43,8 @@ export function displayName(user){
    (nie die Originalmeldung), damit nichts Unerwartetes und kein Passwort angezeigt wird. */
 export const MSG={
   taken:'Dieser Name ist schon vergeben. Bitte wähle einen anderen.',
+  create:'Das Konto konnte nicht angelegt werden. Ist der Name schon vergeben? Hast du die Datenschutzhinweise bestätigt?',
+  privacy:'Bitte bestätige zuerst die Datenschutzhinweise.',
   oldpw:'Altes Passwort stimmt nicht.',
   delpw:'Das Passwort stimmt nicht.',
   same:'Das neue Passwort muss anders sein als das alte.',
@@ -60,7 +64,9 @@ export function translateError(err){
   const code=String(err&&(err.code||err.error_code)||'').toLowerCase();
   const has=s=>msg.includes(s)||code.includes(s);
   let k='other';
-  if(has('username_taken')||has('user_already_exists')||has('already registered')||has('already been registered')||has('database error saving new user')||has('unexpected_failure')&&status===500&&has('database'))k='taken';
+  if(has('privacy_ack_missing'))k='privacy';
+  else if(has('username_taken')||has('user_already_exists')||has('already registered')||has('already been registered'))k='taken';
+  else if(has('database error saving new user')||has('unexpected_failure')&&status===500&&has('database'))k='create';
   else if(has('same_password')||has('should be different'))k='same';
   else if(has('reauthentication')||has('reauthenticate'))k='reauth';
   else if(has('banned')||code==='user_banned')k='banned';
