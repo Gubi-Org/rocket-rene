@@ -65,10 +65,17 @@ export function updMenuLabel(){
 }
 /* Die Garage ist jetzt eine Menüseite (lobby/garage.js). showSkin bleibt nur, weil match.js openGarage() es noch aufruft */
 export function showSkin(){if(hooks.refresh)hooks.refresh();}
+/* Freeplay-Anzeige: HUD zeigt FREEPLAY und den Torzähler statt Spielstand und Uhr; im Pause-Menü heißt "Neustart" dann "Ball zurücksetzen" */
+export function applyFreeplayUI(on){
+  hud.classList.toggle('freeplay',!!on);
+  const p=$('#pause');if(p)p.classList.toggle('freeplay',!!on);
+  const r=$('#restart b');if(r)r.textContent=on?'Ball zurücksetzen':'Neustart';
+}
 export function updHud(dt){
+  const fp=G.freeplay;
   const tl=G.overtime?Math.floor(G.timeLeft):Math.ceil(G.timeLeft);
-  $('#tTxt').textContent=(G.overtime?'+':'')+Math.floor(tl/60)+':'+String(tl%60).padStart(2,'0');
-  $('#time').classList.toggle('low',!G.overtime&&G.timeLeft<=10);
+  if(!fp){$('#tTxt').textContent=(G.overtime?'+':'')+Math.floor(tl/60)+':'+String(tl%60).padStart(2,'0');
+  $('#time').classList.toggle('low',!G.overtime&&G.timeLeft<=10);}
   const me=localCar();$('#bNum').textContent=Math.round(me.boost);$('#bArc').style.strokeDasharray=(235.6*me.boost/100)+' 999';
   if(boardOn){boardT-=dt;if(boardT<=0){boardT=.25;fillBoard();}}
   if(G.bnT>0){G.bnT-=dt;if(G.bnT<=0)bnEl.classList.remove('show');}

@@ -35,6 +35,14 @@ export function wireEvents(){
   });
   /* Tor: Stand-Anzeige, Effekte, Banner mit Namen, Chat, Jubel und Frust aller Autos */
   on('goal',(team,who)=>{
+    if(G.freeplay){
+      /* Freeplay: Torzähler, kurzer Jubel, kein Chat-Spielstand */
+      $('#fpN').textContent=G.fpGoals;
+      boom(ball.pos,team?0xff8a1a:0x1f86ff,200);G.shakeA=1;sfx.goal();
+      banner('TOR!','Tor Nr. '+G.fpGoals,'#ffffff',1.8);
+      for(const c of cars)reagiere(c,'jubel',1.8,false);
+      return;
+    }
     $('#s'+team).textContent=G.score[team];
     boom(ball.pos,team?0xff8a1a:0x1f86ff,200);G.shakeA=1;sfx.goal();
     const name=who?who.name:'Team '+(team?'Orange':'Blau');

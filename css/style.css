@@ -19,6 +19,20 @@ html,body{margin:0;height:100%;overflow:hidden;-webkit-touch-callout:none;-webki
 #time{background:var(--glass);padding:6px 24px;font-size:34px;transform:skewX(-14deg);display:flex;align-items:center;font-variant-numeric:tabular-nums}
 #time span{transform:skewX(14deg)}
 #time.low{color:#ff6b5a}
+/* Freeplay: statt Spielstand und Uhr "FREEPLAY" und ein Torzähler */
+#fpBox,.fpOnly{display:none}
+#hud.freeplay .sb,#hud.freeplay #time{display:none}
+#hud.freeplay #fpBox{background:var(--glass);padding:6px 24px;transform:skewX(-14deg);display:flex;align-items:center;gap:18px}
+#fpBox>*{transform:skewX(14deg)}
+#fpBox .fpMode{font-size:22px;letter-spacing:.06em}
+#fpBox .fpMode i{font-style:normal;color:#9fd0ff;margin-left:2px}
+#fpBox .fpGoals{display:flex;align-items:baseline;gap:8px}
+#fpBox .fpGoals b{font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+#fpBox small{font-size:14px;text-transform:uppercase;letter-spacing:.06em;opacity:.75}
+#hud.freeplay .fpOnly{display:inline}
+#pause .pKeys{margin:14px 0 0;font-size:13px;line-height:1.5;opacity:.75}
+#pause.freeplay .pKeys{display:block}
+#pause .pKeys kbd{font:700 12px "Exo 2",sans-serif;background:rgba(255,255,255,.12);border-radius:5px;padding:1px 6px;white-space:nowrap}
 #boost{position:fixed;right:26px;bottom:22px;width:156px;height:156px;pointer-events:none}
 #boost svg{width:100%;height:100%;transform:rotate(135deg)}
 #boost circle{fill:none;stroke-width:11;stroke-linecap:round}
@@ -89,7 +103,7 @@ body.touch #boost{right:auto;left:50%;transform:translateX(-50%);bottom:12px;wid
 body.touch #bNum{font-size:34px}body.touch #boost small{bottom:16px}
 body.touch #feed{top:80px}
 body.touch #cam,body.touch #hint{display:none}
-@media(max-width:600px){.sb{min-width:96px;padding:4px 12px;gap:8px}.sb b{font-size:28px}.nm{font-size:12px}#time{font-size:24px;padding:4px 14px}#boost{width:112px;height:112px}#bNum{font-size:34px}#boost small{bottom:16px}.ctrl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctrl .pad{display:none}#count{font-size:110px}}
+@media(max-width:600px){.sb{min-width:96px;padding:4px 12px;gap:8px}.sb b{font-size:28px}.nm{font-size:12px}#time{font-size:24px;padding:4px 14px}#hud.freeplay #fpBox{padding:4px 14px;gap:10px}#fpBox .fpMode{font-size:15px}#fpBox .fpGoals b{font-size:28px}#boost{width:112px;height:112px}#bNum{font-size:34px}#boost small{bottom:16px}.ctrl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctrl .pad{display:none}#count{font-size:110px}}
 
 /* ---------- Garage: Fahrer + Auto ---------- */
 .gsel{display:flex;align-items:center;gap:10px}

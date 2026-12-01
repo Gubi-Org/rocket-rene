@@ -3,7 +3,7 @@
    alles hier liest defensiv und wirft nie. Belegung = Standard-Mapping (Rocket-League-Layout). */
 /* Standard-Totzone des Sticks (Rocket League: 0,10); der Spieler stellt sie in den Einstellungen ein (deadzone, Prozent) */
 export const PAD_DEADZONE=.10;
-export const PAD={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,BACK:8,START:9,UP:12,DOWN:13,LEFT:14,RIGHT:15};
+export const PAD={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,BACK:8,START:9,L3:10,R3:11,UP:12,DOWN:13,LEFT:14,RIGHT:15};
 let lastIdx=-1;
 
 const num=v=>typeof v==='number'&&Number.isFinite(v)?v:0;

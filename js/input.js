@@ -6,14 +6,14 @@ import {toggleMute} from './audio.js';
 import {chat,hintEl,exportOpen,closeExport,toast,setBoard} from './ui.js';
 import {driverById} from './config/drivers.js';
 import {playEmote} from './emotes.js';
-import {toMenu,togglePause} from './match.js';
+import {toMenu,togglePause,resetFreeplay} from './match.js';
 import {PAD,pickPad,listPads,markPadUsed,forgetPad,readPad,rumble,radialDeadzone,applySensitivity} from './gamepad.js';
 import {menuUpdate,swallowed} from './menunav.js';
 import {getSetting,setSetting} from './settings.js';
 
 /* ---------- Eingabe ---------- */
 export const touchEl=$('#touch');
-const keys={};let mouseIgn=0,mouseL=false,mouseR=false,jumpQueued=false,prevJump=false,prevCam=false,prevStart=false;const prevPad=[false,false,false,false];
+const keys={};let mouseIgn=0,mouseL=false,mouseR=false,jumpQueued=false,prevJump=false,prevCam=false,prevStart=false,prevR3=false;const prevPad=[false,false,false,false];
 export const touch={active:false,x:0,y:0,jump:false,boost:false,slide:false,cam:false};
 /* Stick-Einstellungen (Prozent -> Faktor); wird nur gelesen, keine Glättung: Werte gehen direkt vom Ereignis ins nächste pollInput */
 const dzNow=()=>(getSetting('deadzone')??10)/100,sensNow=()=>(getSetting('sensitivity')??100)/100,_r={x:0,y:0};
@@ -60,6 +60,7 @@ export function initInput(){
     if(G.state==='garage'&&!exportOpen()){
       if(e.code==='ArrowLeft'||e.code==='KeyA')$('#gPrev').click();if(e.code==='ArrowRight'||e.code==='KeyD')$('#gNext').click();
       if(e.code==='ArrowUp'||e.code==='KeyW')$('#dPrev').click();if(e.code==='ArrowDown'||e.code==='KeyS')$('#dNext').click();}
+    if(e.code==='KeyR'&&G.freeplay&&!exportOpen())resetFreeplay(); // Freeplay: Ball und Auto zurücksetzen
     if(e.code==='KeyM')toggleMute();
     if(e.code==='KeyH'){G.hintT=0;hintEl.style.opacity=hintEl.style.opacity==='0'?1:0;}
     const qi=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);
@@ -136,10 +137,12 @@ export function pollInput(){
   if(c){const d=i=>c.down[i]&&!swallowed[i];
     if(c.steer)st=applySensitivity(c.steer,sensNow());if(c.pitch)pitch=c.pitch;if(Math.abs(c.thr)>.05)thr=c.thr;
     jump=jump||d(PAD.A);boost=boost||d(PAD.B);slide=slide||d(PAD.X);cam=cam||d(PAD.Y);if(d(PAD.LB))roll=-1;if(d(PAD.RB))roll=1;
+    /* Freeplay: rechten Stick drücken (R3) setzt Ball und Auto zurück; Quick Chat (Steuerkreuz) und Scoreboard (Back) bleiben unberührt */
+    const r3=d(PAD.R3);if(r3&&!prevR3&&G.freeplay)resetFreeplay();prevR3=r3;
     const sp=c.down[PAD.START];if(sp&&!prevStart)togglePause();prevStart=sp;
     /* Steuerkreuz: hoch/rechts/runter/links = Quick Chat 1/2/3/4 (nur bei neuem Druck). Back/Share (8) hält das Scoreboard. */
     [PAD.UP,PAD.RIGHT,PAD.DOWN,PAD.LEFT].forEach((bi,i)=>{const p=d(bi);if(p&&!prevPad[i])sendQuick(i);prevPad[i]=p;});}
-  else{prevPad.fill(false);prevStart=false;}
+  else{prevPad.fill(false);prevStart=false;prevR3=false;}
   if(chatMenuT>0&&(performance.now()>chatMenuT||!CHAT_STATES.includes(G.state))){chatMenuT=0;closeChatMenu();}
   if(G.state==='menu'||G.state==='garage'){jumpQueued=false;return;}
   Object.assign(inp,{throttle:thr,steer:st,pitch,boost,slide,roll,jumpHeld:jump});
