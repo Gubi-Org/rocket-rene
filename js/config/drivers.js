@@ -46,7 +46,7 @@ export const DRIVERS=[
     quickChats:[
       {text:'Keine Ahnung.', anim:'schulterzucken'},
       {text:'Hab meine Sachen vergessen.'},
-      {text:'Kurz Pause, bin gleich wieder da.'},
+      {text:'Kurz Raucherpause, bin gleich wieder da.'},
       {text:'Was für ein Save!'}
     ],
     jubel:{anim:'arme-hoch', spruch:'Sauber, das war Absicht.'},
