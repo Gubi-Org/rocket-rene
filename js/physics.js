@@ -118,7 +118,7 @@ function airControl(c,dt){
     if(tx!==0&&inp.pitch*tx<0){tx*=1-Math.min(1,Math.abs(inp.pitch));doAir=true;}
     ax=tx;az=c.flipTz;
   }
-  if(doAir){
+  if(doAir&&!(c.wheels>0)){ // 1-4 Radstrahlen am Boden: keine Spieler-Luftsteuerung und keine Dämpfung (RS updateAirControl nur bei 0 Rädern), das Flip-Drehmoment oben wirkt trotzdem
     const pi=c.hasFlipped&&c.flipT<H.FLIP_PITCHLOCK_T?0:inp.pitch,yi=inp.slide?0:-inp.steer,ri=inp.roll||(inp.slide?inp.steer:0);
     const S=H.AIR_SCALE,T=H.AIR_TORQUE,D=H.AIR_DAMPING,m1=x=>1-Math.min(1,Math.abs(x));
     ax+=S*(T[0]*pi-D[0]*m1(pi)*aW.x);ay+=S*(T[1]*yi-D[1]*m1(yi)*aW.y);az+=S*(T[2]*ri-D[2]*aW.z);
