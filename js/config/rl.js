@@ -122,10 +122,11 @@ export const CARWORLD_FRICTION=0.3;        // RS CARWORLD_COLLISION_FRICTION (Au
 export const CAR_AUTOROLL_FORCE=100;       // uu/s² in die Fläche, RS RLConst.h CAR_AUTOROLL_FORCE (Car.cpp _UpdateAutoRoll)
 export const CAR_AUTOROLL_TORQUE=80;       // rad/s² (RS: · Trägheit), RS CAR_AUTOROLL_TORQUE
 export const CARWORLD_RESTITUTION=0.3;     // RS CARWORLD_COLLISION_RESTITUTION
-/* Rad-Strahlen (RS Car.cpp _BulletSetup, btVehicleRL.cpp rayCast): Anbindung vorn/hinten bei z = 20,755 über dem Ursprung; Strahllänge = Federweg-Ruhelänge + Radius - 0,05 (SUSPENSION_SUBTRACTION);
+/* Rad-Strahlen (RS Car.cpp _BulletSetup, btVehicleRL.cpp rayCast): Anbindung vorn/hinten bei z = 20,755 über dem Ursprung; Strahllänge = Federweg-Ruhelänge + Radius - SUSPENSION_SUBTRACTION (0,05 BT = 2,5 uu; früher fälschlich 0,05 uu);
    Ruhelänge Octane vorn 38,755, hinten 37,055 (CarConfig.cpp FRONT/BACK_WHEEL_SUS_REST). Zählt, welche Räder Boden haben (isOnGround = mindestens 3). */
-export const CAR_WHEEL_RAYS=[[51.25,25.9,38.755+12.5-0.05],[51.25,-25.9,38.755+12.5-0.05],[-33.75,29.5,37.055+15-0.05],[-33.75,-29.5,37.055+15-0.05]]; // [vorwärts, seitlich, Länge]
+export const CAR_WHEEL_RAYS=[[51.25,25.9,38.755+12.5-2.5],[51.25,-25.9,38.755+12.5-2.5],[-33.75,29.5,37.055+15-2.5],[-33.75,-29.5,37.055+15-2.5]]; // [vorwärts, seitlich, Länge]
 export const CAR_WHEEL_HARDPOINT_Z=20.755;
+export const JUMP_RESET_TIME_PAD=0.025;      // s, RS JUMP_RESET_TIME_PAD: Bodenkontakt in den ersten JUMP_MIN_TIME + PAD (0,05 s) nach dem Absprung setzt den Sprung nicht zurück
 /* Federung je Rad (RS btVehicleRL.cpp updateSuspension, CarConfig.cpp, RLConst.h): Kraft = max(0, Skala · (Federweg-Einfederung · 500 - Dämpfung · Einfedertempo)), in BT-Einheiten bei Masse 180
    (Federkonstante je Masse = Skala · 500 / 180 pro s²). Dämpfung 25 beim Einfedern, 40 beim Ausfedern. Skala vorn 35,75, hinten 54,265. Hub ±12 uu um die Ruhelänge. Summe der Skalen = 180 ->
    Hub-Eigenfrequenz sqrt(500) = 22,4 rad/s = 3,56 Hz, Dämpfungsgrad 25 / (2 · 22,4) = 0,56; Ruhe: 1,5 · 650 / 500 = 1,95 uu eingefedert (Gravitation + Sticky-Kraft). */

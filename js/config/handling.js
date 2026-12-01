@@ -94,8 +94,10 @@ export const H={
   BODY_E:0,
   /* AutoRoll (RS CAR_AUTOROLL_FORCE/TORQUE): mit Gas und 1-3 Radstrahlen oder Körperkontakt Kraft in die Fläche (100 uu/s²) und Drehung zu den Rädern (80 rad/s²) */
   AUTOROLL_FORCE:RL.CAR_AUTOROLL_FORCE*UU,AUTOROLL_TORQUE:RL.CAR_AUTOROLL_TORQUE,
-  /* Landung zählt auch bei Schräglage (Auto-Oben · Fläche >= LAND_TILT) ohne 3 Radstrahlen: sonst kippt der Starrkörper selbst auf die Räder */
-  LAND_TILT:.5,
+  /* Boden = mindestens 3 Radstrahlen treffen (RS isOnGround), keine Schräglagen-Abkürzung: mit 1-2 Rädern/Karosserie bleibt das Auto in der Luft-Logik (kein Bodensprung, Flip/Doppelsprung bleibt) und kippt als Starrkörper selbst auf die Räder */
+  GROUND_WHEELS:3,
+  /* Bodenkontakt in den ersten JUMP_MIN_TIME + JUMP_RESET_TIME_PAD (0,05 s) nach dem Absprung zählt nicht als Landung (RS _UpdateJump) */
+  JUMP_RESET_T:RL.JUMP_MIN_TIME+RL.JUMP_RESET_TIME_PAD,
   /* Automatisch aufrichten (Einstellung autoUpright): liegt das Auto UPRIGHT_WAIT s mit Körperkontakt, ohne Radkontakt und ruhig (|Winkeltempo| < UPRIGHT_ANG rad/s) an der Fläche,
      dreht es sich in UPRIGHT_TIME s an die Flächen-Normale (Hilfe fürs Dach: dort bleibt das Auto sonst liegen) */
   UPRIGHT_WAIT:1,UPRIGHT_TIME:.3,UPRIGHT_ANG:1,

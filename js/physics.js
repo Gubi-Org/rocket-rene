@@ -3,7 +3,7 @@
    Autos wie in RocketSim (MIT, github.com/ZealanL/RocketSim; Werte in config/rl.js und config/handling.js, Maßstab UU): Der Boden ist ein Abstandsfeld (sdf),
    das Auto sitzt als Punkt (Ursprung = Schwerpunkt) CARH über der Fläche; Fahren, Lenken, Sprung, Flip (Drehmoment) und Luftsteuerung rechnen mit den RL-Zahlen.
    Hitbox = orientierte Box (CAR_HB) für Ball und Autos. Eine Physik für Offline, Online und Bots, ohne Zufall. */
-import {GW,GOALZ,UU,R,BALL_RA,BALL_MAX,BALL_REST_SPD,BGRAV,CARH,CAR_HB,CAR_WHEELS,CAR_REACH,CAR_RAYS,BOOSTSPD,GRAV,DT} from './config/constants.js';
+import {GW,GOALZ,UU,R,BALL_RA,BALL_MAX,BALL_REST_SPD,BGRAV,CARH,CAR_HB,CAR_WHEELS,CAR_REACH,CAR_RAYS,CAR_RAY_REACH,BOOSTSPD,GRAV,DT} from './config/constants.js';
 import {PAD_CYL_HEIGHT,BOOST_SPAWN,CAR_RESPAWN_Z,BALL_DRAG,BALL_MASS,CAR_MASS,BALL_FRICTION,BALL_RESTITUTION,ARENA_FRICTION,ARENA_RESTITUTION,BALL_MAX_ANG_SPEED,CARBALL_FRICTION,CARBALL_RESTITUTION,BALL_HIT_Z_SCALE,BALL_HIT_FWD_SCALE,BALL_HIT_MAX_REL_SPEED,BALL_HIT_CURVE,BALL_HIT_MIN_TICKS,CAR_AUTOFLIP_IMPULSE,CAR_AUTOFLIP_TORQUE,CAR_AUTOFLIP_TIME,CAR_AUTOFLIP_NORMZ_THRESH,CAR_AUTOFLIP_ROLL_THRESH,CARWORLD_FRICTION,CARWORLD_RESTITUTION} from './config/rl.js';
 import {RESPAWN_SPOTS_BLUE,RESPAWN_SPOTS_ORANGE,kickoffSpots} from './config/kickoff.js';
 import {UP,V,clamp} from './util.js';
@@ -156,6 +156,7 @@ function startFlip(c){
 }
 export function updateCar(c,dt){
   if(c.contact===undefined){c.contact=0;c.autoFlipT=0;c.autoFlipS=1;c.didJump=0;}
+  if(c.wheels===undefined)c.wheels=0;
   if(c.uprightT===undefined){c.uprightT=0;c.uprightP=0;}
   const inp=c.input,wasBoost=c.boosting;c.boosting=false;c.stickCd-=dt;c.bumpCd-=dt;
   /* Supersonic (RS Car.cpp _PostTickUpdate): ab 2200 uu/s; wer schon supersonic ist, bleibt es bis 2100 uu/s, aber nur solange die Supersonic-Zeit unter 1 s liegt
@@ -233,20 +234,24 @@ export function updateCar(c,dt){
   c.vel.y-=GRAV*dt;
   const s=c.vel.length();if(s>H.MAX_SPEED)c.vel.multiplyScalar(H.MAX_SPEED/s);
   c.pos.addScaledVector(c.vel,dt);
-  const s2=sdf(c.pos.x,c.pos.y,c.pos.z);let touch=false;
-  if(s2<CAR_REACH){normalAt(c.pos,tN);const rc=reach(c,tN);
-    if(s2<rc){c.pos.addScaledVector(tN,rc-s2);
-      /* Landung nur auf den Rädern (RS isOnGround = mindestens 3 Radstrahlen treffen; bis 60° Schräglage kippen die Räder in RL ohnehin auf den Boden, daher gilt das auch); sonst liegt das Auto an der Fläche (Dach/Seite) und kann sich per Sprung aufrichten */
-      if(c.stickCd<=0&&c.vel.dot(tN)<=.5&&(upOf(c,aU).dot(tN)>=H.LAND_TILT||wheelsDown(c,tN,rc)>=3)){land(c,tN);return;}
-      touch=true;worldContact(c,tN,dt);}
+  const s2=sdf(c.pos.x,c.pos.y,c.pos.z);let touch=false,nw=0;
+  if(s2<RAY_NEAR){normalAt(c.pos,tN);let sh=s2;
+    if(s2<CAR_REACH){const rc=reach(c,tN);
+      if(s2<rc){c.pos.addScaledVector(tN,rc-s2);sh=rc;
+        /* Landung nur mit mindestens 3 Radstrahlen am Boden (RS isOnGround), nicht schon bei Karosserie oder 1-2 Rädern: dann bleibt das Auto in der Luft-Logik (kein Bodensprung), die Hitbox stützt als Starrkörper
+           und kippt selbst auf die Räder; Bodenkontakt in den ersten 0,05 s nach dem Absprung zählt nicht (RS JUMP_RESET_TIME_PAD) */
+        if(c.stickCd<=0&&c.vel.dot(tN)<=.5&&!(c.didJump&&c.jumpT+c.airT<H.JUMP_RESET_T)){const k=wheelsDown(c,tN,rc);if(k>=H.GROUND_WHEELS){land(c,tN);c.wheels=k;return;}}
+        touch=true;worldContact(c,tN,dt);}}
+    nw=wheelsDown(c,tN,sh);
     /* AutoRoll (RS _UpdateAutoRoll): mit Gas und 1-3 Radstrahlen oder Körperkontakt drückt es das Auto zur Fläche und dreht es mit den Rädern nach unten */
-    if(hasGas&&(touch||(c.stickCd<=0&&wheelsDown(c,tN,s2)>0)))autoRoll(c,tN,dt);}
+    if(hasGas&&(touch||(c.stickCd<=0&&nw>0)))autoRoll(c,tN,dt);}
+  c.wheels=nw; // Radstrahlen am Boden in diesem Schritt: im nächsten gilt bei > 0 keine Spieler-Luftsteuerung (RS: nur bei 0 Rädern)
   /* Aufrichten: nur bei Körperkontakt ohne Radkontakt, ruhig liegend (|ang| < UPRIGHT_ANG, sonst kippt das Auto noch von selbst), ohne Sprung-Flip; Kontaktverlust setzt den Zähler zurück */
   if(touch||c.contact>0){if(wantUpright(c)&&!c.autoFlipT&&c.ang.length()<H.UPRIGHT_ANG){c.uprightT+=dt;if(c.uprightT>=H.UPRIGHT_WAIT&&!(c.uprightP>0))c.uprightP=H.UPRIGHT_TIME;}else if(!(c.uprightP>0))c.uprightT=0;}  // Kontakt flackert beim Kippen: die Restzeit zählt mit
   else if(!(c.uprightP>0))c.uprightT=0;
   c.contact=touch?CONTACT_HOLD:Math.max(0,c.contact-dt); // Restzeit: Berührung flackert, wenn das Auto sich dreht; RS nimmt ebenfalls den Kontakt des Vorticks
 }
-const wX=V(),wU=V(),wF=V(),CONTACT_HOLD=.1;
+const wX=V(),wU=V(),wF=V(),CONTACT_HOLD=.1,RAY_NEAR=Math.max(CAR_REACH,CAR_RAY_REACH);
 /* Wie viele der vier Radstrahlen (RS rayCast: Anbindung + Strahllänge) die Fläche mit Normale n treffen, wenn der Ursprung s über ihr liegt */
 function wheelsDown(c,n,s){
   wX.set(1,0,0).applyQuaternion(c.q);wU.set(0,1,0).applyQuaternion(c.q);wF.set(0,0,1).applyQuaternion(c.q);
@@ -502,13 +507,13 @@ export function carCar(a,b){
 }
 /* Felder, die updateCar zwischen zwei Schritten braucht (Online-Vorhersage kopiert damit den Host-Zustand). Nur Vector3, Quaternion, Bool und Zahlen. */
 export const CAR_SIM_FIELDS=['pos','vel','q','ang','n','onSurf','boosting','boost','boostT','sup','superT','jumping','jumpT','airT','canFlip','hasFlipped','flipT','flipTx','flipTz',
-  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','uprightT','uprightP','sprH','sprV','sprP','sprPw','sprR','sprRw'];
+  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','uprightT','uprightP','sprH','sprV','sprP','sprPw','sprR','sprRw','wheels'];
 export function demo(victim,killer){
   victim.dead=H.DEMO_RESPAWN;victim.deathPos.copy(victim.pos);killer.demos++;
   emit('demo',victim,killer); // Explosion, Sound, Wackeln, Chat, Schulterzucken
 }
 export function place(c,x,z,yaw){c.pos.set(x,CARH,z);c.vel.set(0,0,0);c.q.setFromAxisAngle(UP,yaw===undefined?Math.atan2(-x,-z):yaw);c.vq.copy(c.q);c.n.set(0,1,0);c.onSurf=true;
-  c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;c.didJump=0;c.autoFlipT=0;c.autoFlipS=1;c.contact=0;c.uprightT=0;c.uprightP=0;
+  c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;c.didJump=0;c.autoFlipT=0;c.autoFlipS=1;c.contact=0;c.wheels=0;c.uprightT=0;c.uprightP=0;
   springOff(c);c.ang.set(0,0,0);c.boost=BOOST_SPAWN;c.dead=0;c.ai.js=0;c.ai.t=0;c.stickCd=0;}
 /* Respawn nach Demo an einem der 4 RL-Plätze (rl.js). RL würfelt; hier reihum, damit die Physik deterministisch bleibt (Online).
    Das Auto fällt aus 36 uu Höhe auf die Räder (RS CAR_RESPAWN_Z) */

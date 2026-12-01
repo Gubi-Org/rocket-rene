@@ -27,8 +27,8 @@ function gekippt(axis,deg,gas=0){
 /* Zeit bis auf den Rädern (onSurf, oben.y > 0,9); Infinity, wenn bis max s nicht */
 function bisRaeder(c,max=4){for(let i=0;i<Math.round(max/DT);i++){P.step(DT);if(c.onSurf&&up(c).y>.9)return i*DT;}return Infinity;}
 
-/* (a) Auto liegt ruhig auf der Seite (rechts und links) -> ohne Eingabe in < 1,5 s auf den Rädern */
-for(const deg of [90,-90]){const c=gekippt(Z,deg),t=bisRaeder(c);assert.ok(t<1.5,`Seite ${deg}°: auf den Rädern nach ${t.toFixed(2)} s`);}
+/* (a) Auto liegt ruhig auf der Seite (rechts und links) -> ohne Eingabe in < 2 s auf den Rädern (Landung erst mit 3 Radstrahlen wie RS, keine 60°-Abkürzung mehr; vorher 1,5 s) */
+for(const deg of [90,-90]){const c=gekippt(Z,deg),t=bisRaeder(c);assert.ok(t<2,`Seite ${deg}°: auf den Rädern nach ${t.toFixed(2)} s`);}
 /* (b) auf der Nase / dem Heck schräg abgelegt (75° nach vorn bzw. hinten gekippt) -> auf die Räder */
 for(const deg of [75,-75,90,-90]){const c=gekippt(X,deg),t=bisRaeder(c,3);assert.ok(t<2,`Nick ${deg}°: auf den Rädern nach ${t.toFixed(2)} s`);}
 /* (c) Dach: bleibt ohne Eingabe liegen, kein Zittern */
