@@ -57,7 +57,7 @@ function setMode(m){
   $('#acPass').autocomplete=reg?'new-password':'current-password';
   const r=$('#acRule');r.textContent='';
   if(reg){
-    r.append('Name: '+NAME_RULE+' Passwort: '+PASS_RULE+' Dein bisheriger Fortschritt auf diesem Gerät wird ins Konto übernommen.');
+    r.append('Name: '+NAME_RULE+' Passwort: '+PASS_RULE+' Dein Fortschritt ohne Konto auf diesem Gerät wird ins neue Konto übernommen (Fortschritt eines anderen Kontos nicht).');
   }
   $('#acRegBox').classList.toggle('hidden',!reg);
   $('#acAck').checked=false;updGo();

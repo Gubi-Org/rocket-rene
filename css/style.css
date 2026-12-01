@@ -441,6 +441,16 @@ input[type=range]:focus-visible,body.padmode input[type=range]:focus{outline:3px
   .slot{min-height:48px}.rule{margin-bottom:10px}.btn.big{min-height:52px;font-size:20px}.pgFoot{min-height:52px}
   .roomCode{font-size:38px;margin-bottom:6px}
 }
+/* Startseite im niedrigen Querformat (Handy quer, z. B. 844x390): sieben Balken + Spielerkarte passen über die Hinweisleiste, nur im Notfall scrollt die Seite */
+@media(max-height:520px) and (min-aspect-ratio:1/1){
+  #pgHome{padding-bottom:calc(var(--bar) + 6px + env(safe-area-inset-bottom));gap:6px 12px;overflow-y:auto}
+  #pgHome .tiles{gap:3px}
+  #pgHome .tile{height:35px;padding:0 30px 0 14px}
+  #pgHome .tile b{font-size:17px}
+  #pgHome .tile small{display:none}
+  #pgHome .who{min-height:42px;padding-top:2px;padding-bottom:2px}
+  #pgHome .avatar{width:32px;height:32px;font-size:17px}
+}
 @media(prefers-reduced-motion:reduce){.btn.busy::before{animation-duration:2.4s}.page{animation:none}.tile,.switch i,.switch i::after{transition:none}.tile.sel,.tile:focus-visible,body.padmode .tile:focus,.stack .tile:hover{transform:none}}
 
 .tab:focus-visible,.switch:focus-visible,body.padmode .switch:focus{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px rgba(31,134,255,.55)}
