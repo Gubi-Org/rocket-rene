@@ -21,6 +21,7 @@ import {resetKick,playOffline,rematch,tickCountdown,tickClock,toMenu,togglePause
 import {wireEvents} from './wiring.js';
 import {loadSettings} from './settings.js';
 import {toast} from './ui.js';
+import {initStats} from './stats.js';
 import {parseHash} from './net/protocol.js';
 import {joinRoom,localProfile,showNotice,showOfflineLobby,showLobbyNow,leaveOnline} from './net/session.js';
 
@@ -106,6 +107,7 @@ async function init(){
   last=performance.now();
   requestAnimationFrame(frame);
   ready=true;
+  initStats(); // Besucherzähler nur auf der echten Domain
   addEventListener('hashchange',()=>{if(!G.net&&parseHash(location.hash))startFromHash();});
   addEventListener('pagehide',e=>{if(!e.persisted&&G.net)G.net.leave();});
   startFromHash();

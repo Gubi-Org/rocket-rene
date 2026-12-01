@@ -10,6 +10,7 @@ import {pads} from './pads.js';
 import {kickoffPlace} from './physics.js';
 import {scene} from './render.js';
 import {emit} from './events.js';
+import {countEvent,EVT} from './stats.js';
 import {sfx,initAudio} from './audio.js';
 import {setLook,buildModel} from './carmodel.js';
 import {playEmote} from './emotes.js';
@@ -90,12 +91,14 @@ export function playOffline(){
   const slots=offlineRoster();
   if(!canStart(slots)){updStartHint();toast('Ein Team hat keinen Spieler');return;}
   startMatch(slots,'local');
+  countEvent(EVT.OFFLINE);
 }
 /* Freeplay (nur offline, ohne Fortschritt): Auto mit dem gewählten Fahrer/Skin, kein Gegner, kein Countdown, kein Ende */
 export function startFreeplay(){
   if(G.net)return;
   const d=driverById(prog.driver);
   startMatch(freeplayRoster({name:d.name,driver:prog.driver,skin:prog.skin}),'local',true);
+  countEvent(EVT.OFFLINE);
 }
 /* Ball zurücksetzen (Taste R, Controller R3, Pause-Menü); schließt das Pause-Menü */
 export function resetFreeplay(){if(!freeplayReset())return false;$('#pause').classList.add('hidden');return true;}
@@ -150,6 +153,7 @@ export function endMatch(){
   $('#stats').innerHTML=boardHTML(cars,G.score,me,false);
   $('#unlocks').innerHTML=fresh.map(s=>`<div class="unl">Neues Auto freigeschaltet: ${s.name}<small>${s.desc}</small></div>`).join('');
   emit('matchEnd',{score:G.score.slice(),winner:w});
+  if(!(G.net&&G.net.role==='client'))countEvent(EVT.MATCH_END); // Online zählt nur der Host, nicht jeder Mitspieler
   setTimeout(()=>{if(G.state==='end'){$('#end').classList.remove('hidden');if(fresh.length&&mine)sfx.unlock();}},1200);
 }
 export function toMenu(){G.freeplay=false;G.fpInfBoost=false;applyFreeplayUI(false);setFpBoostUI(false);G.state='menu';hideScreens();hud.classList.add('hidden');setBoard(false);$('#menu').classList.remove('hidden');toMenuCars();updMenuLabel();resetKick();G.timeScale=1;}

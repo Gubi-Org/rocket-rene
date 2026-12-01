@@ -7,6 +7,7 @@ import {prog} from '../progress.js';
 import {driverById} from '../config/drivers.js';
 import {startMatch,endMatch,reskinCar,dropCar,toMenu} from '../match.js';
 import {chat,toast} from '../ui.js';
+import {countEvent,EVT} from '../stats.js';
 import {NET} from '../config/net.js';
 import {makeRoomCode,peerIdFor,normalizeCode,isRoomCode,inviteLink,cleanName} from './protocol.js';
 import {openPeer,listen,connectTo} from './peer.js';
@@ -146,6 +147,7 @@ export async function hostRoom(profile){
   peer.on('disconnected',()=>setTimeout(reconnect,1500));
   peer.on('error',()=>{});
   G.net=host.net;current=src;bindPing(src);
+  countEvent(EVT.ROOM_CREATED);
   return src;
 }
 
@@ -175,5 +177,6 @@ export async function joinRoom(codeIn,profile){
   catch(err){try{conn.peer.destroy();}catch(e){}throw joinError(err,code);}
   src=client.source;src.code=code;src.link=inviteLink(location.href,code);
   G.net=client.net;current=src;bindPing(src);
+  countEvent(EVT.ROOM_JOINED);
   return src;
 }
