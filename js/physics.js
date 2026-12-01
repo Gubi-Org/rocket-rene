@@ -157,8 +157,13 @@ function startFlip(c){
 export function updateCar(c,dt){
   if(c.contact===undefined){c.contact=0;c.autoFlipT=0;c.autoFlipS=1;c.didJump=0;}
   if(c.wheels===undefined)c.wheels=0;
+  if(c.jumpBuf===undefined)c.jumpBuf=0;
   if(c.uprightT===undefined){c.uprightT=0;c.uprightP=0;}
   const inp=c.input,wasBoost=c.boosting;c.boosting=false;c.stickCd-=dt;c.bumpCd-=dt;
+  /* Sprung-Eingabepuffer (bewusste Abweichung von RocketSim, das keinen hat): eine Sprung-Flanke bleibt H.JUMP_BUFFER_T (0,1 s) gültig und wird ausgeführt, sobald Bodensprung oder Doppelsprung/Flip möglich ist
+     (Landung noch mit weniger als 3 Rädern, Halte-Phase des ersten Sprungs). Jede ausgeführte Aktion (Bodensprung, Flip, Auto-Flip) löscht den Puffer: ein Druck löst nie zwei Sprünge aus. */
+  let jp=!!inp.jumpPressed;
+  if(jp)c.jumpBuf=H.JUMP_BUFFER_T;else if(c.jumpBuf>0){c.jumpBuf=Math.max(0,c.jumpBuf-dt);jp=c.jumpBuf>0;}
   /* Supersonic (RS Car.cpp _PostTickUpdate): ab 2200 uu/s; wer schon supersonic ist, bleibt es bis 2100 uu/s, aber nur solange die Supersonic-Zeit unter 1 s liegt
      (die Zeit zählt ab dem Start weiter, auch über 2200 uu/s; danach gilt wieder die Startschwelle) */
   const spd0=c.vel.length();
@@ -203,7 +208,7 @@ export function updateCar(c,dt){
     c.vel.y-=GRAV*dt;const gn=c.vel.dot(n);c.vel.addScaledVector(n,-gn);
     const sv=c.vel.length();if(sv>H.MAX_SPEED)c.vel.multiplyScalar(H.MAX_SPEED/sv);
     c.fs=fs;
-    if(inp.jumpPressed){c.onSurf=false;c.vel.addScaledVector(n,H.JUMP_IMPULSE);c.jumping=true;c.didJump=1;c.jumpT=0;c.airT=0;c.canFlip=true;c.hasFlipped=false;c.flipT=0;c.stickCd=.2;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);inp.jumpPressed=false;emit('jump',c);}
+    if(jp){c.jumpBuf=0;c.onSurf=false;c.vel.addScaledVector(n,H.JUMP_IMPULSE);c.jumping=true;c.didJump=1;c.jumpT=0;c.airT=0;c.canFlip=true;c.hasFlipped=false;c.flipT=0;c.stickCd=.2;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);inp.jumpPressed=false;jp=false;emit('jump',c);}
     else{
       const sp1=c.vel.length();c.pos.addScaledVector(c.vel,dt);
       const s2=sdf(c.pos.x,c.pos.y,c.pos.z);normalAt(c.pos,tN);
@@ -222,8 +227,8 @@ export function updateCar(c,dt){
     else c.jumping=false;
   }
   if(!c.jumping&&c.didJump)c.airT+=dt; // Flip-Fenster zählt ab Ende des Haltens; ohne Sprung (abgefallen) läuft es nicht ab (RS airTimeSinceJump = 0, wenn hasJumped nicht gesetzt)
-  if(inp.jumpPressed&&c.contact&&!c.jumping&&!c.autoFlipT&&autoFlip(c))inp.jumpPressed=false;
-  if(inp.jumpPressed&&c.canFlip&&!c.jumping&&!c.autoFlipT&&c.airT<H.FLIP_WINDOW)startFlip(c);
+  if(jp&&c.contact&&!c.jumping&&!c.autoFlipT&&autoFlip(c)){inp.jumpPressed=false;jp=false;c.jumpBuf=0;}
+  if(jp&&c.canFlip&&!c.jumping&&!c.autoFlipT&&c.airT<H.FLIP_WINDOW){startFlip(c);inp.jumpPressed=false;c.jumpBuf=0;}
   /* senkrechtes Tempo wird beim Flip gedämpft (0,15–0,65 s, nach 0,21 s nur beim Fallen), RS FLIP_Z_DAMP */
   if(c.hasFlipped&&c.flipT>=H.FLIP_DAMP_FROM&&c.flipT<H.FLIP_TORQUE_T&&(c.vel.y<0||c.flipT<H.FLIP_DAMP_UNTIL_FALL))c.vel.y*=Math.pow(H.FLIP_DAMP_FACTOR,dt/DT);
   if(airTorque(c,dt)===true)return;
@@ -507,13 +512,13 @@ export function carCar(a,b){
 }
 /* Felder, die updateCar zwischen zwei Schritten braucht (Online-Vorhersage kopiert damit den Host-Zustand). Nur Vector3, Quaternion, Bool und Zahlen. */
 export const CAR_SIM_FIELDS=['pos','vel','q','ang','n','onSurf','boosting','boost','boostT','sup','superT','jumping','jumpT','airT','canFlip','hasFlipped','flipT','flipTx','flipTz',
-  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','uprightT','uprightP','sprH','sprV','sprP','sprPw','sprR','sprRw','wheels'];
+  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','uprightT','uprightP','sprH','sprV','sprP','sprPw','sprR','sprRw','wheels','jumpBuf'];
 export function demo(victim,killer){
   victim.dead=H.DEMO_RESPAWN;victim.deathPos.copy(victim.pos);killer.demos++;
   emit('demo',victim,killer); // Explosion, Sound, Wackeln, Chat, Schulterzucken
 }
 export function place(c,x,z,yaw){c.pos.set(x,CARH,z);c.vel.set(0,0,0);c.q.setFromAxisAngle(UP,yaw===undefined?Math.atan2(-x,-z):yaw);c.vq.copy(c.q);c.n.set(0,1,0);c.onSurf=true;
-  c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;c.didJump=0;c.autoFlipT=0;c.autoFlipS=1;c.contact=0;c.wheels=0;c.uprightT=0;c.uprightP=0;
+  c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;c.didJump=0;c.autoFlipT=0;c.autoFlipS=1;c.contact=0;c.wheels=0;c.jumpBuf=0;c.uprightT=0;c.uprightP=0;
   springOff(c);c.ang.set(0,0,0);c.boost=BOOST_SPAWN;c.dead=0;c.ai.js=0;c.ai.t=0;c.stickCd=0;}
 /* Respawn nach Demo an einem der 4 RL-Plätze (rl.js). RL würfelt; hier reihum, damit die Physik deterministisch bleibt (Online).
    Das Auto fällt aus 36 uu Höhe auf die Räder (RS CAR_RESPAWN_Z) */

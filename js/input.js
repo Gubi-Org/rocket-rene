@@ -153,8 +153,13 @@ export function pollInput(){
   /* Menü offen (Pause, Einstellungen, Dialog): neutrale Eingabe. Online läuft das Spiel weiter, dann geht nur Neutral an den Host bzw. in die Vorhersage.
      Gehaltene Tasten gelten erst nach dem Schließen wieder, ohne dass sie als frischer Druck zählen (prevJump/prevCam folgen der echten Eingabe). */
   const blocked=gameMenuOpen();
+  const pend=!!inp.jumpPressed; // Flanke, die noch kein Physik-Schritt verbraucht hat (Frame ohne Schritt bei > 120 Hz, Zeitlupe): nicht überschreiben, sonst geht der Druck verloren
   Object.assign(inp,gateInput({throttle:thr,steer:st,pitch,boost,slide,roll,jumpHeld:jump,jumpPressed:false},blocked));
   if(blocked){jumpQueued=false;prevJump=jump;prevCam=cam;return;}
-  if((jump&&!prevJump)||jumpQueued)inp.jumpPressed=true;prevJump=jump;jumpQueued=false;
+  /* Taste zwischen zwei Frames losgelassen und wieder gedrückt (nur jumpQueued, keine sichtbare Flanke): für diesen Frame als losgelassen melden, damit die Halte-Phase des ersten Sprungs endet und der zweite Druck als Doppelsprung zählt */
+  const jumpEdge=jump&&!prevJump;
+  if(pend||jumpEdge||jumpQueued)inp.jumpPressed=true;
+  if(jumpQueued&&!jumpEdge&&jump&&prevJump)inp.jumpHeld=false;
+  prevJump=jump;jumpQueued=false;
   if(cam&&!prevCam){G.ballCam=!G.ballCam;$('#cam').textContent=G.ballCam?'Ball-Cam':'Auto-Cam';}prevCam=cam;
 }

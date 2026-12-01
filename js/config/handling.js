@@ -98,6 +98,8 @@ export const H={
   GROUND_WHEELS:3,
   /* Bodenkontakt in den ersten JUMP_MIN_TIME + JUMP_RESET_TIME_PAD (0,05 s) nach dem Absprung zählt nicht als Landung (RS _UpdateJump) */
   JUMP_RESET_T:RL.JUMP_MIN_TIME+RL.JUMP_RESET_TIME_PAD,
+  /* Sprung-Eingabepuffer in s (Abweichung von RocketSim): eine nicht ausführbare Sprung-Flanke gilt noch so lange und wird ausgeführt, sobald Sprung/Flip möglich ist (physics.js updateCar) */
+  JUMP_BUFFER_T:.1,
   /* Automatisch aufrichten (Einstellung autoUpright): liegt das Auto UPRIGHT_WAIT s mit Körperkontakt, ohne Radkontakt und ruhig (|Winkeltempo| < UPRIGHT_ANG rad/s) an der Fläche,
      dreht es sich in UPRIGHT_TIME s an die Flächen-Normale (Hilfe fürs Dach: dort bleibt das Auto sonst liegen) */
   UPRIGHT_WAIT:1,UPRIGHT_TIME:.3,UPRIGHT_ANG:1,
