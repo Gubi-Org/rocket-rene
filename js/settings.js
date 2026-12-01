@@ -47,6 +47,8 @@ export const SCHEMA={
   /* Nach Dachlandung richtet sich das Auto nach ca. 1 s selbst auf (physics.js, Wert über PREFS; Bots und fremde Spieler immer an) */
   autoUpright:{def:true,ok:isBool,apply:v=>{PREFS.autoUpright=v;},tab:'steuerung',label:'Automatisch aufrichten',type:'toggle',order:85,hint:'Nach einer Dachlandung stellt sich das Auto nach ca. 1 s selbst auf die Räder.'},
   vibration:{def:true,ok:isBool,tab:'steuerung',label:'Controller-Vibration',type:'toggle',order:90},
+  /* Nach einem Spiel mit neuem Fortschritt einmal pro Sitzung "Code sichern?" anbieten (spielstand.js, ui.js) */
+  exportHint:{def:true,ok:isBool,tab:'steuerung',label:'Hinweis „Code sichern“ nach dem Spiel',type:'toggle',order:95,hint:'Nach einem Spiel mit neuem Fortschritt kommt höchstens einmal pro Sitzung ein Hinweis, den Spielstand-Code zu sichern.'},
 
   /* ---- Ton (0..100 %; Gesamt-Faktor = Master * Bereich) ---- */
   volMaster:{def:100,ok:rng(0,100),apply:v=>{setVolumes({master:v/100});},tab:'ton',label:'Gesamtlautstärke',type:'range',min:0,max:100,step:5,unit:'%',order:10,hint:'Stummschalten mit M.'},

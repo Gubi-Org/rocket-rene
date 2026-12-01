@@ -16,7 +16,8 @@ import {sfx} from './audio.js';
 import {touchEl,touch,initInput,pollInput,releaseTouchButtons} from './input.js';
 import {updCam} from './camera.js';
 import {visuals} from './visuals.js';
-import {updHud,bindUI} from './ui.js';
+import {updHud,bindUI,checkSaveLink} from './ui.js';
+import {parseSaveHash} from './spielstand.js';
 import {resetKick,playOffline,rematch,tickCountdown,tickClock,toMenu,togglePause,openGarage} from './match.js';
 import {wireEvents} from './wiring.js';
 import {loadSettings,onSettingChange} from './settings.js';
@@ -116,6 +117,9 @@ async function init(){
   onSettingChange(k=>{if(!DEVICE_SETTINGS.includes(k)){prog.setT=Date.now();saveProg();}}); // Zeitstempel für das Zusammenführen
   addEventListener('hashchange',()=>{if(!G.net&&parseHash(location.hash))startFromHash();});
   addEventListener('pagehide',e=>{if(!e.persisted&&G.net)G.net.leave();});
+  /* Spielstand-Link (#spielstand=<Code>): kein Raumcode (parseHash kennt nur #raum-), startFromHash zeigt die Lobby, danach kommt die Rückfrage */
+  addEventListener('hashchange',()=>{if(!G.net&&(G.state==='menu'||G.state==='garage'))checkSaveLink();});
   startFromHash();
+  if(parseSaveHash(location.hash)!==null)checkSaveLink();
 }
 init();

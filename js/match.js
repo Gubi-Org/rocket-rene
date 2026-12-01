@@ -18,7 +18,7 @@ import {playEmote} from './emotes.js';
 import {canStart,botBaseName,BOT_DRIVER} from './teams.js';
 import {refreshTags,freeTag} from './visuals.js';
 import {freeplayRoster,freeplayBegin,freeplayReset,freeplayScored,freeplayTick,freeplayAction,FP_ACTIONS} from './freeplay.js';
-import {hud,chat,hideScreens,showSkin,applyNames,updMenuLabel,offlineRoster,updStartHint,boardHTML,setBoard,toast,applyFreeplayUI,setFpBoostUI} from './ui.js';
+import {hud,chat,hideScreens,showSkin,applyNames,updMenuLabel,offlineRoster,updStartHint,boardHTML,setBoard,toast,applyFreeplayUI,setFpBoostUI,maybeShowSaveHint} from './ui.js';
 
 /* ---------- Spielablauf ----------
    Die Abläufe hier (Start, Anstoß, Tor, Zeit, Ende) ändern nur Spielzustand (G, Autos) und melden Ereignisse über events.js:
@@ -156,7 +156,7 @@ export function endMatch(){
   $('#unlocks').innerHTML=fresh.map(s=>`<div class="unl">Neues Auto freigeschaltet: ${s.name}<small>${s.desc}</small></div>`).join('');
   emit('matchEnd',{score:G.score.slice(),winner:w});
   if(!(G.net&&G.net.role==='client'))countEvent(EVT.MATCH_END); // Online zählt nur der Host, nicht jeder Mitspieler
-  setTimeout(()=>{if(G.state==='end'){$('#end').classList.remove('hidden');if(fresh.length&&mine)sfx.unlock();}},1200);
+  setTimeout(()=>{if(G.state==='end'){$('#end').classList.remove('hidden');if(fresh.length&&mine)sfx.unlock();maybeShowSaveHint();}},1200);
 }
 export function toMenu(){G.freeplay=false;G.fpInfBoost=false;applyFreeplayUI(false);setFpBoostUI(false);G.state='menu';hideScreens();hud.classList.add('hidden');setBoard(false);$('#menu').classList.remove('hidden');toMenuCars();updMenuLabel();resetKick();G.timeScale=1;}
 /* Online läuft das Spiel weiter: "Pause" zeigt nur das Menü (der Host würde sonst für alle anhalten) */

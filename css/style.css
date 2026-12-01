@@ -133,6 +133,16 @@ body.touch .xblock textarea{font-size:16px}
 .xmsg{font-weight:700;font-size:15px;min-height:1.4em;margin-top:8px}
 .xblock .row .xmsg{margin-top:0}
 .xmsg.ok{color:#7ee0a1}.xmsg.err{color:#ff9a8a}
+.xlink{display:block;width:100%;margin-top:10px;font:600 16px/1.4 ui-monospace,Consolas,Menlo,monospace;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:10px 12px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+.xlink.hidden{display:none}
+.xlink:focus-visible{outline:3px solid #fff;outline-offset:2px;border-color:var(--blue)}
+.xnote{font-size:14px;opacity:.7;margin:14px 0 0}
+/* Hinweis "Code sichern?" im Endbildschirm: leise, unter den Hauptknöpfen */
+.saveHint{margin-top:16px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:15px}
+.saveHint.hidden{display:none}
+.saveHint .row{margin-top:0;margin-left:auto}
+.saveHint .xmsg{flex-basis:100%;margin:0;min-height:0}
+.saveHint .xmsg:empty{display:none}
 @keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
 /* ---------- Quick Chat auf Touch ---------- */
@@ -392,7 +402,7 @@ input[type=range]:focus-visible,body.padmode input[type=range]:focus{outline:3px
 .tab:focus-visible,body.padmode .tab:focus{outline-offset:-3px;box-shadow:none}
 
 /* Dialoge */
-.nText{font-size:17px;margin:0 0 6px;max-width:none;opacity:.92}
+.nText{white-space:pre-line;font-size:17px;margin:0 0 6px;max-width:none;opacity:.92}
 #notice{z-index:30;touch-action:manipulation}
 #pause .panel,#end .panel{border:1px solid var(--line)}
 .endRow{justify-content:center;gap:14px;margin-top:22px}

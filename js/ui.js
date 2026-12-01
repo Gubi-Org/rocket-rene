@@ -5,7 +5,9 @@ import {updateEngine} from './audio.js';
 import {cars,localCar} from './car.js';
 import {defaultConfig,buildRoster,canStart,PER_TEAM} from './teams.js';
 import {driverById} from './config/drivers.js';
-import {encodeProgress,decodeProgress,mergeProgress} from './savecode.js';
+import {codeFromLocal,decodeCode,applySaved,buildLink,parseSaveHash,summaryText,takeExportHint,markExported} from './spielstand.js';
+import {copyText,shareLink} from './teilen.js';
+import {SCHEMA,SETTINGS,setSetting,getSetting} from './settings.js';
 import {createNav} from './lobby/logic.js';
 import {storedName} from './lobby/garage.js';
 
@@ -127,27 +129,88 @@ export function showNotice({title='Hinweis',text='',buttons}={}){
   if(dlgOpen('xport'))closeDlg('xport');
   openDlg('notice');const f=wrap.querySelector('button');if(f)f.focus();
 }
+/* ---------- Spielstand-Code: sichern, teilen, laden ----------
+   Logik in spielstand.js (Format, Link, Zusammenführen, Hinweis), Teilen/Kopieren in teilen.js. Hier nur Dialog und Verdrahtung.
+   Nichts davon geht ins Netz: der Code steht nur im Dialog bzw. im Link nach dem # (der Browser schickt den Hash nie an einen Server). */
+const okMap=()=>Object.fromEntries(Object.entries(SCHEMA).map(([k,v])=>[k,v.ok]));
+const currentCode=()=>codeFromLocal(prog,SETTINGS,okMap());
+const store=()=>{try{return localStorage;}catch(e){return null;}};
 export function openExport(){
-  $('#xOut').value=encodeProgress(prog);$('#xIn').value='';xMsg($('#xCopyMsg'),'');xMsg($('#xMsg'),'');
+  $('#xOut').value=currentCode();$('#xIn').value='';xMsg($('#xCopyMsg'),'');xMsg($('#xMsg'),'');
+  const l=$('#xLink');l.classList.add('hidden');l.value='';
   openDlg('xport');$('#xCopy').focus();
 }
-function xMsg(el,text,kind){el.textContent=text;el.className='xmsg '+(kind||'');}
+function xMsg(el,text,kind){if(el){el.textContent=text;el.className='xmsg '+(kind||'');}}
+/* Code kopieren (aus einem Klick heraus). sel = Textfeld, das bei Misserfolg markiert wird; Ergebnis: true, wenn kopiert */
+async function doCopy(msg,sel){
+  const txt=currentCode();
+  if(await copyText(txt)==='copied'){markExported(prog,store());xMsg(msg,'Kopiert.','ok');return true;}
+  if(sel){sel.value=txt;sel.focus();sel.select();try{sel.setSelectionRange(0,txt.length);}catch(e){}}
+  let ok=false;try{ok=!!sel&&document.execCommand('copy');}catch(e){}
+  if(ok)markExported(prog,store());
+  xMsg(msg,ok?'Kopiert.':(sel?'Markiert. Jetzt lange tippen und Kopieren wählen.':'Kopieren geht hier nicht. Öffne "Spielstand" im Menü.'),ok?'ok':'');
+  return ok;
+}
+/* Link teilen: Teilen-Menü (iPad), sonst Zwischenablage, sonst Link markieren. Muss synchron aus dem Klick heraus aufgerufen werden. */
+function doShare(msg,onManual){
+  const link=buildLink(currentCode());
+  shareLink(link).then(res=>{
+    if(res==='shared'){markExported(prog,store());xMsg(msg,'Geteilt.','ok');}
+    else if(res==='copied'){markExported(prog,store());xMsg(msg,'Link kopiert.','ok');}
+    else if(res==='manual'){
+      markExported(prog,store());
+      if(onManual)onManual(link);
+    }
+  });
+}
 function bindExport(){
-  const out=$('#xOut'),inp=$('#xIn'),msgC=$('#xCopyMsg'),msgI=$('#xMsg');
+  const out=$('#xOut'),inp=$('#xIn'),msgC=$('#xCopyMsg'),msgI=$('#xMsg'),lnk=$('#xLink');
   $('#xClose').onclick=closeExport;
   out.addEventListener('focus',()=>out.select());
-  $('#xCopy').onclick=async()=>{
-    const txt=out.value;
-    try{await navigator.clipboard.writeText(txt);xMsg(msgC,'Kopiert.','ok');return;}catch(e){}
-    out.focus();out.select();try{out.setSelectionRange(0,txt.length);}catch(e){}
-    let ok=false;try{ok=document.execCommand('copy');}catch(e){}
-    xMsg(msgC,ok?'Kopiert.':'Markiert. Jetzt lange tippen bzw. Strg+C zum Kopieren.',ok?'ok':'');
-  };
+  lnk.addEventListener('focus',()=>lnk.select());
+  $('#xCopy').onclick=()=>{doCopy(msgC,out);};
+  $('#xShare').onclick=()=>doShare(msgC,link=>{lnk.value=link;lnk.classList.remove('hidden');lnk.focus();lnk.select();xMsg(msgC,'Link markiert. Jetzt lange tippen und Kopieren wählen.');});
   $('#xApply').onclick=()=>{
-    const r=decodeProgress(inp.value);
+    const r=decodeCode(inp.value,okMap());
     if(!r.ok){xMsg(msgI,r.error,'err');return;}
-    const notes=mergeProgress(prog,r.data);saveProg();
-    xMsg(msgI,notes.length?'Übernommen. '+notes.join(' · '):'Nichts Neues: dein Stand ist schon gleich oder höher.','ok');
-    out.value=encodeProgress(prog);inp.value='';updMenuLabel();if(hooks.refresh)hooks.refresh();
+    askLoad(r,{onDone:text=>{openExport();xMsg($('#xMsg'),text,'ok');},onCancel:()=>openExport()});
   };
+  /* Hinweis am Ende einer Runde */
+  const hm=$('#shMsg');
+  $('#shCopy').onclick=()=>{doCopy(hm,null).then(ok=>{if(!ok)openExport();});};
+  $('#shShare').onclick=()=>doShare(hm,()=>openExport());
+  $('#shClose').onclick=()=>$('#saveHint').classList.add('hidden');
+}
+/* Rückfrage vor dem Laden (r = Ergebnis von decodeCode): Zusammenfassung des Codes, dann zusammenführen oder abbrechen */
+function askLoad(r,{onDone,onCancel}={}){
+  showNotice({
+    title:'Fortschritt laden?',
+    text:'Der Code enthält: '+summaryText(r.data).replace(/\.$/,'')+'.\n\nZusammenführen: Höhere Zähler bleiben, nichts geht verloren. Auto, Fahrer und Einstellungen kommen vom neueren Stand.',
+    buttons:[
+      {label:'Zusammenführen',action:()=>{
+        const res=applySaved(prog,r.data,{okMap:okMap(),settings:SETTINGS,setSetting:(k,v)=>setSetting(k,v)});
+        saveProg();updMenuLabel();if(hooks.refresh)hooks.refresh();
+        const text=res.notes.length?'Zusammengeführt. '+res.notes.join(' · '):'Nichts Neues: dein Stand ist schon gleich oder höher.';
+        if(onDone)onDone(text);else toast(text);
+      }},
+      {label:'Abbrechen',action:()=>{if(onCancel)onCancel();}}
+    ]
+  });
+}
+/* Beim Start: liegt #spielstand=<Code> in der Adresse? Dann sofort aus der Adresszeile entfernen (auch bei Abbrechen/ungültig) und nachfragen.
+   Der Hash geht nie an einen Server. Raum-Links (#raum-…) bleiben unberührt. Ergebnis: true, wenn ein Spielstand-Link da war. */
+export function checkSaveLink(){
+  const code=parseSaveHash(location.hash);
+  if(code===null)return false;
+  try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  const r=decodeCode(code,okMap());
+  if(!r.ok){showNotice({title:'Spielstand-Link',text:r.error+' Es wurde nichts verändert.',buttons:[{label:'OK'}]});return true;}
+  askLoad(r);
+  return true;
+}
+/* Nach einem Spiel: einmal pro Sitzung "Code sichern?" anzeigen, wenn es neuen Fortschritt gibt und der Schalter an ist */
+export function maybeShowSaveHint(){
+  const h=$('#saveHint');if(!h)return;
+  h.classList.add('hidden');xMsg($('#shMsg'),'');
+  if(takeExportHint(prog,{enabled:getSetting('exportHint')!==false,storage:store()}))h.classList.remove('hidden');
 }
