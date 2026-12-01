@@ -56,6 +56,9 @@ export const MSG={
   offline:'Server nicht erreichbar – du spielst lokal weiter.',
   rate:'Zu viele Versuche. Bitte warte ein paar Minuten und versuche es dann nochmal.',
   banned:'Dieses Konto ist gesperrt.',
+  captchawait:'Die Sicherheitsprüfung läuft noch. Bitte warte einen Moment.',
+  captchafail:'Die Sicherheitsprüfung hat nicht geklappt. Bitte versuch es noch einmal.',
+  captchaload:'Die Sicherheitsprüfung von Cloudflare konnte nicht geladen werden. Ohne Konto kannst du ganz normal spielen.',
   name:NAME_RULE,
   other:'Das hat nicht geklappt. Bitte versuche es später nochmal – du kannst lokal weiterspielen.'
 };
@@ -65,7 +68,8 @@ export function translateError(err){
   const code=String(err&&(err.code||err.error_code)||'').toLowerCase();
   const has=s=>msg.includes(s)||code.includes(s);
   let k='other';
-  if(has('privacy_ack_missing'))k='privacy';
+  if(has('captcha'))k='captchafail'; /* z. B. error_code captcha_failed, "captcha verification process failed", "captcha protection: request disallowed" */
+  else if(has('privacy_ack_missing'))k='privacy';
   else if(has('email_mismatch')||has('metadata_invalid'))k='invalid';
   else if(has('username_taken')||has('user_already_exists')||has('already registered')||has('already been registered'))k='taken';
   else if(has('database error saving new user')||has('unexpected_failure')&&status===500&&has('database'))k='create';
@@ -78,6 +82,6 @@ export function translateError(err){
   else if(err&&(err.name==='TimeoutError'||err.name==='AbortError'||err.name==='AuthRetryableFetchError'||err.name==='TypeError'||err.isNetwork||err.name==='AuthUnknownError'&&!status)||has('failed to fetch')||has('networkerror')||has('network request failed')||has('load failed')||has('timeout')||has('timed out')||has('fetch')||has('offline')||has('retryable')||status===0&&!code&&(has('network'))||status>=502&&status<=504)k='offline';
   return{code:k,text:MSG[k]};
 }
-/* Fehler, den die Oberfläche anzeigt: Error mit .code (taken|create|invalid|privacy|oldpw|delpw|same|reauth|confirm|login|weak|offline|rate|banned|name|other) und deutschem .message */
+/* Fehler, den die Oberfläche anzeigt: Error mit .code (taken|create|invalid|privacy|oldpw|delpw|same|reauth|confirm|login|weak|offline|rate|banned|captchawait|captchafail|captchaload|name|other) und deutschem .message */
 export function accountError(code,text){const e=new Error(text||MSG[code]||MSG.other);e.name='AccountError';e.code=code;return e;}
 export function toAccountError(err){if(err&&err.name==='AccountError')return err;const t=translateError(err);return accountError(t.code,t.text);}

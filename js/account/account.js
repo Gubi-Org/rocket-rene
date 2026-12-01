@@ -80,13 +80,13 @@ export function createAccount(deps){
       return state.status;
     },
     /* extra = weitere Konto-Metadaten (Teil 3: Datenschutz-Bestätigung) */
-    async register(name,password,extra){
-      const u=await auth.signUp(name,password,extra);
+    async register(name,password,extra,captchaToken){
+      const u=await auth.signUp(name,password,extra,captchaToken);
       synced=false;await syncNow();
       return u;
     },
-    async login(name,password){
-      const u=await auth.signIn(name,password);
+    async login(name,password,captchaToken){
+      const u=await auth.signIn(name,password,captchaToken);
       synced=false;await syncNow();
       return u;
     },
@@ -101,13 +101,13 @@ export function createAccount(deps){
       await auth.signOut();
       synced=false;set('local');
     },
-    async changePassword(oldPw,newPw){return auth.changePassword(oldPw,newPw);},
+    async changePassword(oldPw,newPw,captchaToken){return auth.changePassword(oldPw,newPw,captchaToken);},
     /* Konto löschen (Passwort + Bestätigung nötig). Danach: keine Cloud-Speicherung mehr, Besitzer-Markierung weg,
        lokaler Fortschritt bleibt als Fortschritt ohne Konto erhalten. */
-    async deleteAccount(password,confirmed){
+    async deleteAccount(password,confirmed,captchaToken){
       if(confirmed!==true)throw accountError('confirm');
       deleting=true;throttle.cancel();
-      try{await auth.deleteAccount(password,confirmed);}
+      try{await auth.deleteAccount(password,confirmed,captchaToken);}
       catch(e){deleting=false;throw e;}
       try{if(store)store.removeItem(UID_KEY);}catch(e){}
       throttle.cancel();synced=false;deleting=false;set('local');

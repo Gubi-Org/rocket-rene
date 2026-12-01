@@ -62,13 +62,14 @@ th{color:var(--dim);font-weight:800;font-size:13px;text-transform:uppercase;lett
 <p>Es gibt keine echte E-Mail-Adresse. Intern bildet das Spiel aus deinem Namen eine technische Adresse (<code>@spieler.rocketrene.gubicraft.de</code>). An sie wird nichts verschickt. Nimm deshalb auch in deinem Spielernamen bitte keine persönlichen Angaben wie deinen echten Namen.</p>
 
 <h2>Wozu und auf welcher Grundlage</h2>
-<p>Das Konto speichert deinen Fortschritt, damit du auf mehreren Geräten weiterspielen kannst. Rechtsgrundlage ist die Nutzung des Kontos (Art. 6 Abs. 1 lit. b DSGVO). Für technische Logdaten beim Hosting gilt das berechtigte Interesse am sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO). Die Kontodaten bleiben bis zur Löschung des Kontos gespeichert.</p>
+<p>Das Konto speichert deinen Fortschritt, damit du auf mehreren Geräten weiterspielen kannst. Rechtsgrundlage ist die Nutzung des Kontos (Art. 6 Abs. 1 lit. b DSGVO). Für technische Logdaten beim Hosting gilt das berechtigte Interesse am sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO). Die Kontodaten bleiben bis zur Löschung des Kontos gespeichert. Die Sicherheitsprüfung von Cloudflare Turnstile beim Registrieren, Anmelden, Passwort-Ändern und Konto-Löschen dient dem Schutz vor Bots und Missbrauch; Rechtsgrundlage ist das berechtigte Interesse (Art. 6 Abs. 1 lit. f DSGVO).</p>
 
 <h2>Wer die Daten verarbeitet</h2>
 <table>
 <thead><tr><th>Dienst</th><th>Wofür</th></tr></thead>
 <tbody>
-<tr><td><strong>Supabase</strong></td><td>Datenbank und Anmeldung. Serverstandort laut Region im Supabase-Projekt: <mark>[REGION EINTRAGEN]</mark></td></tr>
+<tr><td><strong>Supabase</strong></td><td>Datenbank und Anmeldung. Serverstandort laut Region im Supabase-Projekt: eu-central-1 (Frankfurt am Main, Deutschland)</td></tr>
+<tr><td><strong>Cloudflare Turnstile</strong></td><td>Schutz vor Bots beim Registrieren, Anmelden, Passwort-Ändern und Konto-Löschen. Das Skript wird erst geladen, wenn du eines dieser Formulare benutzt (nicht beim Spielen ohne Konto). Dabei werden deine IP-Adresse und technische Browserdaten an Cloudflare übermittelt; Cloudflare kann dafür technisch nötige Daten im Browser ablegen.</td></tr>
 <tr><td><strong>GitHub Pages</strong></td><td>Hosting der Seite. Dort fallen technische Zugriffsdaten wie IP-Adressen an.</td></tr>
 <tr><td><strong>GoatCounter</strong></td><td>Besucherzählung ohne Cookies und ohne personenbezogene Daten. Das Zählskript wird als Datei von dieser Seite selbst geladen (nicht von GoatCounter); die Zählung selbst geht an GoatCounter.</td></tr>
 <tr><td><strong>STUN-Server (Google, Cloudflare, Twilio)</strong></td><td>Nur im Online-Modus: Der Browser fragt dort seine öffentliche Adresse im Internet ab (stun.l.google.com, stun1.l.google.com, stun2.l.google.com von Google; stun.cloudflare.com von Cloudflare; global.stun.twilio.com von Twilio). Deine IP-Adresse geht dabei an diese Server.</td></tr>

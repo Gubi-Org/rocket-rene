@@ -498,6 +498,14 @@ body:has(:is(#xport,#account,#notice):not(.hidden)) #pause>*{visibility:hidden}
 .btn.go.danger{background:linear-gradient(100deg,#ff6a55,#ff9a8a);color:#2a0600;box-shadow:0 8px 24px rgba(255,100,80,.3)}
 #acOld,#acNew,#acDelPw{width:100%;font:700 17px/1.2 "Exo 2",sans-serif;color:var(--ink);background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.22);border-radius:var(--rc,10px);min-height:48px;padding:0 14px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
 #acOld:focus-visible,#acNew:focus-visible,#acDelPw:focus-visible,body.padmode #acOld:focus,body.padmode #acNew:focus,body.padmode #acDelPw:focus{outline:3px solid #fff;outline-offset:2px;border-color:var(--blue)}
+/* Cloudflare Turnstile (Sicherheitsprüfung): Widget füllt die Breite, Platz vorab reservieren, damit nichts springt */
+.acCap{display:flex;flex-direction:column;gap:6px}
+.acCap.hidden{display:none}
+.capBox{width:100%;min-height:65px}
+.capBox:empty{min-height:0}
+.acCapNote{margin:0;font-size:14px;font-weight:700;color:var(--dim)}
+.acCapNote:empty{display:none}
+.acCapNote.err{color:#ff9a8a}
 .acFoot{justify-content:space-between;margin-top:4px}
 .acLink,.mbLink{color:var(--dim);font:700 italic 14px/1.3 "Exo 2",sans-serif;text-decoration:underline;text-underline-offset:3px}
 .acLink:hover,.mbLink:hover{color:var(--ink)}

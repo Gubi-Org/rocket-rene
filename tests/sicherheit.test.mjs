@@ -89,4 +89,19 @@ const main=readFileSync(join(ROOT,'js/main.js'),'utf8');
 assert.ok(!/supabase\.mjs/.test(main));
 assert.ok(files.includes('vendor/supabase/supabase.mjs')&&files.includes('vendor/supabase/LICENSE'));
 assert.ok(readFileSync(join(ROOT,'THIRD-PARTY.md'),'utf8').includes('vendor/supabase/supabase.mjs'));
+/* Cloudflare Turnstile: challenges.cloudflare.com ist der einzige zusätzliche Fremdhost und kommt nur im Code vor (js/account/captcha.js
+   und js/config/captcha.js), nie als Script-Tag in den Seiten. Der Site key ist öffentlich; ein Secret key von Turnstile steht nirgends. */
+const cfHost=new RegExp('challenges\.cloud'+'flare\.com','i');
+const cfFiles=files.filter(f=>!isBin(f)&&!f.startsWith('vendor/')&&cfHost.test(readFileSync(join(ROOT,f),'utf8')));
+assert.deepEqual(cfFiles.filter(f=>/^js\//.test(f)||/\.html$/.test(f)&&f!=='datenschutz.html').sort(),['js/account/captcha.js','js/config/captcha.js'],'Turnstile-Host nur im Captcha-Modul und seiner Konfiguration');
+const capSrc=readFileSync(join(ROOT,'js/account/captcha.js'),'utf8');
+assert.ok(/from '\.\.\/config\/captcha\.js'/.test(capSrc)&&/TURNSTILE_SRC/.test(capSrc),'captcha.js nimmt den Host aus der Konfiguration');
+for(const f of ['index.html','vorschau.html'])if(files.includes(f))assert.ok(!/<script[^>]*(cloudflare|turnstile)/i.test(readFileSync(join(ROOT,f),'utf8')),f+': kein Turnstile-Skript');
+for(const f of files.filter(f=>/^js\/.*\.js$/.test(f))){
+  const t=readFileSync(join(ROOT,f),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
+  if(f!=='js/account/captcha.js'&&f!=='js/config/captcha.js')assert.ok(!/turnstile\/v0/i.test(t),f+': Turnstile-URL nur in der Konfiguration');
+}
+const siteKey=/0x4[A-Za-z0-9_-]{15,}/g,keys=[];
+for(const f of files){if(isBin(f))continue;for(const m of readFileSync(join(ROOT,f),'utf8').match(siteKey)||[])keys.push(f+': '+m);}
+assert.ok(keys.every(k=>k.endsWith('0x4AAAAAAAGbkOjJ7gO8jKP3W')),'nur der öffentliche Site key darf im Repo stehen: '+keys.join(', '));
 console.log('sicherheit OK');

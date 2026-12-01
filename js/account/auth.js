@@ -63,6 +63,8 @@ export function createAuth({load=defaultLoad,timeout=TIMEOUT_MS,storage}={}){
   }
   /* Ergebnis eines Supabase-Aufrufs prüfen: {data,error} -> data oder AccountError */
   const unwrap=r=>{if(r&&r.error)throw toAccountError(r.error);return r?r.data:null;};
+  /* Ohne Turnstile-Token wird nichts an Supabase gesendet (auch nicht die Bibliothek geladen). Token gelten nur einmal. */
+  const needToken=t=>{if(typeof t!=='string'||!t.trim())throw accountError('captchawait');};
   const guard=async fn=>{try{return await fn();}catch(e){throw toAccountError(e);}};
 
   return{
@@ -83,50 +85,54 @@ export function createAuth({load=defaultLoad,timeout=TIMEOUT_MS,storage}={}){
         return user;
       });
     },
-    /* extra = weitere Metadaten für das Konto (z. B. Datenschutz-Bestätigung); der Name in den Metadaten kommt immer aus `name` */
-    async signUp(name,password,extra={}){
+    /* extra = weitere Metadaten für das Konto (z. B. Datenschutz-Bestätigung); der Name in den Metadaten kommt immer aus `name`.
+       captchaToken = Turnstile-Token (nötig bei signUp, signIn, verifyPassword, changePassword, deleteAccount; Wiederherstellen, Token-Refresh und updateUser brauchen keins) */
+    async signUp(name,password,extra={},captchaToken){
       const ne=nameError(name);if(ne)throw accountError('name',ne);
       const pe=passwordError(password);if(pe)throw accountError('weak',pe);
       /* Ohne Bestätigung der Datenschutzhinweise wird weder geladen noch etwas gesendet (die Datenbank prüft es zusätzlich) */
       if(!extra||extra.privacy_ack!==true)throw accountError('privacy');
+      needToken(captchaToken);
       return guard(async()=>{
         const c=await getClient();
         /* erst prüfen, ob der Name frei ist (Datenbankfunktion username_available; prüft Groß/Klein-unabhängig) */
         const av=unwrap(await withTimeout(c.rpc('username_available',{name}),timeout));
         if(av===false)throw accountError('taken');
-        const r=await withTimeout(c.auth.signUp({email:pseudoMail(name),password,options:{data:{...(extra&&typeof extra==='object'?extra:{}),username:name}}}),timeout);
+        const r=await withTimeout(c.auth.signUp({email:pseudoMail(name),password,options:{data:{...(extra&&typeof extra==='object'?extra:{}),username:name},captchaToken}}),timeout);
         const d=unwrap(r);
         if(!d||!d.session||!d.user)throw accountError('other'); /* ohne Sitzung (z. B. Bestätigung nötig) kein Konto nutzbar */
         setUser(d.user);return d.user;
       });
     },
-    async signIn(name,password){
+    async signIn(name,password,captchaToken){
       const ne=nameError(name);if(ne)throw accountError('name',ne);
       if(!password)throw accountError('login');
+      needToken(captchaToken);
       return guard(async()=>{
         const c=await getClient();
-        const d=unwrap(await withTimeout(c.auth.signInWithPassword({email:pseudoMail(name),password}),timeout));
+        const d=unwrap(await withTimeout(c.auth.signInWithPassword({email:pseudoMail(name),password,options:{captchaToken}}),timeout));
         if(!d||!d.user)throw accountError('login');
         setUser(d.user);return d.user;
       });
     },
     /* Passwort des angemeldeten Kontos prüfen (Anmeldung mit der Pseudo-Mail); falsch -> AccountError 'login' mit dem Text wrongText */
-    async verifyPassword(password,wrongText){
+    async verifyPassword(password,wrongText,captchaToken){
       const u=user;if(!u)throw accountError('login');
       const nm=displayName(u);if(!nm)throw accountError('other');
       if(!password)throw accountError('login',wrongText);
+      needToken(captchaToken);
       return guard(async()=>{
         const c=await getClient();
-        const r=await withTimeout(c.auth.signInWithPassword({email:pseudoMail(nm),password}),timeout);
+        const r=await withTimeout(c.auth.signInWithPassword({email:pseudoMail(nm),password,options:{captchaToken}}),timeout);
         if(r&&r.error){const e=toAccountError(r.error);if(e.code==='login')throw accountError('login',wrongText);throw e;}
         return true;
       });
     },
     /* Passwort ändern: neues Passwort prüfen (ohne Netz), altes prüfen, dann updateUser */
-    async changePassword(oldPw,newPw){
+    async changePassword(oldPw,newPw,captchaToken){
       const pe=passwordError(newPw);if(pe)throw accountError('weak',pe);
       if(newPw===oldPw)throw accountError('same');
-      await this.verifyPassword(oldPw,MSG.oldpw);
+      await this.verifyPassword(oldPw,MSG.oldpw,captchaToken);
       return guard(async()=>{
         const c=await getClient();
         unwrap(await withTimeout(c.auth.updateUser({password:newPw}),timeout));
@@ -134,9 +140,9 @@ export function createAuth({load=defaultLoad,timeout=TIMEOUT_MS,storage}={}){
       });
     },
     /* Konto löschen: nur mit confirmed===true und richtigem Passwort; danach lokal abgemeldet (Sitzungsschlüssel weg) */
-    async deleteAccount(password,confirmed){
+    async deleteAccount(password,confirmed,captchaToken){
       if(confirmed!==true)throw accountError('confirm');
-      await this.verifyPassword(password,MSG.delpw);
+      await this.verifyPassword(password,MSG.delpw,captchaToken);
       await guard(async()=>{
         const c=await getClient();
         unwrap(await withTimeout(c.rpc('delete_own_account'),timeout));

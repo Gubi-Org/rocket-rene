@@ -32,7 +32,7 @@ const client = {
   }
 };
 const auth = createAuth({ load: async () => ({ createClient: () => client }), storage: { getItem: () => null, setItem() {}, removeItem() {} } });
-await auth.signUp('Ben', '12345678', { privacy_ack: true, privacy_ack_version: 1 });
+await auth.signUp('Ben', '12345678', { privacy_ack: true, privacy_ack_version: 1 }, 'tok');
 await auth.saveProgress({ v: 1, counters: { goals: 3 } }, { games: 1, wins: 1, goals: 3, seconds_played: 60, updated_at: 'x', evil: 1 });
 await auth.saveProgress({ v: 1 }, undefined);
 assert.ok(writes.length >= 4, 'Schreibzugriffe erfasst');
