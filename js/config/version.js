@@ -1,5 +1,5 @@
 /* Spielversion für den Online-Modus: Host und Clients müssen exakt übereinstimmen.
    Bei JEDER Veröffentlichung erhöhen (sonst verbinden sich alte und neue Seiten und verhalten sich unterschiedlich). */
-export const GAME_VERSION = '0.8.3';
+export const GAME_VERSION = '0.8.4';
 /* Version des Nachrichtenformats (protocol.js / snapshot.js); erhöhen, wenn sich Felder ändern */
-export const PROTOCOL=3;
+export const PROTOCOL=4;
