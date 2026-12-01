@@ -11,6 +11,7 @@ import {kickoffPlace} from './physics.js';
 import {scene} from './render.js';
 import {emit} from './events.js';
 import {countEvent,EVT} from './stats.js';
+import {tickPlay} from './playtime.js';
 import {sfx,initAudio} from './audio.js';
 import {setLook,buildModel} from './carmodel.js';
 import {playEmote} from './emotes.js';
@@ -131,6 +132,7 @@ export function tickCountdown(dt){
 }
 /* Spielzeit und Tor-Pause (läuft nach der Physik des Frames) */
 export function tickClock(dt){
+  if(G.state==='play'||G.state==='goal'||G.state==='countdown')tickPlay(dt); /* Spielzeit für die Statistik */
   if(G.freeplay){freeplayTick(dt);return;}
   if(G.state==='play'){
     if(G.overtime)G.timeLeft+=dt;

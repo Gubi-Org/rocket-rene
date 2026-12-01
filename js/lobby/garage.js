@@ -20,8 +20,8 @@ export const previewSkin=()=>(SKINS[idx]||SKINS[0]).id;
 export function initGarage(callbacks){
   cb=Object.assign(cb,callbacks);
   if(bound)return;bound=true;
-  const dr=n=>{const i=Math.max(0,DRIVERS.findIndex(d=>d.id===prog.driver));prog.driver=DRIVERS[(i+n+DRIVERS.length)%DRIVERS.length].id;saveProg();sfx.pad();cb.onProfile();renderGarage();};
-  const sk=n=>{idx=(idx+n+SKINS.length)%SKINS.length;const s=SKINS[idx];if(unlocked(s)&&prog.skin!==s.id){prog.skin=s.id;saveProg();cb.onProfile();}sfx.pad();renderGarage();cb.onPreview();};
+  const dr=n=>{const i=Math.max(0,DRIVERS.findIndex(d=>d.id===prog.driver));prog.driver=DRIVERS[(i+n+DRIVERS.length)%DRIVERS.length].id;prog.selT=Date.now();saveProg();sfx.pad();cb.onProfile();renderGarage();};
+  const sk=n=>{idx=(idx+n+SKINS.length)%SKINS.length;const s=SKINS[idx];if(unlocked(s)&&prog.skin!==s.id){prog.skin=s.id;prog.selT=Date.now();saveProg();cb.onProfile();}sfx.pad();renderGarage();cb.onPreview();};
   $('#gaDPrev').onclick=()=>dr(-1);$('#gaDNext').onclick=()=>dr(1);
   $('#gaSPrev').onclick=()=>sk(-1);$('#gaSNext').onclick=()=>sk(1);
   /* Name: nach kurzer Pause oder bei Enter/Verlassen speichern */

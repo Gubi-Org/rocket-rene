@@ -1,7 +1,7 @@
 /* Rocket René: verdrahtet alle Module und startet die Game-Loop */
 import {IS_TOUCH,loadFonts} from './platform.js';
 import {G} from './state.js';
-import {prog} from './progress.js';
+import {prog,saveProg} from './progress.js';
 import {renderer,scene,camera} from './render.js';
 import {buildArena,buildBanners} from './arena.js';
 import {buildBall,buildPads} from './world.js';
@@ -19,9 +19,11 @@ import {visuals} from './visuals.js';
 import {updHud,bindUI} from './ui.js';
 import {resetKick,playOffline,rematch,tickCountdown,tickClock,toMenu,togglePause,openGarage} from './match.js';
 import {wireEvents} from './wiring.js';
-import {loadSettings} from './settings.js';
+import {loadSettings,onSettingChange} from './settings.js';
+import {DEVICE_SETTINGS} from './progressmerge.js';
 import {toast} from './ui.js';
 import {initStats} from './stats.js';
+import {tickPlay} from './playtime.js';
 import {initTouchGuard} from './touchguard.js';
 import {parseHash} from './net/protocol.js';
 import {joinRoom,localProfile,showNotice,showOfflineLobby,showLobbyNow,leaveOnline} from './net/session.js';
@@ -37,6 +39,7 @@ function frame(now){
   if(clientMatch){
     /* Online-Client: keine eigene Physik, Bots, Tore oder Uhr. Der Host liefert den Spielstand (Snapshots, Ereignisse); hier nur anzeigen und Eingaben senden */
     net.frame(dt);
+    if(G.state==='play'||G.state==='goal'||G.state==='countdown')tickPlay(dt);
     visuals(dt*(G.state==='goal'?G.timeScale:1));
     updCam(dt);
     if(G.state!=='menu'&&G.state!=='garage')updHud(dt);
@@ -110,6 +113,7 @@ async function init(){
   ready=true;
   initTouchGuard(); // kein Zoom per Doppeltipp/Pinch (iPad Safari)
   initStats(); // Besucherzähler nur auf der echten Domain
+  onSettingChange(k=>{if(!DEVICE_SETTINGS.includes(k)){prog.setT=Date.now();saveProg();}}); // Zeitstempel für das Zusammenführen
   addEventListener('hashchange',()=>{if(!G.net&&parseHash(location.hash))startFromHash();});
   addEventListener('pagehide',e=>{if(!e.persisted&&G.net)G.net.leave();});
   startFromHash();
