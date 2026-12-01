@@ -6,7 +6,10 @@ import {isDriverId} from './config/drivers.js';
    onlineMatches = gespielte Online-Spiele (wird gezählt, sobald es den Online-Modus gibt) */
 export const prog={goals:0,wins:0,touches:0,demos:0,proWins:0,matches:0,onlineMatches:0,seconds:0,selT:0,setT:0,skin:'standard',driver:'rene'};
 try{Object.assign(prog,JSON.parse(localStorage.getItem('rocketRene.v2')||'{}'));}catch(e){}
-export const saveProg=()=>{try{localStorage.setItem('rocketRene.v2',JSON.stringify(prog));}catch(e){}};
+/* Abonnenten von saveProg (das Konto plant darüber das gedrosselte Speichern in die Cloud, js/account/); sie dürfen nie werfen */
+const saveSubs=[];
+export const onProgSave=fn=>{saveSubs.push(fn);return()=>{const i=saveSubs.indexOf(fn);if(i>=0)saveSubs.splice(i,1);};};
+export const saveProg=()=>{try{localStorage.setItem('rocketRene.v2',JSON.stringify(prog));}catch(e){}for(const fn of saveSubs.slice()){try{fn();}catch(e){}}};
 export const unlocked=s=>skinFrei(s,prog);
 /* Fortschritt zum Freischalten für Garage/Balken: {cur,max,frac} (bei need+alt der bessere Weg) */
 export const needProgress=s=>needFortschritt(s,prog);

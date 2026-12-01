@@ -25,6 +25,8 @@ import {DEVICE_SETTINGS} from './progressmerge.js';
 import {toast} from './ui.js';
 import {initStats} from './stats.js';
 import {tickPlay} from './playtime.js';
+import {initAccount} from './account/index.js';
+import {bindAccountUI} from './account/ui.js';
 import {initTouchGuard} from './touchguard.js';
 import {parseHash} from './net/protocol.js';
 import {joinRoom,localProfile,showNotice,showOfflineLobby,showLobbyNow,leaveOnline} from './net/session.js';
@@ -108,12 +110,14 @@ async function init(){
   wireEvents();
   initInput();
   bindUI({playOffline,rematch:rematchOnline,toMenu:toMenuOnline,togglePause,openGarage});
+  bindAccountUI(); // Konto-Dialog verdrahten (lädt Supabase nicht)
   resetKick();
   last=performance.now();
   requestAnimationFrame(frame);
   ready=true;
   initTouchGuard(); // kein Zoom per Doppeltipp/Pinch (iPad Safari)
   initStats(); // Besucherzähler nur auf der echten Domain
+  initAccount(); // optionales Konto: gespeicherte Sitzung abgleichen (ohne gespeicherte Anmeldung: kein Netz, keine Bibliothek)
   onSettingChange(k=>{if(!DEVICE_SETTINGS.includes(k)){prog.setT=Date.now();saveProg();}}); // Zeitstempel für das Zusammenführen
   addEventListener('hashchange',()=>{if(!G.net&&parseHash(location.hash))startFromHash();});
   addEventListener('pagehide',e=>{if(!e.persisted&&G.net)G.net.leave();});

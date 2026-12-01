@@ -12,6 +12,12 @@
 <!-- importmap:start -->
 <script type="importmap">
 {"imports":{
+ "./js/account/account.js": "./js/account/account.js?v=0.8.4",
+ "./js/account/auth.js": "./js/account/auth.js?v=0.8.4",
+ "./js/account/index.js": "./js/account/index.js?v=0.8.4",
+ "./js/account/names.js": "./js/account/names.js?v=0.8.4",
+ "./js/account/sync.js": "./js/account/sync.js?v=0.8.4",
+ "./js/account/ui.js": "./js/account/ui.js?v=0.8.4",
  "./js/arena.js": "./js/arena.js?v=0.8.4",
  "./js/audio.js": "./js/audio.js?v=0.8.4",
  "./js/ball.js": "./js/ball.js?v=0.8.4",
@@ -29,6 +35,7 @@
  "./js/config/share.js": "./js/config/share.js?v=0.8.4",
  "./js/config/skins.js": "./js/config/skins.js?v=0.8.4",
  "./js/config/stats.js": "./js/config/stats.js?v=0.8.4",
+ "./js/config/supabase.js": "./js/config/supabase.js?v=0.8.4",
  "./js/config/version.js": "./js/config/version.js?v=0.8.4",
  "./js/emotes.js": "./js/emotes.js?v=0.8.4",
  "./js/events.js": "./js/events.js?v=0.8.4",
@@ -118,6 +125,7 @@
       <button type="button" class="tile acc" id="tOnline" data-go="online"><span class="ab" aria-hidden="true">A</span><span class="tx"><b>Online</b><small>Mit Freunden</small></span></button>
       <button type="button" class="tile" id="tGarage" data-go="garage"><span class="ab" aria-hidden="true">A</span><span class="tx"><b>Garage</b><small>Fahrer und Auto</small></span></button>
       <button type="button" class="tile" id="tSettings" data-go="settings"><span class="ab" aria-hidden="true">A</span><span class="tx"><b>Einstellungen</b><small>Grafik, Steuerung, Ton</small></span></button>
+      <button type="button" class="tile" id="tAccount" data-act="konto"><span class="ab" aria-hidden="true">A</span><span class="tx"><b>Konto</b><small id="tAccSub">Optional · Fortschritt speichern</small></span></button>
       <button type="button" class="tile" id="tSave" data-act="spielstand"><span class="ab" aria-hidden="true">A</span><span class="tx"><b>Spielstand</b><small>Sichern oder laden</small></span></button>
     </nav>
     <div class="who" id="hmWho" aria-label="Aktuelle Auswahl"><span class="avatar" id="hmAv" aria-hidden="true">R</span><span class="wTx"><b id="hmName">René</b><small id="hmSub">René · René-Mobil</small></span></div>
@@ -237,7 +245,7 @@
       <span class="kbhint"><kbd class="ky">Enter</kbd> Auswählen<span class="bk"> · <kbd class="ky">Esc</kbd> Zurück</span></span>
       <span class="padhint"><kbd class="ky pb">A</kbd> Auswählen<span class="bk"><kbd class="ky pb">B</kbd> Zurück</span></span>
     </span>
-    <span id="mbOnline" class="mbOnline"></span>
+    <span class="mbRight"><a class="mbLink" href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><span id="mbOnline" class="mbOnline"></span></span>
   </div>
 </div>
 
@@ -279,6 +287,29 @@
   </div>
 </div>
 
+<!-- Konto (optional): Name + Passwort, ohne Konto läuft alles lokal weiter. Aus dem Hauptmenü und dem Pausenmenü derselbe Dialog (js/account/ui.js) -->
+<div id="account" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="acTitle">
+  <div class="panel xpanel acPanel">
+    <h2 id="acTitle">Konto</h2>
+    <div id="acIn" class="hidden">
+      <div class="acWho"><span class="avatar" id="acAv" aria-hidden="true">R</span><div class="wTx"><b id="acName"></b><small id="acStat" role="status"></small></div></div>
+      <p class="sub">Dein Fortschritt (Zähler, Auto, Fahrer, Einstellungen) liegt in deinem Konto und kommt beim Anmelden auf einem anderen Gerät mit.</p>
+      <button type="button" id="acOut" class="btn ghost">Abmelden</button>
+    </div>
+    <form id="acForm" novalidate>
+      <p class="sub acLead">Ein Konto ist freiwillig. Es speichert deinen Fortschritt online, damit du ihn auf jedem Gerät hast.</p>
+      <div class="seg" id="acMode" role="group" aria-label="Anmelden oder registrieren"><button type="button" data-v="login" class="on" aria-pressed="true">Anmelden</button><button type="button" data-v="reg" aria-pressed="false">Registrieren</button></div>
+      <div class="field"><label for="acUser">Name</label><input id="acUser" type="text" maxlength="16" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>
+      <div class="field"><label for="acPass">Passwort</label><input id="acPass" type="password" maxlength="72" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></div>
+      <p id="acRule" class="acRule"></p>
+      <p id="acMsg" class="xmsg" role="status"></p>
+      <button type="submit" id="acGo" class="btn go">Anmelden</button>
+    </form>
+    <p class="xnote">Ohne Konto spielst du ganz normal weiter, dein Fortschritt bleibt dann nur auf diesem Gerät (oder du nimmst ihn mit dem Spielstand-Code mit).</p>
+    <div class="row acFoot"><a class="acLink" href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><button type="button" class="btn" id="acClose">Ohne Konto spielen</button></div>
+  </div>
+</div>
+
 <div id="notice" class="screen hidden" role="alertdialog" aria-modal="true" aria-labelledby="nTitle" aria-describedby="nText">
   <div class="panel xpanel">
     <h2 id="nTitle">Hinweis</h2>
@@ -290,7 +321,7 @@
 <div id="pause" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="pTitle">
   <div class="panel card menuCard">
     <h2 id="pTitle">Pause</h2>
-    <div class="stack"><button type="button" class="tile go" id="resume"><b>Weiter</b></button><button type="button" class="tile" id="restart"><b>Neustart</b></button><button type="button" class="tile" id="pSet"><b>Einstellungen</b></button><button type="button" class="tile" id="pSave"><b>Spielstand</b></button><button type="button" class="tile" id="toMenu"><b>Spiel verlassen</b></button></div>
+    <div class="stack"><button type="button" class="tile go" id="resume"><b>Weiter</b></button><button type="button" class="tile" id="restart"><b>Neustart</b></button><button type="button" class="tile" id="pSet"><b>Einstellungen</b></button><button type="button" class="tile" id="pSave"><b>Spielstand</b></button><button type="button" class="tile" id="pAccount"><b>Konto</b></button><button type="button" class="tile" id="toMenu"><b>Spiel verlassen</b></button></div>
     <p class="pKeys onNote">Online läuft das Spiel weiter. Solange das Menü offen ist, steht dein Auto still.</p>
     <p class="pKeys fpOnly"><kbd>R</kbd> oder <kbd>R3</kbd> (Controller) setzt Ball und Auto zurück<br><kbd>1</kbd> Reset · <kbd>2</kbd> Ball zu mir · <kbd>3</kbd> Ball aufs Dach · <kbd>4</kbd> &#8734; Boost (Steuerkreuz: hoch, rechts, runter, links)</p>
   </div>

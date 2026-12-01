@@ -14,7 +14,7 @@ const repeat=makeRepeater();
 let lastKey=null;
 
 /* Welcher Bildschirm nimmt gerade Eingaben an (oberster zuerst), sonst null */
-const SCREENS=['notice','xport','pset','pause','end','menu'];
+const SCREENS=['notice','xport','account','pset','pause','end','menu'];
 export function menuScreen(){
   for(const id of SCREENS){const e=$('#'+id);if(e&&!e.classList.contains('hidden'))return id;}
   return null;
@@ -23,11 +23,12 @@ export function menuScreen(){
 const rootOf=screen=>screen==='menu'?($('#menu .page:not(.hidden)')||$('#menu')):$('#'+screen);
 /* Kandidaten für den Fokus beim Öffnen (der erste sichtbare, nicht gesperrte gewinnt) */
 const MAIN={
-  notice:['#nBtns button'],xport:['#xCopy'],pset:['#stTabs .tab.on'],pause:['#resume'],end:['#again'],
+  notice:['#nBtns button'],xport:['#xCopy'],account:['#acMode .on','#acOut'],pset:['#stTabs .tab.on'],pause:['#resume'],end:['#again'],
   home:['#tPlay'],play:['#lbStart','#lbReady','#pgLobby .seg .on'],online:['#lbCreate','#lbStart','#lbReady'],
   garage:['#gaSNext'],settings:['#stTabs .tab.on']
 };
-const focusables=root=>[...root.querySelectorAll('button,input[type=range]')].filter(b=>!b.disabled&&b.getClientRects().length>0);
+/* Im Konto-Dialog zählen auch die Textfelder (Name, Passwort); sonst nur Knöpfe und Regler */
+const focusables=root=>[...root.querySelectorAll(root.id==='account'?'button,input[type=range],input[type=text],input[type=password]':'button,input[type=range]')].filter(b=>!b.disabled&&b.getClientRects().length>0);
 const keyOf=screen=>screen==='menu'?'menu:'+menuPage():screen;
 const mainList=screen=>MAIN[screen==='menu'?menuPage():screen]||[];
 
@@ -81,7 +82,7 @@ function tabStep(n){
   if(t){t.click();if(document.activeElement&&document.activeElement.classList.contains('tab'))setFocus(t);}
 }
 function back(screen){
-  if(screen==='notice'||screen==='xport')closeExport();
+  if(screen==='notice'||screen==='xport'||screen==='account')closeExport();
   else if(screen==='end')backToLobby();
   else if(screen==='pset')closePset();
   else if(screen==='pause')togglePause();

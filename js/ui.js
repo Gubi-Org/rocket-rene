@@ -27,7 +27,7 @@ export const hooks={hide:null,back:null,refresh:null};
 export const nav=createNav('home');
 export const menuPage=()=>nav.current();
 export function menuBack(){return hooks.back?hooks.back():false;}
-export function hideScreens(){closePset();for(const id of['#menu','#end','#pause','#xport','#notice']){const e=$(id);if(e)e.classList.add('hidden');}if(hooks.hide)hooks.hide();}
+export function hideScreens(){closePset();for(const id of['#menu','#end','#pause','#xport','#account','#notice']){const e=$(id);if(e)e.classList.add('hidden');}if(hooks.hide)hooks.hide();}
 /* Einstellungen im Spiel (Overlay über dem Pausenmenü): dieselbe Tafel wie im Hauptmenü, Zurück führt ins Pausenmenü */
 export const psetOpen=()=>{const e=$('#pset');return !!e&&!e.classList.contains('hidden');};
 export function openPset(){const e=$('#pset');if(!e)return;mountSettings($('#psHost'));e.classList.remove('hidden');const t=e.querySelector('#stTabs .tab.on');if(t)try{t.focus();}catch(x){}}
@@ -37,7 +37,7 @@ export function closePset(){
   const b=$('#pSet');if(b&&b.getClientRects().length)try{b.focus();}catch(x){}
 }
 /* Ist im Spiel ein Menü oder Dialog offen? Dann bekommt das Auto neutrale Eingaben und Spieltasten tun nichts (input.js) */
-export const gameMenuOpen=()=>['#pause','#pset','#xport','#notice'].some(id=>{const e=$(id);return !!e&&!e.classList.contains('hidden');});
+export const gameMenuOpen=()=>['#pause','#pset','#xport','#account','#notice'].some(id=>{const e=$(id);return !!e&&!e.classList.contains('hidden');});
 /* Namen im Scoreboard und Menü-Knopf */
 /* Hat ein Team genau ein Auto, steht dessen Name im Spielstand, sonst "BLAU" / "ORANGE" */
 export function applyNames(){
@@ -109,7 +109,7 @@ export function bindUI({rematch,toMenu,togglePause}){
   on('#again',rematch);on('#restart',rematch);on('#resume',togglePause);on('#toMenu2',toMenu);
   /* Pausenmenü: Spiel verlassen erst nach Rückfrage; Einstellungen und Spielstand öffnen dieselben Seiten/Dialoge wie im Hauptmenü */
   on('#toMenu',()=>askLeave(!!G.net,showNotice,toMenu));
-  on('#pSet',openPset);on('#psBack',closePset);on('#pSave',openExport);
+  on('#pSet',openPset);on('#pAccount',openAccount);on('#psBack',closePset);on('#pSave',openExport);
   on('#pauseBtn',togglePause);
   updMenuLabel();applyNames();
   toMenuFn=toMenu;
@@ -120,15 +120,25 @@ export function backToLobby(){if(toMenuFn)toMenuFn();}
 
 /* ---------- Dialoge: Fortschritt, Hinweis, Steuerung ----------
    exportOpen() / closeExport() heißen noch so, weil input.js (Esc) und menunav.js (B) sie benutzen; sie gelten jetzt für jeden offenen Dialog. */
-const DIALOGS=['notice','xport'];
+const DIALOGS=['notice','xport','account'];
+/* Konto-Dialog: js/account/ui.js hängt sich hier ein (onOpen beim Öffnen, onClose beim Schließen), damit ui.js nichts vom Konto importiert */
+export const accountHook={onOpen:null,onClose:null};
 let opener=null;
 const dlgOpen=id=>{const e=$('#'+id);return !!e&&!e.classList.contains('hidden');};
 export const exportOpen=()=>DIALOGS.some(dlgOpen);
 function openDlg(id){opener=document.activeElement;$('#'+id).classList.remove('hidden');}
 function closeDlg(id){
   $('#'+id).classList.add('hidden');
+  if(id==='account'&&accountHook.onClose)accountHook.onClose();
   const o=opener;opener=null;
   if(o&&o.isConnected&&o.getClientRects().length){try{o.focus();}catch(e){}}
+}
+export const closeAccount=()=>{if(dlgOpen('account'))closeDlg('account');};
+export function openAccount(){
+  if(dlgOpen('account'))return;
+  openDlg('account');
+  if(accountHook.onOpen)accountHook.onOpen();
+  const f=$('#acMode .on')||$('#acOut');if(f&&f.getClientRects().length)try{f.focus();}catch(e){}
 }
 export function closeExport(){for(const id of DIALOGS)if(dlgOpen(id)){closeDlg(id);return;}}
 /* Hinweis-Dialog: {title, text, buttons:[{label, action}]}; Knopf 0 ist der Hauptknopf (auch primary:true), Esc/B schließt ohne Aktion */

@@ -11,7 +11,7 @@ import {driverById} from '../config/drivers.js';
 import {prog} from '../progress.js';
 import {sfx} from '../audio.js';
 import {toMenu,startFreeplay} from '../match.js';
-import {hooks,nav,showNotice,toast,openExport,updMenuLabel} from '../ui.js';
+import {hooks,nav,showNotice,toast,openExport,openAccount,updMenuLabel} from '../ui.js';
 import {stageSet,stageHole,stageOnEnter,stageMode} from './stage.js';
 import {createOfflineSource} from './source.js';
 import {initGarage,enterGarage,renderGarage,previewSkin,storedName} from './garage.js';
@@ -102,6 +102,7 @@ function init(){
   /* Kacheln (data-go, data-act) und Zurück-Knöpfe (data-back) */
   m.addEventListener('click',e=>{
     if(e.target.closest('[data-act="freeplay"]')){if(G.net){toast('Erst den Raum verlassen');return;}sfx.pad();startFreeplay();return;}
+    if(e.target.closest('[data-act="konto"]')){sfx.pad();openAccount();return;}
     if(e.target.closest('[data-act="spielstand"]')){sfx.pad();openExport();return;}
     const g=e.target.closest('[data-go]');if(g){goPage(g.dataset.go);return;}
     if(e.target.closest('[data-back]'))goBack();

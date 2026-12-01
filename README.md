@@ -96,6 +96,20 @@ Import-Maps brauchen Safari/iOS 16.4 oder neuer (Chrome 89+, Firefox 108+). Auf 
 
 Auf der echten Seite (rocketrene.gubicraft.de) zählt der Zähler [GoatCounter](https://www.goatcounter.com) Besuche und ein paar Ereignisse (Spielstart offline, Online-Raum erstellt oder beigetreten, Spiel beendet). Er arbeitet ohne Cookies und ohne persönliche Daten: keine Namen, keine Raumcodes, keine IP-Adressen in der Auswertung. Lokal und in Vorschauen wird nichts gezählt, und das Spiel läuft auch, wenn der Zähler blockiert ist. Code und Host stehen in `js/config/stats.js`.
 
+**Konten (optional):** Wer möchte, legt mit Name und Passwort ein Konto an. Dann liegen Fortschritt (Zähler, Auto, Fahrer, Einstellungen) und eine kleine Statistik bei [Supabase](https://supabase.com); es gibt keine E-Mail-Adresse. Ohne Konto bleibt alles im lokalen Speicher des Browsers, und das Spiel läuft auch, wenn Supabase nicht erreichbar ist. Ohne gespeicherte Anmeldung wird Supabase gar nicht kontaktiert; die Bibliothek wird erst beim Anmelden oder Registrieren geladen. Der Publishable key in `js/config/supabase.js` ist für den Browser gedacht und öffentlich; ein Secret key gehört nie ins Repo.
+
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE). Fremdbibliotheken und Schriften siehe [THIRD-PARTY.md](THIRD-PARTY.md).
+
+## Konten verwalten (Admin)
+
+Für das Verwalten brauchst du Node 18 oder neuer und den Secret key des Projekts: `tools/.env.example` nach `tools/.env.local` kopieren und den Key (Project Settings, API Keys) eintragen. Die Datei steht in `.gitignore` und darf nie committet werden.
+
+```
+node tools/admin.mjs liste              # alle Konten mit Statistik
+node tools/admin.mjs passwort NAME      # neues Zufallspasswort setzen
+node tools/admin.mjs sperren NAME       # Konto sperren
+node tools/admin.mjs entsperren NAME    # Sperre aufheben
+node tools/admin.mjs loeschen NAME      # Konto löschen (mit Rückfrage)
+```
