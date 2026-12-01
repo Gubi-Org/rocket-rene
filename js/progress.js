@@ -3,10 +3,11 @@ import {isDriverId} from './config/drivers.js';
 
 /* ---------- Fortschritt (localStorage) ----------
    seconds = gespielte Zeit (Matches und Freeplay); selT/setT = Zeitpunkt (ms) der letzten Änderung von Auto/Fahrer bzw. Einstellungen (für js/progressmerge.js)
+   codeUsedAt = Zeitpunkt, an dem in das Konto einmal fremder Fortschritt übernommen wurde (0 = frei; nur mit Konto, kommt aus der Cloud, js/account/)
    onlineMatches = gespielte Online-Spiele (wird gezählt, sobald es den Online-Modus gibt) */
-export const prog={goals:0,wins:0,touches:0,demos:0,proWins:0,matches:0,onlineMatches:0,seconds:0,selT:0,setT:0,skin:'standard',driver:'rene'};
+export const prog={goals:0,wins:0,touches:0,demos:0,proWins:0,matches:0,onlineMatches:0,seconds:0,selT:0,setT:0,codeUsedAt:0,skin:'standard',driver:'rene'};
 /* Nur bekannte Felder mit passendem Typ aus dem gespeicherten JSON übernehmen (Whitelist, nie Object.assign über alles) */
-const ZAEHLER=['goals','wins','touches','demos','proWins','matches','onlineMatches','seconds'],ZEIT=['selT','setT'];
+const ZAEHLER=['goals','wins','touches','demos','proWins','matches','onlineMatches','seconds'],ZEIT=['selT','setT','codeUsedAt'];
 export function loadProg(raw){
   let j;try{j=JSON.parse(raw||'{}');}catch(e){return;}
   if(j===null||typeof j!=='object'||Array.isArray(j))return;

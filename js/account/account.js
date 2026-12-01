@@ -7,8 +7,14 @@
    Danach wird bei jeder Änderung gedrosselt (höchstens alle 10 s) gespeichert; beim Spielende, Abmelden und Seitenwechsel sofort (flush).
    Konto-Wechsel: UID_KEY merkt, welchem Konto (user id) der lokale Fortschritt gehört. Meldet sich ein ANDERES Konto an, wird der lokale Stand
    zuerst zurückgesetzt (deps.resetLocal), das Konto startet also mit seinem Cloud-Stand bzw. leer – nichts wandert von einem Konto ins andere.
-   Lokaler Stand ohne Besitzer (Spielen ohne Konto) wird beim ersten Anmelden ins Konto zusammengeführt. */
-import {sanitizeData,dataFromLocal,sameData} from '../progressmerge.js';
+   Fortschritt ist fest ans Konto gebunden:
+   - Abmelden speichert in die Cloud und setzt dann den lokalen Fortschritt zurück (deps.resetLocal, Einstellungen bleiben), die Besitzer-Markierung fällt weg.
+     Scheitert das Speichern, fragt deps.confirmLoseProgress; ohne Zustimmung wird nichts zurückgesetzt und man bleibt angemeldet. Konto löschen setzt ebenfalls zurück.
+   - Fremden Fortschritt (Spielstand-Code, Link, Fortschritt ohne Konto beim Anmelden) kann ein Konto genau EINMAL übernehmen. Die Markierung codeUsedAt steht
+     im Fortschritt in der Cloud (gilt auf allen Geräten, der Server hält sie fest). importCode() und der Abgleich beim Anmelden prüfen das selbst, nicht erst die Oberfläche.
+   - Fortschritt ohne Besitzer beim Anmelden: nicht leer + Übernahme frei -> deps.confirmAdopt (ja = zusammenführen und Übernahme verbrauchen, nein = zurücksetzen);
+     nicht leer + schon verbraucht -> zurücksetzen und deps.notifyUsed; leer -> nichts fragen, nichts verbrauchen. Gleiche uid = still zusammenführen (keine Übernahme). */
+import {sanitizeData,dataFromLocal,sameData,hasProgress} from '../progressmerge.js';
 import {applySaved} from '../spielstand.js';
 import {statsRow,createThrottle} from './sync.js';
 import {toAccountError,accountError,MSG} from './names.js';
@@ -16,14 +22,17 @@ import {toAccountError,accountError,MSG} from './names.js';
 export const UID_KEY='rocketRene.account.uid';
 
 export function createAccount(deps){
-  const {auth,prog,saveProg,onProgSave,settings,resetLocal=()=>{},store,now=()=>Date.now(),wait=10000,setTimer,clearTimer}=deps;
-  const state={status:'local',name:'',msg:'',signedIn:false};
+  const {auth,prog,saveProg,onProgSave,settings,resetLocal=()=>{},confirmAdopt=async()=>false,confirmLoseProgress=async()=>false,notifyUsed=()=>{},store,now=()=>Date.now(),wait=10000,setTimer,clearTimer}=deps;
+  const state={status:'local',name:'',msg:'',signedIn:false,codeUsed:false};
   const subs=[];
-  let synced=false,applying=false,syncing=null,deleting=false;
+  let synced=false,applying=false,syncing=null,deleting=false,initing=null;
   const emit=()=>{for(const fn of subs.slice()){try{fn({...state});}catch(e){}}};
-  const set=(status,msg='')=>{state.status=status;state.msg=msg;state.signedIn=!!auth.user();state.name=state.signedIn?auth.name():'';emit();};
+  const set=(status,msg='')=>{state.status=status;state.msg=msg;state.signedIn=!!auth.user();state.codeUsed=state.signedIn&&Number(prog.codeUsedAt)>0;state.name=state.signedIn?auth.name():'';emit();};
   const kget=k=>{try{return store?store.getItem(k):null;}catch(e){return null;}};
   const kset=(k,v)=>{try{if(store)store.setItem(k,v);}catch(e){}};
+  const kdel=k=>{try{if(store)store.removeItem(k);}catch(e){}};
+  /* Lokalen Fortschritt zurücksetzen (Einstellungen bleiben); ohne Zwischenspeichern in die Cloud */
+  const wipeLocal=()=>{applying=true;try{resetLocal({keepSettings:true});}finally{applying=false;}};
 
   const localData=()=>dataFromLocal(prog,settings.values(),settings.okMap(),now());
   const throttle=createThrottle(()=>save(),{wait,now,setTimer,clearTimer});
@@ -39,16 +48,27 @@ export function createAccount(deps){
         const okMap=settings.okMap();
         const cloud=sanitizeData(raw,okMap,now());
         const prev=kget(UID_KEY),switched=!!prev&&prev!==u.id;
+        /* Fortschritt ohne Besitzer (Spielen ohne Konto): nur einmal pro Konto übernehmbar, und nur, wenn er nicht leer ist */
+        let adopt=false,usedNote=false;
+        if(!prev){
+          const loc=localData();
+          if(hasProgress(loc)){
+            if(cloud.codeUsedAt>0){usedNote=true;wipeLocal();}
+            else{adopt=!!(await confirmAdopt(loc));if(!adopt)wipeLocal();}
+          }
+        }
         applying=true;
         try{
           if(switched)resetLocal();
           applySaved(prog,cloud,{okMap,settings:settings.values(),setSetting:(k,v)=>settings.set(k,v),now:now()});
+          if(adopt&&!(prog.codeUsedAt>0))prog.codeUsedAt=now();
           saveProg();
         }finally{applying=false;}
         kset(UID_KEY,u.id);
         const after=localData();
         if(!raw||!sameData(after,cloud))await auth.saveProgress(after,statsRow(after));
         synced=true;set('in');
+        if(usedNote){try{notifyUsed();}catch(e){}}
         return true;
       }catch(e){
         const t=toAccountError(e);
@@ -72,12 +92,16 @@ export function createAccount(deps){
     state:()=>({...state}),
     onChange(fn){subs.push(fn);return()=>{const i=subs.indexOf(fn);if(i>=0)subs.splice(i,1);};},
     /* Beim Start: gespeicherte Sitzung wiederherstellen und abgleichen. Ohne gespeicherte Sitzung passiert nichts (kein Netz, keine Bibliothek). */
-    async init(){
-      let u=null;
-      try{u=await auth.restore();}
-      catch(e){if(toAccountError(e).code==='offline')set('offline',MSG.offline);return state.status;}
-      if(u){set('syncing');await syncNow();}
-      return state.status;
+    init(){
+      if(initing)return initing;
+      initing=(async()=>{
+        let u=null;
+        try{u=await auth.restore();}
+        catch(e){if(toAccountError(e).code==='offline')set('offline',MSG.offline);return state.status;}
+        if(u){set('syncing');await syncNow();}
+        return state.status;
+      })().finally(()=>{initing=null;});
+      return initing;
     },
     /* extra = weitere Konto-Metadaten (Teil 3: Datenschutz-Bestätigung) */
     async register(name,password,extra,captchaToken){
@@ -90,28 +114,52 @@ export function createAccount(deps){
       synced=false;await syncNow();
       return u;
     },
-    /* Abmelden: vorher noch einmal speichern (höchstens 3 s warten, Fehler egal); der lokale Fortschritt bleibt auf dem Gerät */
+    /* Abmelden: vorher noch einmal speichern (höchstens 3 s warten). Gelingt das nicht, fragt confirmLoseProgress; ohne Zustimmung bleibt alles wie es ist (false).
+       Danach: abmelden, lokalen Fortschritt zurücksetzen (Einstellungen bleiben), Besitzer-Markierung entfernen. Der Fortschritt bleibt im Konto in der Cloud. */
     async logout(){
-      if(auth.user()&&synced){
-        let tm;
-        try{await Promise.race([save(),new Promise(r=>{tm=setTimeout(r,3000);})]);}catch(e){}
+      if(auth.user()){
+        let tm,ok=true;
+        try{ok=await Promise.race([save().then(()=>true),new Promise(r=>{tm=setTimeout(()=>r(false),3000);})]);}catch(e){ok=false;}
         clearTimeout(tm);
+        if(!ok&&!(await confirmLoseProgress()))return false;
       }
       throttle.cancel();
       await auth.signOut();
-      synced=false;set('local');
+      synced=false;
+      wipeLocal();kdel(UID_KEY);
+      set('local');
+      return true;
     },
     async changePassword(oldPw,newPw,captchaToken){return auth.changePassword(oldPw,newPw,captchaToken);},
     /* Konto löschen (Passwort + Bestätigung nötig). Danach: keine Cloud-Speicherung mehr, Besitzer-Markierung weg,
-       lokaler Fortschritt bleibt als Fortschritt ohne Konto erhalten. */
+       lokaler Fortschritt zurückgesetzt (Einstellungen bleiben): ohne Konto bleibt nichts übrig. */
     async deleteAccount(password,confirmed,captchaToken){
       if(confirmed!==true)throw accountError('confirm');
       deleting=true;throttle.cancel();
       try{await auth.deleteAccount(password,confirmed,captchaToken);}
       catch(e){deleting=false;throw e;}
-      try{if(store)store.removeItem(UID_KEY);}catch(e){}
-      throttle.cancel();synced=false;deleting=false;set('local');
+      kdel(UID_KEY);
+      throttle.cancel();synced=false;
+      try{wipeLocal();}finally{deleting=false;}
+      set('local');
       return true;
+    },
+    /* Fremden Fortschritt übernehmen (Spielstand-Code oder -Link). data = geprüfte Daten (decodeCode), opts = Optionen für applySaved.
+       Ohne Konto: wie bisher, nur lokal. Mit Konto genau einmal: die Prüfung steht hier, nicht in der Oberfläche. Ergebnis {ok:true,notes,changed}
+       oder {ok:false,reason:'used'|'offline'} ('offline' = Konto noch nicht abgeglichen, die Markierung ist unbekannt). Wirft nie. */
+    async importCode(data,opts={}){
+      try{if(initing)await initing;else if(!auth.user()&&auth.hasSession&&auth.hasSession())await this.init();}catch(e){}
+      const signedIn=!!auth.user();
+      if(signedIn){
+        if(!synced)return{ok:false,reason:'offline'};
+        if(Number(prog.codeUsedAt)>0)return{ok:false,reason:'used'};
+      }
+      const clean={...data,codeUsedAt:0}; /* ein Code überträgt die Markierung nie */
+      const res=applySaved(prog,clean,opts);
+      if(signedIn&&hasProgress(clean))prog.codeUsedAt=now();
+      saveProg();
+      if(signedIn){set(state.status,state.msg);await this.flush();}
+      return{ok:true,notes:res.notes,changed:res.changed};
     },
     /* Vorgemerkte Änderung sofort speichern (Spielende, Seite wird verlassen) */
     flush(){return auth.user()?throttle.flush().catch(()=>{}):Promise.resolve();},

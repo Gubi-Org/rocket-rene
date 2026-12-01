@@ -7,7 +7,7 @@ globalThis.localStorage={getItem:k=>Object.hasOwn(store,k)?store[k]:null,setItem
 const {SKINS}=await import('../js/config/skins.js');
 const {DRIVERS}=await import('../js/config/drivers.js');
 const {prog,loadProg}=await import('../js/progress.js');
-const fresh=()=>({goals:0,wins:0,touches:0,demos:0,proWins:0,matches:0,onlineMatches:0,seconds:0,selT:0,setT:0,skin:'standard',driver:'rene'});
+const fresh=()=>({goals:0,wins:0,touches:0,demos:0,proWins:0,matches:0,onlineMatches:0,seconds:0,selT:0,setT:0,codeUsedAt:0,skin:'standard',driver:'rene'});
 const reset=()=>{for(const k of Object.keys(prog))delete prog[k];Object.assign(prog,fresh());};
 
 /* kaputte Werte: prog bleibt sauber */
@@ -23,7 +23,7 @@ reset();loadProg('{"extra":1,"foo":"bar"}');assert.ok(!('extra' in prog)&&!('foo
 reset();loadProg(undefined);assert.deepEqual({...prog},fresh());
 
 /* gültige Stände bleiben unverändert erhalten */
-const gut={goals:12,wins:30,touches:140,demos:6,proWins:3,matches:45,onlineMatches:11,seconds:5400,selT:1700000000000,setT:1700000001000,skin:SKINS[SKINS.length-1].id,driver:DRIVERS[DRIVERS.length-1].id};
+const gut={goals:12,wins:30,touches:140,demos:6,proWins:3,matches:45,onlineMatches:11,seconds:5400,selT:1700000000000,setT:1700000001000,codeUsedAt:0,skin:SKINS[SKINS.length-1].id,driver:DRIVERS[DRIVERS.length-1].id};
 reset();loadProg(JSON.stringify(gut));assert.deepEqual({...prog},gut);
 reset();loadProg(JSON.stringify({wins:2}));assert.equal(prog.wins,2);assert.equal(prog.goals,0);assert.equal(prog.skin,'standard');
 

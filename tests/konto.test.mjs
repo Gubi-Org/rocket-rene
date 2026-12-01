@@ -163,22 +163,23 @@ await assert.rejects(()=>withTimeout(new Promise(()=>{}),20),e=>e.name==='Timeou
 assert.equal(await withTimeout(Promise.resolve(5),50),5);
 
 /* ---- Ablauf: Konto + Fortschritt (Attrappen) ---- */
-function setup({cloud=null,fail,prevUid,session=false}={}){
+function setup({cloud=null,fail,prevUid,session=false,adopt=true}={}){
   const c=mkClient({fail});c.rows.progress=cloud?{data:cloud}:null;
   const store=mem();if(prevUid)store.setItem(UID_KEY,prevUid);if(session)store.setItem(SESSION_KEY,'{}');
   let loads=0;
   const auth=createAuth({load:async()=>{loads++;return{createClient:()=>c};},storage:store});
-  const prog={goals:6,wins:2,touches:10,demos:0,proWins:0,matches:5,onlineMatches:1,seconds:200,selT:100,setT:100,skin:'standard',driver:'rene'};
+  const prog={goals:6,wins:2,touches:10,demos:0,proWins:0,matches:5,onlineMatches:1,seconds:200,selT:100,setT:100,codeUsedAt:0,skin:'standard',driver:'rene'};
   const subs=[];const cur={volMaster:100,ballCam:false,quality:'mittel'};
   let t=NOW;const timers=[];
   /* wie main.js: jede nicht-geräteabhängige Änderung setzt setT und speichert */
   const saveProg=()=>{for(const f of subs)f();};
   const settings={values:()=>({...cur}),okMap:()=>ok,set:(k,v)=>{if(!ok[k](v))return false;cur[k]=v;if(k!=='quality'){prog.setT=t;saveProg();}return true;}};
-  const resetLocal=()=>{for(const k of ['goals','wins','touches','demos','proWins','matches','onlineMatches','seconds','selT','setT'])prog[k]=0;prog.skin='standard';prog.driver='rene';cur.volMaster=100;cur.ballCam=false;prog.setT=0;};
-  const acc=createAccount({auth,prog,saveProg,onProgSave:f=>subs.push(f),settings,resetLocal,store,now:()=>t,wait:10000,
+  const resetLocal=({keepSettings=false}={})=>{for(const k of ['goals','wins','touches','demos','proWins','matches','onlineMatches','seconds','selT','codeUsedAt'])prog[k]=0;prog.skin='standard';prog.driver='rene';if(!keepSettings){for(const k of ['setT'])prog[k]=0;cur.volMaster=100;cur.ballCam=false;}};
+  const asked=[];
+  const acc=createAccount({auth,prog,saveProg,onProgSave:f=>subs.push(f),settings,resetLocal,store,confirmAdopt:async d=>{asked.push(d);return adopt;},now:()=>t,wait:10000,
     setTimer:(f,ms)=>{const o={f,at:t+ms};timers.push(o);return o;},clearTimer:o=>{const i=timers.indexOf(o);if(i>=0)timers.splice(i,1);}});
   const advance=async ms=>{t+=ms;for(const o of timers.filter(x=>x.at<=t)){timers.splice(timers.indexOf(o),1);await o.f();}};
-  return{c,store,auth,prog,acc,cur,settings,advance,loads:()=>loads};
+  return{c,store,auth,prog,acc,cur,settings,advance,asked,loads:()=>loads};
 }
 const updates=s=>s.c.log.filter(l=>l[0]==='update').length;
 {
@@ -232,7 +233,8 @@ const updates=s=>s.c.log.filter(l=>l[0]==='update').length;
   await s.acc.logout();
   assert.ok(updates(s)>n0,'vor dem Abmelden gespeichert');
   assert.equal(s.acc.state().status,'local');assert.equal(s.auth.user(),null);
-  assert.equal(s.store.getItem(UID_KEY),'u1','Besitzer bleibt nach dem Abmelden');
+  assert.equal(s.store.getItem(UID_KEY),null,'Besitzer-Markierung nach dem Abmelden weg');
+  assert.equal(s.prog.goals,0,'Abmelden setzt den lokalen Fortschritt zurück');
   const n=s.c.log.length;s.acc.touch();await s.advance(20000);assert.equal(s.c.log.length,n,'abgemeldet: keine Netzaufrufe');
 }
 {
@@ -316,7 +318,7 @@ const updates=s=>s.c.log.filter(l=>l[0]==='update').length;
   assert.equal(cmds(s).length,1);assert.equal(cmds(s)[0][0],'rpcdel');
   assert.equal(s.store.getItem(SESSION_KEY),null,'Sitzungsschlüssel entfernt');assert.equal(s.store.getItem(UID_KEY),null,'Besitzer-Markierung weg');
   assert.equal(s.auth.user(),null);assert.equal(s.acc.state().status,'local');assert.equal(s.acc.state().signedIn,false);
-  assert.equal(JSON.stringify(s.prog),prog0,'lokaler Fortschritt unverändert');
+  assert.equal(s.prog.goals,0,'lokaler Fortschritt nach dem Löschen zurückgesetzt');assert.notEqual(JSON.stringify(s.prog),prog0);
   assert.ok(s.c.log.some(l=>l[0]==='signOut'),'lokal abgemeldet');
   const n=s.c.log.length;s.prog.goals=12;s.acc.touch();await s.acc.flush();await s.advance(60000);
   assert.equal(s.c.log.length,n,'nach dem Löschen keine Cloud-Speicherung mehr');

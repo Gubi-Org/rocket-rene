@@ -12,7 +12,10 @@
 --   select grantee from information_schema.routine_privileges
 --    where routine_schema='public' and routine_name='delete_own_account'
 --      and grantee in ('anon','public');                          -- muss leer sein
---   select tgname from pg_trigger where tgname = 'on_auth_user_created';
+--   select tgname from pg_trigger where tgname in ('on_auth_user_created','progress_keep_code_used');
+--   select grantee from information_schema.routine_privileges
+--    where routine_schema='public' and routine_name='keep_code_used_mark'
+--      and grantee in ('anon','authenticated','public');          -- muss leer sein
 -- =====================================================================
 
 -- Loescht das eigene Konto (Aufruf aus dem Spiel: Konto -> Konto loeschen).
@@ -47,6 +50,34 @@ alter table public.stats add constraint stats_seconds_played_max check (seconds_
 -- Neue Spalten fuer die Zustimmung (vom Trigger gesetzt, Clients duerfen nur lesen).
 alter table public.profiles add column if not exists privacy_ack_at timestamptz;
 alter table public.profiles add column if not exists privacy_ack_version integer;
+
+-- Markierung "Uebernahme verbraucht" (progress.data.codeUsedAt) serverseitig festhalten.
+-- Zeile gesetzt (Zahl > 0), steht sie in der neuen Zeile mit demselben Wert. Ein Client kann
+-- sie also nicht mehr loeschen oder aendern. Keine Client-Rechte auf die Funktion noetig
+-- (Trigger-Funktionen werden vom Trigger ausgefuehrt).
+create or replace function public.keep_code_used_mark()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if jsonb_typeof(old.data -> 'codeUsedAt') = 'number'
+     and (old.data ->> 'codeUsedAt')::numeric > 0 then
+    if jsonb_typeof(new.data) is distinct from 'object' then
+      new.data := '{}'::jsonb;
+    end if;
+    new.data := jsonb_set(new.data, '{codeUsedAt}', old.data -> 'codeUsedAt', true);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists progress_keep_code_used on public.progress;
+create trigger progress_keep_code_used
+  before update on public.progress
+  for each row execute function public.keep_code_used_mark();
+
+revoke execute on function public.keep_code_used_mark() from public, anon, authenticated;
 
 -- Legt beim Registrieren Profil, Fortschritt und Statistik an und prueft serverseitig,
 -- dass die Registrierung zum Spiel passt: Pseudo-E-Mail = Name + Domain, nur bekannte

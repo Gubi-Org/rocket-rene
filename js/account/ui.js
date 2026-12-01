@@ -6,7 +6,8 @@
    Anmelden/Registrieren, beim Öffnen von "Passwort ändern" oder "Konto löschen". Nur das Öffnen des Konto-Dialogs lädt nichts.
    Die Absenden-Knöpfe bleiben gesperrt, bis ein Token da ist; nach jedem Versuch wird das Widget zurückgesetzt (ein Token gilt nur einmal). */
 import {$} from '../util.js';
-import {account} from './index.js';
+import {account,uiHooks} from './index.js';
+import {summaryText} from '../spielstand.js';
 import {captcha} from './captcha.js';
 import {NAME_RULE,PASS_RULE,nameError,passwordError,registerBlocked,MSG} from './names.js';
 import {PRIVACY_VERSION} from '../config/supabase.js';
@@ -95,7 +96,7 @@ function setMode(m){
   $('#acPass').autocomplete=reg?'new-password':'current-password';
   const r=$('#acRule');r.textContent='';
   if(reg){
-    r.append('Name: '+NAME_RULE+' Passwort: '+PASS_RULE+' Dein Fortschritt ohne Konto auf diesem Gerät wird ins neue Konto übernommen (Fortschritt eines anderen Kontos nicht).');
+    r.append('Name: '+NAME_RULE+' Passwort: '+PASS_RULE+' Hast du auf diesem Gerät schon ohne Konto gespielt, fragen wir, ob dieser Fortschritt ins Konto soll. Das geht nur einmal pro Konto.');
   }
   $('#acRegBox').classList.toggle('hidden',!reg);
   $('#acAck').checked=false;updGo();
@@ -156,9 +157,19 @@ async function doDelete(pw){
   const tok=capToken('del'); /* erst nach der Rückfrage lesen: ein inzwischen abgelaufenes Token wird nicht benutzt */
   if(!tok){subMsg('#acDelMsg',MSG.captchawait,'err');return;}
   busy=true;$('#acDelGo').disabled=true;subMsg('#acDelMsg','Konto wird gelöscht …');
-  try{await account.deleteAccount(pw,true,tok);showSub('main');setMsg('');toast('Dein Konto wurde gelöscht. Dein Fortschritt bleibt auf diesem Gerät.');closeAccount();}
+  try{await account.deleteAccount(pw,true,tok);showSub('main');setMsg('');toast('Dein Konto wurde gelöscht. Der Fortschritt auf diesem Gerät ist zurückgesetzt.');refreshGame();closeAccount();}
   catch(err){$('#acDelPw').value='';subMsg('#acDelMsg',errText(err),'err');}
   finally{busy=false;capReset('del');updBtn('del');}
+}
+/* Nach Zurücksetzen oder Wechsel des Fortschritts: Menü-Anzeigen auffrischen */
+function refreshGame(){updMenuLabel();if(hooks.refresh)hooks.refresh();}
+/* Ja/Nein-Frage als Hinweis-Dialog (Promise<bool>); der erste Knopf ist der Hauptknopf. noIsMain: "Nein" steht vorn (sichere Antwort), sonst "Ja". Esc = nein. */
+function askBool({title,text,yes,no,noIsMain}){
+  return new Promise(res=>{
+    let done=false;const fin=v=>{if(done)return;done=true;res(v);refreshGame();};
+    const Y={label:yes,action:()=>fin(true)},N={label:no,action:()=>fin(false)};
+    showNotice({title,text,buttons:noIsMain?[N,Y]:[Y,N],onDismiss:()=>fin(false)});
+  });
 }
 export function bindAccountUI(){
   if(bound)return;bound=true;
@@ -167,7 +178,18 @@ export function bindAccountUI(){
   $('#acAck').addEventListener('change',updGo);
   /* Sicherheitsprüfung erst starten, wenn jemand ein Feld des Anmelden-/Registrieren-Formulars benutzt */
   $('#acForm').addEventListener('focusin',e=>{if(e.target&&e.target.matches&&e.target.matches('input'))arm('main');});
-  $('#acOut').onclick=async()=>{await account.logout();toast('Abgemeldet – dein Fortschritt bleibt auf diesem Gerät');};
+  $('#acOut').onclick=async()=>{
+    if(busy)return;busy=true;
+    try{if(await account.logout()){refreshGame();toast('Abgemeldet – dein Fortschritt bleibt in deinem Konto');}}
+    finally{busy=false;}
+  };
+  /* Rückfragen aus dem Konto-Ablauf (js/account/index.js uiHooks): Promise<bool>; Esc/B zählt als "nein" bzw. Abbrechen */
+  uiHooks.confirmAdopt=loc=>askBool({title:'Fortschritt übernehmen?',
+    text:'Fortschritt von diesem Gerät ins Konto übernehmen? Das geht nur einmal pro Konto.\n\n'+summaryText(loc),yes:'Übernehmen',no:'Nicht übernehmen',noIsMain:false});
+  uiHooks.confirmLoseProgress=()=>askBool({title:'Trotzdem abmelden?',
+    text:'Dein letzter Fortschritt konnte nicht gespeichert werden. Trotzdem abmelden? Er geht dann verloren.',yes:'Trotzdem abmelden',no:'Abbrechen',noIsMain:true});
+  uiHooks.notifyUsed=()=>showNotice({title:'Fortschritt nicht übernommen',
+    text:'In dieses Konto wurde schon einmal Fortschritt übernommen. Der Fortschritt von diesem Gerät ohne Konto wird deshalb nicht übernommen, es gilt der Stand aus deinem Konto.',buttons:[{label:'OK'}],onDismiss:refreshGame});
   $('#acClose').onclick=closeAccount;
   $('#acPwOpen').onclick=()=>showSub('pw');$('#acDelOpen').onclick=()=>showSub('del');
   $('#acPwBack').onclick=()=>showSub('main');$('#acDelBack').onclick=()=>showSub('main');

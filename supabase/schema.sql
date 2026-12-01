@@ -39,6 +39,13 @@
 --   7) privacy_ack: Registrierung ohne JSON-Boolean true bricht mit
 --      'privacy_ack_missing' ab (im Spiel testen oder mit der Auth-API ohne privacy_ack).
 --      Funktionstext pruefen: select prosrc from pg_proc where proname = 'handle_new_user';
+--   9) Markierung codeUsedAt: Trigger da und Funktion ohne Client-Rechte (Ergebnis des zweiten leer):
+--      select tgname from pg_trigger where tgname = 'progress_keep_code_used';
+--      select grantee from information_schema.routine_privileges
+--       where routine_schema = 'public' and routine_name = 'keep_code_used_mark'
+--         and grantee in ('anon','authenticated','public');
+--      Test (SQL Editor, mit eigener user_id): update public.progress set data = '{"codeUsedAt":1}' ...,
+--      danach data = '{}' setzen: codeUsedAt muss weiter in data stehen.
 --   8) Registrierung am Spiel vorbei: Trigger bricht ab mit 'email_mismatch' (E-Mail passt
 --      nicht zum Namen) bzw. 'metadata_invalid' (fremde Schluessel, > 1024 Byte, falsche Typen).
 --      profiles hat privacy_ack_at/privacy_ack_version, nur select fuer authenticated:
@@ -199,6 +206,34 @@ drop trigger if exists stats_set_updated_at on public.stats;
 create trigger stats_set_updated_at
   before update on public.stats
   for each row execute function public.set_updated_at();
+
+-- Haelt die Markierung "Uebernahme verbraucht" (data.codeUsedAt) fest: ist sie in der alten
+-- Zeile gesetzt (Zahl > 0), steht sie in der neuen Zeile mit demselben Wert. Ein Client kann
+-- sie also nicht mehr loeschen oder aendern. Keine Client-Rechte auf die Funktion noetig
+-- (Trigger-Funktionen werden vom Trigger ausgefuehrt).
+create or replace function public.keep_code_used_mark()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if jsonb_typeof(old.data -> 'codeUsedAt') = 'number'
+     and (old.data ->> 'codeUsedAt')::numeric > 0 then
+    if jsonb_typeof(new.data) is distinct from 'object' then
+      new.data := '{}'::jsonb;
+    end if;
+    new.data := jsonb_set(new.data, '{codeUsedAt}', old.data -> 'codeUsedAt', true);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists progress_keep_code_used on public.progress;
+create trigger progress_keep_code_used
+  before update on public.progress
+  for each row execute function public.keep_code_used_mark();
+
+revoke execute on function public.keep_code_used_mark() from public, anon, authenticated;
 
 -- Ist dieser Name noch frei? Gibt nur true/false fuer genau diesen Namen zurueck.
 -- Ungueltige Namen -> false. Es gibt keine Moeglichkeit, Namen aufzulisten.

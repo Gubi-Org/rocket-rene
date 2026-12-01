@@ -11,6 +11,7 @@ import {SCHEMA,SETTINGS,setSetting,getSetting} from './settings.js';
 import {createNav,askLeave} from './lobby/logic.js';
 import {mountSettings,unmountSettings} from './settingsui.js';
 import {storedName} from './lobby/garage.js';
+import {account} from './account/index.js';
 
 /* ---------- HUD und Bildschirme ---------- */
 export const hud=$('#hud'),feed=$('#feed'),bnEl=$('#banner'),bnBig=$('#bnBig'),bnSmall=$('#bnSmall'),countEl=$('#count'),hintEl=$('#hint');
@@ -27,7 +28,7 @@ export const hooks={hide:null,back:null,refresh:null};
 export const nav=createNav('home');
 export const menuPage=()=>nav.current();
 export function menuBack(){return hooks.back?hooks.back():false;}
-export function hideScreens(){closePset();for(const id of['#menu','#end','#pause','#xport','#account','#notice']){const e=$(id);if(e)e.classList.add('hidden');}if(hooks.hide)hooks.hide();}
+export function hideScreens(){closePset();dismissNotice();for(const id of['#menu','#end','#pause','#xport','#account','#notice']){const e=$(id);if(e)e.classList.add('hidden');}if(hooks.hide)hooks.hide();}
 /* Einstellungen im Spiel (Overlay über dem Pausenmenü): dieselbe Tafel wie im Hauptmenü, Zurück führt ins Pausenmenü */
 export const psetOpen=()=>{const e=$('#pset');return !!e&&!e.classList.contains('hidden');};
 export function openPset(){const e=$('#pset');if(!e)return;mountSettings($('#psHost'));e.classList.remove('hidden');const t=e.querySelector('#stTabs .tab.on');if(t)try{t.focus();}catch(x){}}
@@ -129,6 +130,7 @@ export const exportOpen=()=>DIALOGS.some(dlgOpen);
 function openDlg(id){opener=document.activeElement;$('#'+id).classList.remove('hidden');}
 function closeDlg(id){
   $('#'+id).classList.add('hidden');
+  if(id==='notice')dismissNotice();
   if(id==='account'&&accountHook.onClose)accountHook.onClose();
   const o=opener;opener=null;
   if(o&&o.isConnected&&o.getClientRects().length){try{o.focus();}catch(e){}}
@@ -142,13 +144,18 @@ export function openAccount(){
 }
 export function closeExport(){for(const id of DIALOGS)if(dlgOpen(id)){closeDlg(id);return;}}
 /* Hinweis-Dialog: {title, text, buttons:[{label, action}]}; Knopf 0 ist der Hauptknopf (auch primary:true), Esc/B schließt ohne Aktion */
-export function showNotice({title='Hinweis',text='',buttons}={}){
+let noticeDismiss=null;
+/* Hinweis ohne Knopfdruck weg (Esc, B, Bildschirmwechsel, nächster Hinweis): onDismiss einmal rufen */
+function dismissNotice(){const f=noticeDismiss;noticeDismiss=null;if(f){try{f();}catch(e){}}}
+export function showNotice({title='Hinweis',text='',buttons,onDismiss}={}){
+  dismissNotice();
+  noticeDismiss=typeof onDismiss==='function'?onDismiss:null;
   $('#nTitle').textContent=title;$('#nText').textContent=text;
   const wrap=$('#nBtns');wrap.textContent='';
   const list=buttons&&buttons.length?buttons:[{label:'OK'}];
   list.forEach((b,i)=>{
     const el=document.createElement('button');el.type='button';el.className='btn'+(i===0||b.primary?' go':'');el.textContent=b.label||b.text||'OK';
-    el.onclick=()=>{closeDlg('notice');if(typeof b.action==='function')b.action();};wrap.append(el);
+    el.onclick=()=>{noticeDismiss=null;closeDlg('notice');if(typeof b.action==='function')b.action();};wrap.append(el);
   });
   if(dlgOpen('xport'))closeDlg('xport');
   openDlg('notice');const f=wrap.querySelector('button');if(f)f.focus();
@@ -159,8 +166,16 @@ export function showNotice({title='Hinweis',text='',buttons}={}){
 const okMap=()=>Object.fromEntries(Object.entries(SCHEMA).map(([k,v])=>[k,v.ok]));
 const currentCode=()=>codeFromLocal(prog,SETTINGS,okMap());
 const store=()=>{try{return localStorage;}catch(e){return null;}};
+/* Angemeldet und Übernahme schon verbraucht: Einfügen/Laden gesperrt (die Logik prüft es zusätzlich, account.importCode) */
+export const CODE_USED_TEXT='Du hast schon einmal Fortschritt in dieses Konto übernommen. Das geht nur einmal.';
+function codeGate(){
+  const used=!!account.state().codeUsed,inp=$('#xIn'),ap=$('#xApply');
+  if(inp)inp.disabled=used;if(ap)ap.disabled=used;
+  const n=$('#xLock');if(n){n.textContent=used?CODE_USED_TEXT:'';n.classList.toggle('hidden',!used);}
+  return used;
+}
 export function openExport(){
-  $('#xOut').value=currentCode();$('#xIn').value='';xMsg($('#xCopyMsg'),'');xMsg($('#xMsg'),'');
+  $('#xOut').value=currentCode();$('#xIn').value='';xMsg($('#xCopyMsg'),'');xMsg($('#xMsg'),'');codeGate();
   const l=$('#xLink');l.classList.add('hidden');l.value='';
   openDlg('xport');$('#xCopy').focus();
 }
@@ -195,6 +210,7 @@ function bindExport(){
   $('#xCopy').onclick=()=>{doCopy(msgC,out);};
   $('#xShare').onclick=()=>doShare(msgC,link=>{lnk.value=link;lnk.classList.remove('hidden');lnk.focus();lnk.select();xMsg(msgC,'Link markiert. Jetzt lange tippen und Kopieren wählen.');});
   $('#xApply').onclick=()=>{
+    if(codeGate()){xMsg(msgI,CODE_USED_TEXT,'err');return;}
     const r=decodeCode(inp.value,okMap());
     if(!r.ok){xMsg(msgI,r.error,'err');return;}
     askLoad(r,{onDone:text=>{openExport();xMsg($('#xMsg'),text,'ok');},onCancel:()=>openExport()});
@@ -205,20 +221,29 @@ function bindExport(){
   $('#shShare').onclick=()=>doShare(hm,()=>openExport());
   $('#shClose').onclick=()=>$('#saveHint').classList.add('hidden');
 }
-/* Rückfrage vor dem Laden (r = Ergebnis von decodeCode): Zusammenfassung des Codes, dann zusammenführen oder abbrechen */
+/* Rückfrage vor dem Laden (r = Ergebnis von decodeCode): Zusammenfassung des Codes, dann zusammenführen oder abbrechen.
+   Mit Konto geht das nur einmal; die endgültige Prüfung macht account.importCode (auch wenn die Anmeldung beim Start noch nicht wiederhergestellt war). */
 function askLoad(r,{onDone,onCancel}={}){
+  const cancel=()=>{if(onCancel)onCancel();};
+  const blocked=reason=>showNotice({title:'Fortschritt laden',buttons:[{label:'OK',action:cancel}],onDismiss:cancel,
+    text:reason==='used'?CODE_USED_TEXT:'Dein Konto ist gerade nicht abgeglichen (Server nicht erreichbar). Bitte versuche es später noch einmal.'});
+  const st=account.state();
+  if(st.signedIn&&st.codeUsed){blocked('used');return;}
+  const once=st.signedIn?'\n\nAchtung: Mit einem Konto geht das nur einmal. Danach kannst du keinen weiteren Fortschritt in dieses Konto übernehmen.':'';
   showNotice({
     title:'Fortschritt laden?',
-    text:'Der Code enthält: '+summaryText(r.data).replace(/\.$/,'')+'.\n\nZusammenführen: Höhere Zähler bleiben, nichts geht verloren. Auto, Fahrer und Einstellungen kommen vom neueren Stand.',
+    text:'Der Code enthält: '+summaryText(r.data).replace(/\.$/,'')+'.\n\nZusammenführen: Höhere Zähler bleiben, nichts geht verloren. Auto, Fahrer und Einstellungen kommen vom neueren Stand.'+once,
     buttons:[
-      {label:'Zusammenführen',action:()=>{
-        const res=applySaved(prog,r.data,{okMap:okMap(),settings:SETTINGS,setSetting:(k,v)=>setSetting(k,v)});
-        saveProg();updMenuLabel();if(hooks.refresh)hooks.refresh();
+      {label:'Zusammenführen',action:async()=>{
+        const res=await account.importCode(r.data,{okMap:okMap(),settings:SETTINGS,setSetting:(k,v)=>setSetting(k,v)});
+        if(!res.ok){blocked(res.reason);return;}
+        updMenuLabel();if(hooks.refresh)hooks.refresh();
         const text=res.notes.length?'Zusammengeführt. '+res.notes.join(' · '):'Nichts Neues: dein Stand ist schon gleich oder höher.';
         if(onDone)onDone(text);else toast(text);
       }},
-      {label:'Abbrechen',action:()=>{if(onCancel)onCancel();}}
-    ]
+      {label:'Abbrechen',action:cancel}
+    ],
+    onDismiss:cancel
   });
 }
 /* Beim Start: liegt #spielstand=<Code> in der Adresse? Dann sofort aus der Adresszeile entfernen (auch bei Abbrechen/ungültig) und nachfragen.

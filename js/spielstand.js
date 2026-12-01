@@ -158,6 +158,8 @@ function fromLegacy(d){
   const counters={};for(const k of COUNTERS)counters[k]=d[k];
   return{v:1,counters,seconds:0,sel:{skin:d.skin,driver:d.driver,t:0},settings:null};
 }
+/* Ein Code überträgt die Konto-Markierung "Übernahme verbraucht" (codeUsedAt) nie und setzt sie nie zurück */
+const noMark=d=>{d.codeUsedAt=0;return d;};
 /* Code prüfen. Ergebnis: {ok:true,data,legacy} (data im Format von progressmerge.js, geprüft über sanitizeData) oder {ok:false,error}.
    Wirft nie und verändert nichts. okMap = Prüfungen der Einstellungen (Standard: Bereiche des Formats). */
 export function decodeCode(raw,okMap=SPEC_OK,now=Date.now()){
@@ -171,13 +173,13 @@ export function decodeCode(raw,okMap=SPEC_OK,now=Date.now()){
       const t=text.replace(/\s+/g,'');const at=t.toLowerCase().lastIndexOf('spielstand=');
       const r=decodeLegacy(at>=0?t.slice(at+11):t);
       if(!r.ok)return{ok:false,error:r.error};
-      return{ok:true,legacy:true,data:sanitizeData(fromLegacy(r.data),okMap,now)};
+      return{ok:true,legacy:true,data:noMark(sanitizeData(fromLegacy(r.data),okMap,now))};
     }
     const norm=normalizeCode(text);
     if(norm.length>MAX_CHARS)fail('Der Code ist zu lang und kann kein Spielstand-Code sein.');
     if(!/^RR\d/.test(norm))fail('Das ist kein Spielstand-Code. Er beginnt mit RR2-.');
     if(!norm.startsWith(PREFIX))fail('Dieser Code stammt aus einer anderen Version des Spiels und kann hier nicht gelesen werden.');
-    return{ok:true,legacy:false,data:sanitizeData(parseV2(norm,now),okMap,now)};
+    return{ok:true,legacy:false,data:noMark(sanitizeData(parseV2(norm,now),okMap,now))};
   }catch(e){
     return{ok:false,error:e instanceof CodeError?e.message:'Der Code lässt sich nicht lesen.'};
   }
@@ -212,6 +214,8 @@ export function summaryText(data){
 export function applySaved(prog,data,{okMap=SPEC_OK,settings={},setSetting=()=>true,now=Date.now()}={}){
   const local=dataFromLocal(prog,settings,okMap,now),m=mergeData(local,data);
   const notes=[];
+  /* Markierung "Übernahme verbraucht": kommt nur aus dem Konto-Stand; einmal gesetzt bleibt sie (Merge: gesetzt gewinnt, früherer Zeitpunkt) */
+  if(m.codeUsedAt!==local.codeUsedAt)prog.codeUsedAt=m.codeUsedAt;
   for(const k of COUNTERS)if(m.counters[k]>local.counters[k]){prog[k]=m.counters[k];notes.push(LABEL[k]+': '+local.counters[k]+' → '+m.counters[k]);}
   if(m.seconds>local.seconds){prog.seconds=m.seconds;notes.push('Spielzeit: '+formatPlaytime(m.seconds));}
   if(m.sel){

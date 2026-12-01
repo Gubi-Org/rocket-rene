@@ -514,3 +514,8 @@ body:has(:is(#xport,#account,#notice):not(.hidden)) #pause>*{visibility:hidden}
 .mbRight{display:flex;align-items:center;gap:20px;pointer-events:auto}
 .mbRight:has(.mbOnline:empty) .mbOnline{display:none}
 .chip.ok{color:#a8f0c4}
+
+/* Hinweis im Spielstand-Dialog: Codes laufen aus, Konto empfehlen (freundlich, aber gut sichtbar) */
+.xsunset{margin:10px 0 2px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,200,90,.55);background:rgba(255,200,90,.13);font-size:15px;line-height:1.4}
+.xsunset b{display:block;margin-bottom:2px;color:#ffd98a}
+#xLock{margin-top:8px}

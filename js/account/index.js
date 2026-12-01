@@ -11,15 +11,21 @@ import {createAccount} from './account.js';
 
 const lsStore=()=>{try{return globalThis.localStorage||null;}catch(e){return null;}};
 
-/* Lokalen Fortschritt auf "leer" setzen (Konto-Wechsel auf demselben Gerät): Zähler 0, Standard-Auto/-Fahrer, Standard-Einstellungen
-   (Geräte-Einstellungen wie Grafik bleiben). Wird nur innerhalb eines Abgleichs gerufen. */
-export function resetLocalProgress(){
-  for(const k of ['goals','wins','touches','demos','proWins','matches','onlineMatches','seconds','selT','setT'])prog[k]=0;
+/* Lokalen Fortschritt auf "leer" setzen: Zähler und Spielzeit 0, Standard-Auto/-Fahrer, Besitzer-Markierung "Übernahme verbraucht" weg.
+   Standard (Konto-Wechsel auf demselben Gerät): auch die Einstellungen auf Standard (Geräte-Einstellungen wie Grafik bleiben immer).
+   keepSettings:true (Abmelden, Konto löschen, Fortschritt ohne Konto nicht übernommen): Steuerung, Grafik und Ton bleiben. Speichert lokal. */
+export function resetLocalProgress({keepSettings=false}={}){
+  for(const k of ['goals','wins','touches','demos','proWins','matches','onlineMatches','seconds','selT','codeUsedAt'])prog[k]=0;
   prog.skin='standard';prog.driver='rene';
-  for(const k in SCHEMA)if(!DEVICE_SETTINGS.includes(k))setSetting(k,SCHEMA[k].def);
-  prog.setT=0; /* setSetting hat den Zeitstempel auf "jetzt" gesetzt */
+  if(!keepSettings){
+    for(const k in SCHEMA)if(!DEVICE_SETTINGS.includes(k))setSetting(k,SCHEMA[k].def);
+    prog.setT=0; /* setSetting hat den Zeitstempel auf "jetzt" gesetzt */
+  }
   saveProg();
 }
+
+/* Rückfragen an den Spieler: js/account/ui.js trägt die Dialoge ein (Promise<bool>). Ohne Eintrag gilt die sichere Antwort (nein). */
+export const uiHooks={confirmAdopt:null,confirmLoseProgress:null,notifyUsed:null};
 
 export const auth=createAuth();
 export const account=createAccount({
@@ -30,6 +36,9 @@ export const account=createAccount({
     set:(k,v)=>setSetting(k,v)
   },
   resetLocal:resetLocalProgress,
+  confirmAdopt:data=>uiHooks.confirmAdopt?uiHooks.confirmAdopt(data):Promise.resolve(false),
+  confirmLoseProgress:()=>uiHooks.confirmLoseProgress?uiHooks.confirmLoseProgress():Promise.resolve(false),
+  notifyUsed:()=>{if(uiHooks.notifyUsed)uiHooks.notifyUsed();},
   store:lsStore()
 });
 

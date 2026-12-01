@@ -279,11 +279,13 @@
   <div class="panel xpanel">
     <h2 id="xTitle">Spielstand mitnehmen</h2>
     <p class="sub">Mit dem Code nimmst du deinen Fortschritt auf ein anderes Gerät mit. Beim Laden zählt pro Wert der höhere Stand, nichts geht verloren.</p>
+    <p class="xsunset" id="xSunset" role="note"><b>Spielstand-Codes werden bald entfernt.</b> Leg dir am besten ein Konto an, dann bleibt dein Fortschritt sicher gespeichert und ist auf jedem Gerät da.</p>
     <div class="xblock"><label for="xOut">Dein Code</label><textarea id="xOut" readonly rows="3" spellcheck="false"></textarea>
       <div class="row"><button type="button" class="btn" id="xCopy">Kopieren</button><button type="button" class="btn" id="xShare">Link teilen</button><span id="xCopyMsg" class="xmsg" role="status"></span></div>
       <input id="xLink" class="xlink hidden" type="text" readonly spellcheck="false" autocomplete="off" aria-label="Link zum Spielstand"></div>
     <div class="xblock"><label for="xIn">Code einfügen</label><textarea id="xIn" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="RR2-…"></textarea>
       <div class="row"><button type="button" class="btn go" id="xApply">Laden</button></div>
+      <p id="xLock" class="xmsg err hidden" role="status"></p>
       <div id="xMsg" class="xmsg" role="status"></div></div>
     <p class="xnote">Der Code enthält nur Spielfortschritt, keine persönlichen Daten.</p>
     <div class="row row-end"><button type="button" class="btn" id="xClose">Schließen</button></div>
@@ -296,7 +298,7 @@
     <h2 id="acTitle">Konto</h2>
     <div id="acIn" class="hidden">
       <div class="acWho" id="acWho"><span class="avatar" id="acAv" aria-hidden="true">R</span><div class="wTx"><b id="acName"></b><small id="acStat" role="status"></small></div></div>
-      <p class="sub" id="acInSub">Dein Fortschritt (Zähler, Auto, Fahrer, Einstellungen) liegt in deinem Konto und kommt beim Anmelden auf einem anderen Gerät mit.</p>
+      <p class="sub" id="acInSub">Dein Fortschritt (Zähler, Auto, Fahrer, Einstellungen) liegt in deinem Konto und kommt beim Anmelden auf einem anderen Gerät mit. Beim Abmelden startet dieses Gerät wieder bei null.</p>
       <div id="acMain" class="acStack">
         <button type="button" id="acPwOpen" class="btn">Passwort ändern</button>
         <button type="button" id="acOut" class="btn ghost">Abmelden</button>
@@ -313,7 +315,7 @@
       </form>
       <form id="acDelForm" class="acStack hidden" novalidate>
         <h3 class="acH">Konto löschen</h3>
-        <p class="acWarn">Dein Konto und dein gespeicherter Fortschritt werden unwiderruflich gelöscht. Auf diesem Gerät bleibt dein Fortschritt erhalten, er gehört dann zu keinem Konto mehr.</p>
+        <p class="acWarn">Dein Konto und dein gespeicherter Fortschritt werden unwiderruflich gelöscht. Auch dein Fortschritt auf diesem Gerät wird zurückgesetzt (Steuerung, Grafik und Ton bleiben).</p>
         <div class="field"><label for="acDelPw">Zur Bestätigung dein Passwort</label><input id="acDelPw" type="password" maxlength="72" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></div>
         <p id="acDelMsg" class="xmsg" role="status"></p>
         <div class="acCap hidden" id="acDelCap"><div class="capBox" id="acDelCapBox"></div><p class="acCapNote" id="acDelCapNote" role="status"></p></div>
@@ -336,7 +338,7 @@
       <div class="acCap hidden" id="acCap"><div class="capBox" id="acCapBox"></div><p class="acCapNote" id="acCapNote" role="status"></p></div>
       <button type="submit" id="acGo" class="btn go">Anmelden</button>
     </form>
-    <p class="xnote">Ohne Konto spielst du ganz normal weiter, dein Fortschritt bleibt dann nur auf diesem Gerät (oder du nimmst ihn mit dem Spielstand-Code mit).</p>
+    <p class="xnote">Ohne Konto spielst du ganz normal weiter, dein Fortschritt bleibt dann nur auf diesem Gerät.</p>
     <div class="row acFoot"><a class="acLink" href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><button type="button" class="btn" id="acClose">Ohne Konto spielen</button></div>
   </div>
 </div>
