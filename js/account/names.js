@@ -41,6 +41,11 @@ export function displayName(user){
    (nie die Originalmeldung), damit nichts Unerwartetes und kein Passwort angezeigt wird. */
 export const MSG={
   taken:'Dieser Name ist schon vergeben. Bitte wähle einen anderen.',
+  oldpw:'Altes Passwort stimmt nicht.',
+  delpw:'Das Passwort stimmt nicht.',
+  same:'Das neue Passwort muss anders sein als das alte.',
+  reauth:'Bitte melde dich neu an und versuche es dann nochmal.',
+  confirm:'Bitte bestätige zuerst, dass du das Konto löschen willst.',
   login:'Name oder Passwort stimmt nicht.',
   weak:'Das Passwort ist zu kurz (mindestens '+PASS_MIN+' Zeichen).',
   offline:'Server nicht erreichbar – du spielst lokal weiter.',
@@ -56,6 +61,8 @@ export function translateError(err){
   const has=s=>msg.includes(s)||code.includes(s);
   let k='other';
   if(has('username_taken')||has('user_already_exists')||has('already registered')||has('already been registered')||has('database error saving new user')||has('unexpected_failure')&&status===500&&has('database'))k='taken';
+  else if(has('same_password')||has('should be different'))k='same';
+  else if(has('reauthentication')||has('reauthenticate'))k='reauth';
   else if(has('banned')||code==='user_banned')k='banned';
   else if(status===429||has('rate limit')||has('over_request_rate_limit')||has('over_email_send_rate_limit')||has('too many'))k='rate';
   else if(has('invalid login credentials')||has('invalid_credentials')||has('invalid_grant'))k='login';
@@ -63,6 +70,6 @@ export function translateError(err){
   else if(err&&(err.name==='TimeoutError'||err.name==='AbortError'||err.name==='AuthRetryableFetchError'||err.name==='TypeError'||err.isNetwork||err.name==='AuthUnknownError'&&!status)||has('failed to fetch')||has('networkerror')||has('network request failed')||has('load failed')||has('timeout')||has('timed out')||has('fetch')||has('offline')||has('retryable')||status===0&&!code&&(has('network'))||status>=502&&status<=504)k='offline';
   return{code:k,text:MSG[k]};
 }
-/* Fehler, den die Oberfläche anzeigt: Error mit .code (taken|login|weak|offline|rate|banned|name|other) und deutschem .message */
+/* Fehler, den die Oberfläche anzeigt: Error mit .code (taken|create|privacy|oldpw|delpw|same|reauth|confirm|login|weak|offline|rate|banned|name|other) und deutschem .message */
 export function accountError(code,text){const e=new Error(text||MSG[code]||MSG.other);e.name='AccountError';e.code=code;return e;}
 export function toAccountError(err){if(err&&err.name==='AccountError')return err;const t=translateError(err);return accountError(t.code,t.text);}

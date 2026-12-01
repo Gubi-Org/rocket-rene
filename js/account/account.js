@@ -11,7 +11,7 @@
 import {sanitizeData,dataFromLocal,sameData} from '../progressmerge.js';
 import {applySaved} from '../spielstand.js';
 import {statsRow,createThrottle} from './sync.js';
-import {toAccountError,MSG} from './names.js';
+import {toAccountError,accountError,MSG} from './names.js';
 
 export const UID_KEY='rocketRene.account.uid';
 
@@ -19,7 +19,7 @@ export function createAccount(deps){
   const {auth,prog,saveProg,onProgSave,settings,resetLocal=()=>{},store,now=()=>Date.now(),wait=10000,setTimer,clearTimer}=deps;
   const state={status:'local',name:'',msg:'',signedIn:false};
   const subs=[];
-  let synced=false,applying=false,syncing=null;
+  let synced=false,applying=false,syncing=null,deleting=false;
   const emit=()=>{for(const fn of subs.slice()){try{fn({...state});}catch(e){}}};
   const set=(status,msg='')=>{state.status=status;state.msg=msg;state.signedIn=!!auth.user();state.name=state.signedIn?auth.name():'';emit();};
   const kget=k=>{try{return store?store.getItem(k):null;}catch(e){return null;}};
@@ -59,14 +59,14 @@ export function createAccount(deps){
     return syncing;
   }
   async function save(){
-    if(!auth.user())return;
+    if(!auth.user()||deleting)return;
     if(!synced){const ok=await syncNow();if(!ok)throw new Error('sync');return;}
     const d=localData();
     try{await auth.saveProgress(d,statsRow(d));if(state.status!=='in')set('in');}
     catch(e){set('offline',MSG.offline);throw e;}
   }
 
-  onProgSave(()=>{if(!applying&&auth.user())throttle.schedule();});
+  onProgSave(()=>{if(!applying&&!deleting&&auth.user())throttle.schedule();});
 
   return{
     state:()=>({...state}),
@@ -100,6 +100,18 @@ export function createAccount(deps){
       throttle.cancel();
       await auth.signOut();
       synced=false;set('local');
+    },
+    async changePassword(oldPw,newPw){return auth.changePassword(oldPw,newPw);},
+    /* Konto löschen (Passwort + Bestätigung nötig). Danach: keine Cloud-Speicherung mehr, Besitzer-Markierung weg,
+       lokaler Fortschritt bleibt als Fortschritt ohne Konto erhalten. */
+    async deleteAccount(password,confirmed){
+      if(confirmed!==true)throw accountError('confirm');
+      deleting=true;throttle.cancel();
+      try{await auth.deleteAccount(password,confirmed);}
+      catch(e){deleting=false;throw e;}
+      try{if(store)store.removeItem(UID_KEY);}catch(e){}
+      throttle.cancel();synced=false;deleting=false;set('local');
+      return true;
     },
     /* Vorgemerkte Änderung sofort speichern (Spielende, Seite wird verlassen) */
     flush(){return auth.user()?throttle.flush().catch(()=>{}):Promise.resolve();},

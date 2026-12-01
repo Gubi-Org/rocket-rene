@@ -6,7 +6,7 @@ import {$} from '../util.js';
 import {account} from './index.js';
 import {NAME_RULE,PASS_RULE,nameError,passwordError,MSG} from './names.js';
 import {NAME_KEY,storedName} from '../lobby/garage.js';
-import {updMenuLabel,toast,hooks,accountHook,closeAccount} from '../ui.js';
+import {updMenuLabel,toast,hooks,accountHook,closeAccount,showNotice} from '../ui.js';
 
 let mode='login',busy=false,bound=false,lastStatus='local';
 export const SUGGEST_KEY='rocketRene.account.nameSug';
@@ -75,14 +75,51 @@ async function submit(e){
     setMsg((err&&err.name==='AccountError'&&err.message)||MSG.other,'err');
   }finally{busy=false;go.disabled=false;go.classList.remove('busy');render();}
 }
+/* Angemeldet: Hauptansicht, Passwort ändern oder Konto löschen */
+function showSub(which){
+  for(const [id,k] of [['acMain','main'],['acPwForm','pw'],['acDelForm','del']])$('#'+id).classList.toggle('hidden',which!==k);
+  for(const id of ['acWho','acInSub'])$('#'+id).classList.toggle('hidden',which!=='main');
+  for(const id of ['acOld','acNew','acDelPw'])$('#'+id).value='';
+  for(const id of ['acPwMsg','acDelMsg']){const e=$('#'+id);e.textContent='';e.className='xmsg';}
+  const f=$(which==='pw'?'#acPwBack':which==='del'?'#acDelBack':'#acPwOpen');if(f&&f.getClientRects().length)try{f.focus();}catch(e){}
+}
+const subMsg=(id,t,k)=>{const e=$(id);e.textContent=t||'';e.className='xmsg '+(k||'');};
+const errText=err=>(err&&err.name==='AccountError'&&err.message)||MSG.other;
+async function submitPw(e){
+  e.preventDefault();if(busy)return;
+  const o=$('#acOld').value,n=$('#acNew').value;
+  if(!o){subMsg('#acPwMsg','Bitte das alte Passwort eintragen.','err');return;}
+  const pe=passwordError(n);if(pe){subMsg('#acPwMsg',pe,'err');$('#acNew').focus();return;}
+  busy=true;$('#acPwGo').disabled=true;subMsg('#acPwMsg','Wird gespeichert …');
+  try{await account.changePassword(o,n);showSub('main');toast('Passwort geändert');}
+  catch(err){$('#acOld').value='';$('#acNew').value='';subMsg('#acPwMsg',errText(err),'err');}
+  finally{busy=false;$('#acPwGo').disabled=false;}
+}
+function submitDel(e){
+  e.preventDefault();if(busy)return;
+  const pw=$('#acDelPw').value;
+  if(!pw){subMsg('#acDelMsg','Bitte dein Passwort eintragen.','err');return;}
+  /* Rückfrage: die sichere Antwort (Abbrechen) steht vorn */
+  showNotice({title:'Konto wirklich löschen?',text:'Dein Konto und dein gespeicherter Fortschritt werden unwiderruflich gelöscht. Das lässt sich nicht rückgängig machen.',
+    buttons:[{label:'Abbrechen'},{label:'Ja, Konto löschen',action:()=>doDelete(pw)}]});
+}
+async function doDelete(pw){
+  busy=true;$('#acDelGo').disabled=true;subMsg('#acDelMsg','Konto wird gelöscht …');
+  try{await account.deleteAccount(pw,true);showSub('main');setMsg('');toast('Dein Konto wurde gelöscht. Dein Fortschritt bleibt auf diesem Gerät.');closeAccount();}
+  catch(err){$('#acDelPw').value='';subMsg('#acDelMsg',errText(err),'err');}
+  finally{busy=false;$('#acDelGo').disabled=false;}
+}
 export function bindAccountUI(){
   if(bound)return;bound=true;
   for(const b of document.querySelectorAll('#acMode button'))b.onclick=()=>setMode(b.dataset.v);
   $('#acForm').addEventListener('submit',submit);
   $('#acOut').onclick=async()=>{await account.logout();toast('Abgemeldet – dein Fortschritt bleibt auf diesem Gerät');};
   $('#acClose').onclick=closeAccount;
-  accountHook.onOpen=()=>{$('#acPass').value='';setMsg('');setMode(mode);render();};
-  accountHook.onClose=()=>{$('#acPass').value='';};
+  $('#acPwOpen').onclick=()=>showSub('pw');$('#acDelOpen').onclick=()=>showSub('del');
+  $('#acPwBack').onclick=()=>showSub('main');$('#acDelBack').onclick=()=>showSub('main');
+  $('#acPwForm').addEventListener('submit',submitPw);$('#acDelForm').addEventListener('submit',submitDel);
+  accountHook.onOpen=()=>{showSub('main');$('#acPass').value='';setMsg('');setMode(mode);render();};
+  accountHook.onClose=()=>{for(const id of ['acPass','acOld','acNew','acDelPw'])$('#'+id).value='';};
   account.onChange(render);
   setMode('login');render();
 }

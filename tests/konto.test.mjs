@@ -270,6 +270,55 @@ const updates=s=>s.c.log.filter(l=>l[0]==='update').length;
   assert.equal(s.prog.goals,6);assert.equal(s.prog.skin,'standard');assert.equal(s.cur.volMaster,100);
 }
 
+/* ---- Teil 2: Passwort ändern, Konto löschen ---- */
+{
+  const OLD='altes-Passwort-1',NEW='neues-Passwort-2';
+  const cmds=s=>s.c.log.filter(l=>['updateUser','rpcdel'].includes(l[0]));
+  const signIns=s=>s.c.log.filter(l=>l[0]==='signIn').length;
+  const mk=async(opts={})=>{const s=setup({session:true,...opts});s.c.auth.updateUser=async o=>{s.c.log.push(['updateUser',Object.keys(o)]);return opts.upFail?{data:{},error:{message:opts.upFail,code:opts.upCode,status:422}}:{data:{user:{}},error:null};};
+    const rp=s.c.rpc;s.c.rpc=async(n,a)=>{if(n==='delete_own_account'){s.c.log.push(['rpcdel']);return{data:null,error:null};}return rp(n,a);};
+    await s.acc.login('Ben',OLD);return s;};
+  const texts=[];const rec=async(p)=>{try{await p;return null;}catch(e){texts.push(e.message);return e;}};
+  /* Passwort ändern */
+  let s=await mk();
+  let e=await rec(s.acc.changePassword(OLD,'kurz'));assert.equal(e.code,'weak');assert.equal(cmds(s).length,0,'zu kurz: kein Aufruf');
+  const si=signIns(s);
+  e=await rec(s.acc.changePassword(OLD,OLD));assert.equal(e.code,'same');assert.equal(signIns(s),si,'gleiches Passwort: keine Anfrage');
+  s.c.auth.signInWithPassword=async()=>({data:{},error:{message:'Invalid login credentials',status:400}});
+  e=await rec(s.acc.changePassword('falsch-falsch',NEW));assert.equal(e.message,MSG.oldpw);assert.equal(cmds(s).length,0,'falsches altes Passwort: kein updateUser');
+  s=await mk();
+  assert.equal(await s.acc.changePassword(OLD,NEW),true);assert.equal(cmds(s).length,1);assert.deepEqual(cmds(s)[0][1],['password']);
+  assert.equal(s.c.log.filter(l=>l[0]==='signIn').at(-1)[1],'ben@'+PSEUDO_MAIL_DOMAIN,'altes Passwort wird mit der Pseudo-Mail geprüft');
+  s=await mk({upFail:'New password should be different from the old password.',upCode:'same_password'});
+  e=await rec(s.acc.changePassword(OLD,NEW));assert.equal(e.code,'same');
+  s=await mk({upFail:'Reauthentication needed',upCode:'reauthentication_needed'});
+  e=await rec(s.acc.changePassword(OLD,NEW));assert.equal(e.code,'reauth');
+  s=await mk({upFail:'Failed to fetch'});
+  e=await rec(s.acc.changePassword(OLD,NEW));assert.equal(e.code,'offline');
+  /* Konto löschen */
+  s=await mk();
+  e=await rec(s.acc.deleteAccount(OLD));assert.equal(e.code,'confirm');assert.equal(cmds(s).length,0,'ohne Bestätigung kein rpc');
+  e=await rec(s.acc.deleteAccount(OLD,'ja'));assert.equal(e.code,'confirm');assert.equal(cmds(s).length,0);
+  const real=s.c.auth.signInWithPassword;
+  s.c.auth.signInWithPassword=async()=>({data:{},error:{message:'Invalid login credentials',status:400}});
+  e=await rec(s.acc.deleteAccount('falsch-falsch',true));assert.equal(e.message,MSG.delpw);assert.equal(cmds(s).length,0,'falsches Passwort: kein rpc');
+  assert.equal(s.acc.state().signedIn,true);assert.ok(s.store.getItem(UID_KEY));
+  s.c.auth.signInWithPassword=real;
+  s.prog.goals=11;const prog0=JSON.stringify(s.prog);s.acc.touch();
+  assert.equal(await s.acc.deleteAccount(OLD,true),true);
+  assert.equal(cmds(s).length,1);assert.equal(cmds(s)[0][0],'rpcdel');
+  assert.equal(s.store.getItem(SESSION_KEY),null,'Sitzungsschlüssel entfernt');assert.equal(s.store.getItem(UID_KEY),null,'Besitzer-Markierung weg');
+  assert.equal(s.auth.user(),null);assert.equal(s.acc.state().status,'local');assert.equal(s.acc.state().signedIn,false);
+  assert.equal(JSON.stringify(s.prog),prog0,'lokaler Fortschritt unverändert');
+  assert.ok(s.c.log.some(l=>l[0]==='signOut'),'lokal abgemeldet');
+  const n=s.c.log.length;s.prog.goals=12;s.acc.touch();await s.acc.flush();await s.advance(60000);
+  assert.equal(s.c.log.length,n,'nach dem Löschen keine Cloud-Speicherung mehr');
+  /* rpc scheitert: Konto bleibt angemeldet */
+  s=await mk();s.c.rpc=async()=>({data:null,error:{message:'Failed to fetch'}});
+  e=await rec(s.acc.deleteAccount(OLD,true));assert.equal(e.code,'offline');assert.equal(s.acc.state().signedIn,true);assert.ok(s.store.getItem(SESSION_KEY));
+  for(const t of texts)assert.ok(!t.includes(OLD)&&!t.includes(NEW)&&!t.includes('falsch-falsch'),'Passwort in Meldung: '+t);
+}
+
 /* ---- Bibliothek: lokal, lädt ohne Netz ---- */
 {
   const fetched=[];globalThis.fetch=(...a)=>{fetched.push(a[0]);return Promise.reject(new TypeError('Failed to fetch'));};

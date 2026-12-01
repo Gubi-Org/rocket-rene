@@ -292,9 +292,28 @@
   <div class="panel xpanel acPanel">
     <h2 id="acTitle">Konto</h2>
     <div id="acIn" class="hidden">
-      <div class="acWho"><span class="avatar" id="acAv" aria-hidden="true">R</span><div class="wTx"><b id="acName"></b><small id="acStat" role="status"></small></div></div>
-      <p class="sub">Dein Fortschritt (Zähler, Auto, Fahrer, Einstellungen) liegt in deinem Konto und kommt beim Anmelden auf einem anderen Gerät mit.</p>
-      <button type="button" id="acOut" class="btn ghost">Abmelden</button>
+      <div class="acWho" id="acWho"><span class="avatar" id="acAv" aria-hidden="true">R</span><div class="wTx"><b id="acName"></b><small id="acStat" role="status"></small></div></div>
+      <p class="sub" id="acInSub">Dein Fortschritt (Zähler, Auto, Fahrer, Einstellungen) liegt in deinem Konto und kommt beim Anmelden auf einem anderen Gerät mit.</p>
+      <div id="acMain" class="acStack">
+        <button type="button" id="acPwOpen" class="btn">Passwort ändern</button>
+        <button type="button" id="acOut" class="btn ghost">Abmelden</button>
+        <button type="button" id="acDelOpen" class="btn ghost danger">Konto löschen</button>
+      </div>
+      <form id="acPwForm" class="acStack hidden" novalidate>
+        <h3 class="acH">Passwort ändern</h3>
+        <div class="field"><label for="acOld">Altes Passwort</label><input id="acOld" type="password" maxlength="72" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>
+        <div class="field"><label for="acNew">Neues Passwort</label><input id="acNew" type="password" maxlength="72" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></div>
+        <p class="acRule">Mindestens 8 Zeichen.</p>
+        <p id="acPwMsg" class="xmsg" role="status"></p>
+        <div class="row"><button type="submit" id="acPwGo" class="btn go">Speichern</button><button type="button" id="acPwBack" class="btn">Zurück</button></div>
+      </form>
+      <form id="acDelForm" class="acStack hidden" novalidate>
+        <h3 class="acH">Konto löschen</h3>
+        <p class="acWarn">Dein Konto und dein gespeicherter Fortschritt werden unwiderruflich gelöscht. Auf diesem Gerät bleibt dein Fortschritt erhalten, er gehört dann zu keinem Konto mehr.</p>
+        <div class="field"><label for="acDelPw">Zur Bestätigung dein Passwort</label><input id="acDelPw" type="password" maxlength="72" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></div>
+        <p id="acDelMsg" class="xmsg" role="status"></p>
+        <div class="row"><button type="submit" id="acDelGo" class="btn go danger">Konto löschen</button><button type="button" id="acDelBack" class="btn">Zurück</button></div>
+      </form>
     </div>
     <form id="acForm" novalidate>
       <p class="sub acLead">Ein Konto ist freiwillig. Es speichert deinen Fortschritt online, damit du ihn auf jedem Gerät hast.</p>

@@ -108,6 +108,43 @@ export function createAuth({load=defaultLoad,timeout=TIMEOUT_MS,storage}={}){
         setUser(d.user);return d.user;
       });
     },
+    /* Passwort des angemeldeten Kontos prüfen (Anmeldung mit der Pseudo-Mail); falsch -> AccountError 'login' mit dem Text wrongText */
+    async verifyPassword(password,wrongText){
+      const u=user;if(!u)throw accountError('login');
+      const nm=displayName(u);if(!nm)throw accountError('other');
+      if(!password)throw accountError('login',wrongText);
+      return guard(async()=>{
+        const c=await getClient();
+        const r=await withTimeout(c.auth.signInWithPassword({email:pseudoMail(nm),password}),timeout);
+        if(r&&r.error){const e=toAccountError(r.error);if(e.code==='login')throw accountError('login',wrongText);throw e;}
+        return true;
+      });
+    },
+    /* Passwort ändern: neues Passwort prüfen (ohne Netz), altes prüfen, dann updateUser */
+    async changePassword(oldPw,newPw){
+      const pe=passwordError(newPw);if(pe)throw accountError('weak',pe);
+      if(newPw===oldPw)throw accountError('same');
+      await this.verifyPassword(oldPw,MSG.oldpw);
+      return guard(async()=>{
+        const c=await getClient();
+        unwrap(await withTimeout(c.auth.updateUser({password:newPw}),timeout));
+        return true;
+      });
+    },
+    /* Konto löschen: nur mit confirmed===true und richtigem Passwort; danach lokal abgemeldet (Sitzungsschlüssel weg) */
+    async deleteAccount(password,confirmed){
+      if(confirmed!==true)throw accountError('confirm');
+      await this.verifyPassword(password,MSG.delpw);
+      await guard(async()=>{
+        const c=await getClient();
+        unwrap(await withTimeout(c.rpc('delete_own_account'),timeout));
+      });
+      const c=client;setUser(null);
+      try{const s=storage||globalThis.localStorage;if(s)s.removeItem(SESSION_KEY);}catch(e){}
+      if(c){try{await withTimeout(c.auth.signOut({scope:'local'}),timeout);}catch(e){}}
+      try{const s=storage||globalThis.localStorage;if(s)s.removeItem(SESSION_KEY);}catch(e){}
+      return true;
+    },
     async signOut(){
       const c=client;setUser(null);
       if(!c)return;
