@@ -3,7 +3,8 @@ import {$} from './util.js';
 import {G} from './state.js';
 import {localCar,getLocalPid} from './car.js';
 import {toggleMute} from './audio.js';
-import {chat,hintEl,exportOpen,closeExport,toast,setBoard} from './ui.js';
+import {chat,hintEl,exportOpen,closeExport,toast,setBoard,psetOpen,closePset,gameMenuOpen} from './ui.js';
+import {gateInput} from './lobby/logic.js';
 import {driverById} from './config/drivers.js';
 import {playEmote} from './emotes.js';
 import {toMenu,togglePause,resetFreeplay,freeplayDo} from './match.js';
@@ -30,6 +31,7 @@ export function rumbleNow(strength,ms){if(!getSetting('vibration')||!curPad)retu
 /* Quick Chat: Texte und Animationen kommen vom gewählten Fahrer (config/drivers.js). i = 0..3 */
 const CHAT_STATES=['play','goal','countdown'];
 export function sendQuick(i){
+  if(gameMenuOpen())return false; /* Menü offen: Tasten 1-4 gehören nicht dem Spiel */
   if(G.freeplay)return freeplayDo(i); /* Freeplay: kein Quick Chat, stattdessen Übungsfunktionen */
   if(!CHAT_STATES.includes(G.state)||G.chatCd>0)return false;
   const me=localCar(),d=driverById(me.driver),q=d.quickChats[i];if(!q)return false;
@@ -51,18 +53,19 @@ export function initInput(){
   const canvas=$('#c');
   addEventListener('keydown',e=>{
     /* In Textfeldern (Export-Dialog) soll normal getippt werden */
-    if(e.target&&e.target.closest&&e.target.closest('textarea,input')){if(e.code==='Escape'&&exportOpen())closeExport();return;}
+    if(e.target&&e.target.closest&&e.target.closest('textarea,input:not([type=range])')){if(e.code==='Escape'&&exportOpen())closeExport();return;}
     /* F3 schaltet die FPS-Anzeige um (gespeichert); der Browser-Standard (Suche) wird unterdrückt */
     if(e.code==='F3'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();if(!e.repeat)setSetting('fps',!getSetting('fps'));return;}
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
     if(e.code==='Tab'&&CHAT_STATES.includes(G.state))e.preventDefault(); // Tab hält das Scoreboard, nicht den Fokus wechseln
     if(e.repeat)return;keys[e.code]=true;
     if(e.code==='KeyJ')jumpQueued=true; // Flanke merken, auch wenn die Taste vor dem nächsten Frame wieder losgelassen wird
-    if(e.code==='Escape'){if(exportOpen())closeExport();else if(G.state==='garage')toMenu();else togglePause();}
+    if(e.code==='Escape'){if(exportOpen())closeExport();else if(psetOpen())closePset();else if(G.state==='garage')toMenu();else togglePause();}
+    if(e.code==='KeyP')togglePause(); // P wie Esc: Pausenmenü auf/zu (bei offenem Dialog nichts)
     if(G.state==='garage'&&!exportOpen()){
       if(e.code==='ArrowLeft'||e.code==='KeyA')$('#gPrev').click();if(e.code==='ArrowRight'||e.code==='KeyD')$('#gNext').click();
       if(e.code==='ArrowUp'||e.code==='KeyW')$('#dPrev').click();if(e.code==='ArrowDown'||e.code==='KeyS')$('#dNext').click();}
-    if(e.code==='KeyR'&&G.freeplay&&!exportOpen())resetFreeplay(); // Freeplay: Ball und Auto zurücksetzen
+    if(e.code==='KeyR'&&G.freeplay&&!gameMenuOpen())resetFreeplay(); // Freeplay: Ball und Auto zurücksetzen
     if(e.code==='KeyM')toggleMute();
     if(e.code==='KeyH'){G.hintT=0;hintEl.style.opacity=hintEl.style.opacity==='0'?1:0;}
     const qi=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);
@@ -147,7 +150,11 @@ export function pollInput(){
   else{prevPad.fill(false);prevStart=false;prevR3=false;}
   if(chatMenuT>0&&(performance.now()>chatMenuT||!CHAT_STATES.includes(G.state))){chatMenuT=0;closeChatMenu();}
   if(G.state==='menu'||G.state==='garage'){jumpQueued=false;return;}
-  Object.assign(inp,{throttle:thr,steer:st,pitch,boost,slide,roll,jumpHeld:jump});
+  /* Menü offen (Pause, Einstellungen, Dialog): neutrale Eingabe. Online läuft das Spiel weiter, dann geht nur Neutral an den Host bzw. in die Vorhersage.
+     Gehaltene Tasten gelten erst nach dem Schließen wieder, ohne dass sie als frischer Druck zählen (prevJump/prevCam folgen der echten Eingabe). */
+  const blocked=gameMenuOpen();
+  Object.assign(inp,gateInput({throttle:thr,steer:st,pitch,boost,slide,roll,jumpHeld:jump,jumpPressed:false},blocked));
+  if(blocked){jumpQueued=false;prevJump=jump;prevCam=cam;return;}
   if((jump&&!prevJump)||jumpQueued)inp.jumpPressed=true;prevJump=jump;jumpQueued=false;
   if(cam&&!prevCam){G.ballCam=!G.ballCam;$('#cam').textContent=G.ballCam?'Ball-Cam':'Auto-Cam';}prevCam=cam;
 }

@@ -223,7 +223,7 @@
       <button type="button" class="btn back" data-back><span aria-hidden="true">‹</span> Zurück</button>
       <h2 id="stTitle" class="pgTitle">Einstellungen</h2>
     </header>
-    <section class="pgCol card stPanel" aria-label="Einstellungen">
+    <section id="stPanel" class="pgCol card stPanel" aria-label="Einstellungen">
       <div id="stTabs" class="tabs" role="tablist"></div>
       <div id="stBody" class="stBody" role="tabpanel"></div>
       <button type="button" id="stReset" class="btn ghost">Zurücksetzen</button>
@@ -258,7 +258,7 @@
     <span>Freeplay: Ball zurücksetzen</span><span><kbd>R</kbd></span><span class="pad"><kbd>R3</kbd> (Stick drücken)</span>
     <span>Scoreboard</span><span><kbd>Tab</kbd> halten</span><span class="pad"><kbd>Back</kbd> halten</span>
     <span>FPS-Anzeige an/aus</span><span><kbd>F3</kbd></span><span class="pad">–</span>
-    <span>Pause · Ton</span><span><kbd>Esc</kbd> · <kbd>M</kbd></span><span class="pad"><kbd>Start</kbd></span>
+    <span>Pausenmenü (Einstellungen, Spielstand) · Ton</span><span><kbd>Esc</kbd> oder <kbd>P</kbd> · <kbd>M</kbd></span><span class="pad"><kbd>Start</kbd></span>
     <span>Menüs</span><span>Pfeile, Enter, Esc</span><span class="pad"><kbd>A</kbd> OK · <kbd>B</kbd> zurück</span>
   </div>
 </template>
@@ -286,11 +286,20 @@
   </div>
 </div>
 
-<div id="pause" class="screen hidden">
+<div id="pause" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="pTitle">
   <div class="panel card menuCard">
-    <h2>Pause</h2>
-    <div class="stack"><button type="button" class="tile go" id="resume"><b>Weiter</b></button><button type="button" class="tile" id="restart"><b>Neustart</b></button><button type="button" class="tile" id="toMenu"><b>Zur Lobby</b></button></div>
+    <h2 id="pTitle">Pause</h2>
+    <div class="stack"><button type="button" class="tile go" id="resume"><b>Weiter</b></button><button type="button" class="tile" id="restart"><b>Neustart</b></button><button type="button" class="tile" id="pSet"><b>Einstellungen</b></button><button type="button" class="tile" id="pSave"><b>Spielstand</b></button><button type="button" class="tile" id="toMenu"><b>Spiel verlassen</b></button></div>
+    <p class="pKeys onNote">Online läuft das Spiel weiter. Solange das Menü offen ist, steht dein Auto still.</p>
     <p class="pKeys fpOnly"><kbd>R</kbd> oder <kbd>R3</kbd> (Controller) setzt Ball und Auto zurück<br><kbd>1</kbd> Reset · <kbd>2</kbd> Ball zu mir · <kbd>3</kbd> Ball aufs Dach · <kbd>4</kbd> &#8734; Boost (Steuerkreuz: hoch, rechts, runter, links)</p>
+  </div>
+</div>
+
+<!-- Einstellungen im Spiel: die Tafel aus der Menüseite wird hier eingehängt (js/settingsui.js mountSettings) -->
+<div id="pset" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="psTitle">
+  <div class="psetWrap">
+    <header class="pgHead"><button type="button" class="btn back" id="psBack"><span aria-hidden="true">‹</span> Zurück</button><h2 id="psTitle" class="pgTitle">Einstellungen</h2></header>
+    <div id="psHost"></div>
   </div>
 </div>
 

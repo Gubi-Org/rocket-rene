@@ -97,5 +97,16 @@ export function initSettingsUI(){
   $('#stReset').onclick=reset;
   if(typeof S.onSettingChange==='function'){try{offChange=S.onSettingChange(()=>refreshValues());}catch(e){offChange=null;}}
 }
+/* Dieselbe Einstellungsseite im Spiel: die Tafel (#stPanel) wird in ein Overlay umgehängt und beim Schließen zurückgesetzt (ein DOM, eine Logik) */
+let home=null;
+export function mountSettings(host){
+  const p=$('#stPanel');if(!p||!host)return;
+  if(!home)home={parent:p.parentNode,next:p.nextSibling};
+  host.append(p);enterSettings();
+}
+export function unmountSettings(){
+  const p=$('#stPanel');if(!p||!home||p.parentNode===home.parent)return;
+  home.parent.insertBefore(p,home.next&&home.next.parentNode===home.parent?home.next:null);
+}
 /* Seite öffnen: zuletzt benutzten Reiter neu aufbauen (Werte können sich anderswo geändert haben) */
 export function enterSettings(){initSettingsUI();openTab(tab);}

@@ -3,7 +3,7 @@
    steht in `swallowed`, bis der Knopf losgelassen wird; so rutscht z. B. das A von "Anstoß" nicht als Sprung ins Spiel.
    Beim Öffnen einer Seite bekommt das Hauptelement den Fokus (Spielen, Anstoß, Auto-Pfeil, aktiver Reiter ...). */
 import {$} from './util.js';
-import {closeExport,exportOpen,backToLobby,menuPage,menuBack} from './ui.js';
+import {closeExport,exportOpen,backToLobby,menuPage,menuBack,closePset} from './ui.js';
 import {togglePause} from './match.js';
 import {PAD,navDir,makeRepeater} from './gamepad.js';
 import {isConfirmCode,confirmTarget,confirmKeyAccepted} from './lobby/logic.js';
@@ -14,7 +14,7 @@ const repeat=makeRepeater();
 let lastKey=null;
 
 /* Welcher Bildschirm nimmt gerade Eingaben an (oberster zuerst), sonst null */
-const SCREENS=['notice','xport','pause','end','menu'];
+const SCREENS=['notice','xport','pset','pause','end','menu'];
 export function menuScreen(){
   for(const id of SCREENS){const e=$('#'+id);if(e&&!e.classList.contains('hidden'))return id;}
   return null;
@@ -23,7 +23,7 @@ export function menuScreen(){
 const rootOf=screen=>screen==='menu'?($('#menu .page:not(.hidden)')||$('#menu')):$('#'+screen);
 /* Kandidaten für den Fokus beim Öffnen (der erste sichtbare, nicht gesperrte gewinnt) */
 const MAIN={
-  notice:['#nBtns button'],xport:['#xCopy'],pause:['#resume'],end:['#again'],
+  notice:['#nBtns button'],xport:['#xCopy'],pset:['#stTabs .tab.on'],pause:['#resume'],end:['#again'],
   home:['#tPlay'],play:['#lbStart','#lbReady','#pgLobby .seg .on'],online:['#lbCreate','#lbStart','#lbReady'],
   garage:['#gaSNext'],settings:['#stTabs .tab.on']
 };
@@ -83,6 +83,7 @@ function tabStep(n){
 function back(screen){
   if(screen==='notice'||screen==='xport')closeExport();
   else if(screen==='end')backToLobby();
+  else if(screen==='pset')closePset();
   else if(screen==='pause')togglePause();
   else if(screen==='menu')menuBack();
 }
@@ -114,7 +115,9 @@ export function menuUpdate(c,now,padMode,fresh){
       if(dir)step(dir,root,cur);
       else if(edge(PAD.A))cur.click();
       else if(edge(PAD.B))back(screen);
-      else if(screen==='menu'){
+      else if(screen==='pset'){
+        if(edge(PAD.LB))tabStep(-1);else if(edge(PAD.RB))tabStep(1);
+      }else if(screen==='menu'){
         const pg=menuPage();
         if(pg==='garage'){
           if(edge(PAD.LB))clickIf($('#gaDPrev'));else if(edge(PAD.RB))clickIf($('#gaDNext'));

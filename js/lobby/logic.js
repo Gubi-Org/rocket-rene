@@ -221,3 +221,35 @@ export function evaluateConnTest(r){
 }
 /* Kandidatentyp aus der Kandidaten-Zeile ("candidate:… typ srflx …") */
 export function candidateType(line){const m=/ typ (host|srflx|prflx|relay)\b/.exec(String(line||''));return m?m[1]:null;}
+
+/* ---------- Pausenmenü im Spiel (reine Logik, Test: tests/pausenmenue.test.mjs) ----------
+   Offline hält das Spiel an (state 'paused'). Online läuft es weiter (der Host würde sonst für alle anhalten): nur das Menü erscheint,
+   das eigene Auto bekommt solange neutrale Eingaben (kein Gas, keine Lenkung, kein Boost, kein Sprung). */
+export const PAUSABLE=['play','countdown','goal'];
+/* Menü auf- oder zumachen. s = {state, prevState, net:bool, open:bool}; Rückgabe: neuer Zustand (s bleibt unverändert) + changed */
+export function togglePauseState(s){
+  const o=Object.assign({},s,{changed:false});
+  if(!s.open){
+    if(!PAUSABLE.includes(s.state))return o;
+    o.open=true;o.changed=true;
+    if(!s.net){o.prevState=s.state;o.state='paused';}
+  }else{
+    o.open=false;o.changed=true;
+    if(!s.net&&s.state==='paused')o.state=s.prevState;
+  }
+  return o;
+}
+/* Neutrale Eingabe (Ruhestellung); jumpPressed=false verwirft auch eine gemerkte Sprung-Flanke */
+export const NEUTRAL_INPUT=Object.freeze({throttle:0,steer:0,pitch:0,boost:false,slide:false,roll:0,jumpHeld:false,jumpPressed:false});
+/* Eingabe weitergeben oder, solange ein Menü offen ist, durch die neutrale ersetzen. Schließen = wieder die echte Eingabe */
+export const gateInput=(raw,menuOpen)=>menuOpen?Object.assign({},NEUTRAL_INPUT):raw;
+/* Spiel verlassen: immer erst Rückfrage. Online heißt es Raum verlassen. showDialog({title,text,buttons}), doLeave() erst nach "Verlassen" */
+export function leaveDialog(online){
+  return online
+    ?{title:'Raum verlassen?',text:'Du verlässt den Raum und das laufende Spiel. Die anderen spielen weiter, solange der Host da ist.',stay:'Weiterspielen',leave:'Raum verlassen'}
+    :{title:'Spiel verlassen?',text:'Das laufende Spiel wird beendet und du kommst zurück ins Menü.',stay:'Weiterspielen',leave:'Zum Menü'};
+}
+export function askLeave(online,showDialog,doLeave){
+  const d=leaveDialog(online);
+  showDialog({title:d.title,text:d.text,buttons:[{label:d.stay},{label:d.leave,action:doLeave}]});
+}

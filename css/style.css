@@ -35,6 +35,14 @@ html,body{margin:0;height:100%;overflow:hidden;-webkit-touch-callout:none;-webki
 #hud.freeplay.fpInf #fpBox .fpInfTag{display:inline}
 #pause .pKeys{margin:14px 0 0;font-size:13px;line-height:1.5;opacity:.75}
 #pause.freeplay .pKeys{display:block}
+#pause .onNote{display:none}
+#pause.online .onNote{display:block}
+/* Einstellungen im Spiel: dieselbe Tafel wie im Hauptmenü, hier im Overlay über dem Pausenmenü */
+#pset{z-index:25;background:rgba(5,10,30,.62);touch-action:manipulation}
+#pset .psetWrap{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;gap:12px}
+#pset .stPanel{max-height:calc(100dvh - 110px);grid-area:auto;align-self:stretch}
+#pset .pgTitle{margin:0}
+@media(max-height:560px){#pset .stPanel{max-height:calc(100dvh - 86px)}#pset{padding:8px}}
 #pause .pKeys kbd{font:700 12px "Exo 2",sans-serif;background:rgba(255,255,255,.12);border-radius:5px;padding:1px 6px;white-space:nowrap}
 #boost{position:fixed;right:26px;bottom:22px;width:156px;height:156px;pointer-events:none}
 #boost svg{width:100%;height:100%;transform:rotate(135deg)}

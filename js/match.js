@@ -18,7 +18,8 @@ import {playEmote} from './emotes.js';
 import {canStart,botBaseName,BOT_DRIVER} from './teams.js';
 import {refreshTags,freeTag} from './visuals.js';
 import {freeplayRoster,freeplayBegin,freeplayReset,freeplayScored,freeplayTick,freeplayAction,FP_ACTIONS} from './freeplay.js';
-import {hud,chat,hideScreens,showSkin,applyNames,updMenuLabel,offlineRoster,updStartHint,boardHTML,setBoard,toast,applyFreeplayUI,setFpBoostUI,maybeShowSaveHint} from './ui.js';
+import {togglePauseState} from './lobby/logic.js';
+import {hud,chat,hideScreens,closePset,exportOpen,showSkin,applyNames,updMenuLabel,offlineRoster,updStartHint,boardHTML,setBoard,toast,applyFreeplayUI,setFpBoostUI,maybeShowSaveHint} from './ui.js';
 
 /* ---------- Spielablauf ----------
    Die Abläufe hier (Start, Anstoß, Tor, Zeit, Ende) ändern nur Spielzustand (G, Autos) und melden Ereignisse über events.js:
@@ -141,7 +142,7 @@ export function tickClock(dt){
   if(G.state==='goal'){G.goalT-=dt;if(G.goalT<2.9)G.timeScale=1;if(G.goalT<=0)afterGoal();}
 }
 export function endMatch(){
-  G.state='end';$('#pause').classList.add('hidden');{const ag=$('#again');if(ag)ag.textContent=G.net&&G.net.role==='client'?'Nochmal wünschen':'Nochmal';}
+  G.state='end';closePset();$('#pause').classList.add('hidden');{const ag=$('#again');if(ag)ag.textContent=G.net&&G.net.role==='client'?'Nochmal wünschen':'Nochmal';}
   const w=G.score[0]>G.score[1]?0:1,me=localCar(),mine=cars.includes(me)&&me.pid===getLocalPid();
   /* Fortschritt nur für den lokalen Spieler; "Gewinne auf Profi" zählt bei Sieg mit mindestens einem Bot im Gegnerteam */
   if(mine){prog.matches++;if(G.net)prog.onlineMatches++;prog.goals+=me.goals;prog.touches+=me.touches;prog.demos+=me.demos;
@@ -159,10 +160,15 @@ export function endMatch(){
   setTimeout(()=>{if(G.state==='end'){$('#end').classList.remove('hidden');if(fresh.length&&mine)sfx.unlock();maybeShowSaveHint();}},1200);
 }
 export function toMenu(){G.freeplay=false;G.fpInfBoost=false;applyFreeplayUI(false);setFpBoostUI(false);G.state='menu';hideScreens();hud.classList.add('hidden');setBoard(false);$('#menu').classList.remove('hidden');toMenuCars();updMenuLabel();resetKick();G.timeScale=1;}
-/* Online läuft das Spiel weiter: "Pause" zeigt nur das Menü (der Host würde sonst für alle anhalten) */
+/* Pausenmenü (Esc, P, Start, Touch-Knopf). Offline hält das Spiel an; online läuft es weiter und nur das Menü erscheint (Logik: lobby/logic.js).
+   Online sorgt input.js dafür, dass das eigene Auto solange neutrale Eingaben schickt. Schließen beendet auch die Einstellungen darüber. */
 export function togglePause(){
-  if(G.net){if(!['play','countdown','goal'].includes(G.state))return;$('#pause').classList.toggle('hidden');return;}
-  if(['play','countdown','goal'].includes(G.state)){G.prevState=G.state;G.state='paused';$('#pause').classList.remove('hidden');}else if(G.state==='paused'){G.state=G.prevState;$('#pause').classList.add('hidden');}
+  if(exportOpen())return;
+  const p=$('#pause'),r=togglePauseState({state:G.state,prevState:G.prevState,net:!!G.net,open:!p.classList.contains('hidden')});
+  if(!r.changed)return;
+  G.state=r.state;G.prevState=r.prevState;
+  if(r.open){p.classList.toggle('online',!!G.net);$('#pTitle').textContent=G.net?'Menü':'Pause';p.classList.remove('hidden');}
+  else{closePset();p.classList.add('hidden');}
 }
 /* Garage öffnen (die Garage-Anzeige selbst liegt in ui.js); nach einem Spiel zuerst wieder die Menü-Autos */
 export function openGarage(){initAudio();if(!G.inMenuCars)toMenuCars();G.state='garage';hideScreens();hud.classList.add('hidden');$('#garage').classList.remove('hidden');G.gIdx=Math.max(0,SKINS.findIndex(s=>s.id===prog.skin));showSkin();}

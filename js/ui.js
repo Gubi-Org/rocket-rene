@@ -8,7 +8,8 @@ import {driverById} from './config/drivers.js';
 import {codeFromLocal,decodeCode,applySaved,buildLink,parseSaveHash,summaryText,takeExportHint,markExported} from './spielstand.js';
 import {copyText,shareLink} from './teilen.js';
 import {SCHEMA,SETTINGS,setSetting,getSetting} from './settings.js';
-import {createNav} from './lobby/logic.js';
+import {createNav,askLeave} from './lobby/logic.js';
+import {mountSettings,unmountSettings} from './settingsui.js';
 import {storedName} from './lobby/garage.js';
 
 /* ---------- HUD und Bildschirme ---------- */
@@ -26,7 +27,17 @@ export const hooks={hide:null,back:null,refresh:null};
 export const nav=createNav('home');
 export const menuPage=()=>nav.current();
 export function menuBack(){return hooks.back?hooks.back():false;}
-export function hideScreens(){for(const id of['#menu','#end','#pause','#xport','#notice']){const e=$(id);if(e)e.classList.add('hidden');}if(hooks.hide)hooks.hide();}
+export function hideScreens(){closePset();for(const id of['#menu','#end','#pause','#xport','#notice']){const e=$(id);if(e)e.classList.add('hidden');}if(hooks.hide)hooks.hide();}
+/* Einstellungen im Spiel (Overlay über dem Pausenmenü): dieselbe Tafel wie im Hauptmenü, Zurück führt ins Pausenmenü */
+export const psetOpen=()=>{const e=$('#pset');return !!e&&!e.classList.contains('hidden');};
+export function openPset(){const e=$('#pset');if(!e)return;mountSettings($('#psHost'));e.classList.remove('hidden');const t=e.querySelector('#stTabs .tab.on');if(t)try{t.focus();}catch(x){}}
+export function closePset(){
+  const e=$('#pset');if(!e||e.classList.contains('hidden'))return;
+  e.classList.add('hidden');unmountSettings();
+  const b=$('#pSet');if(b&&b.getClientRects().length)try{b.focus();}catch(x){}
+}
+/* Ist im Spiel ein Menü oder Dialog offen? Dann bekommt das Auto neutrale Eingaben und Spieltasten tun nichts (input.js) */
+export const gameMenuOpen=()=>['#pause','#pset','#xport','#notice'].some(id=>{const e=$(id);return !!e&&!e.classList.contains('hidden');});
 /* Namen im Scoreboard und Menü-Knopf */
 /* Hat ein Team genau ein Auto, steht dessen Name im Spielstand, sonst "BLAU" / "ORANGE" */
 export function applyNames(){
@@ -95,7 +106,10 @@ export function bindUI({rematch,toMenu,togglePause}){
   G.cfg=Object.assign(defaultConfig(),{team:0});
   const on=(sel,fn)=>{const e=$(sel);if(e)e.onclick=fn;};
   bindExport();
-  on('#again',rematch);on('#restart',rematch);on('#resume',togglePause);on('#toMenu',toMenu);on('#toMenu2',toMenu);
+  on('#again',rematch);on('#restart',rematch);on('#resume',togglePause);on('#toMenu2',toMenu);
+  /* Pausenmenü: Spiel verlassen erst nach Rückfrage; Einstellungen und Spielstand öffnen dieselben Seiten/Dialoge wie im Hauptmenü */
+  on('#toMenu',()=>askLeave(!!G.net,showNotice,toMenu));
+  on('#pSet',openPset);on('#psBack',closePset);on('#pSave',openExport);
   on('#pauseBtn',togglePause);
   updMenuLabel();applyNames();
   toMenuFn=toMenu;
