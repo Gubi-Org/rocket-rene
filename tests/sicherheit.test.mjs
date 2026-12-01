@@ -103,5 +103,5 @@ for(const f of files.filter(f=>/^js\/.*\.js$/.test(f))){
 }
 const siteKey=/0x4[A-Za-z0-9_-]{15,}/g,keys=[];
 for(const f of files){if(isBin(f))continue;for(const m of readFileSync(join(ROOT,f),'utf8').match(siteKey)||[])keys.push(f+': '+m);}
-assert.ok(keys.every(k=>k.endsWith('0x4AAAAAAAGbkOjJ7gO8jKP3W')),'nur der öffentliche Site key darf im Repo stehen: '+keys.join(', '));
+assert.ok(keys.every(k=>k.endsWith('0x4AAAAAAGbkOjJ7gO8jKP3W')),'nur der öffentliche Site key darf im Repo stehen: '+keys.join(', '));
 console.log('sicherheit OK');

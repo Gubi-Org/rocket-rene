@@ -8,7 +8,7 @@ import {TURNSTILE_SITE_KEY,TURNSTILE_SRC} from '../js/config/captcha.js';
 import {MSG} from '../js/account/names.js';
 
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
-assert.equal(TURNSTILE_SITE_KEY,'0x4AAAAAAAGbkOjJ7gO8jKP3W');
+assert.equal(TURNSTILE_SITE_KEY,'0x4AAAAAAGbkOjJ7gO8jKP3W');
 assert.equal(TURNSTILE_SRC,'https://challenges.cloudflare.com/turnstile/v0/api.js');
 
 /* Attrappe für das turnstile-Objekt */
