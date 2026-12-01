@@ -61,7 +61,7 @@ export function initInput(){
     if(e.repeat)return;keys[e.code]=true;
     if(e.code==='KeyJ')jumpQueued=true; // Flanke merken, auch wenn die Taste vor dem nächsten Frame wieder losgelassen wird
     if(e.code==='Escape'){if(exportOpen())closeExport();else if(psetOpen())closePset();else if(G.state==='garage')toMenu();else togglePause();}
-    if(e.code==='KeyP')togglePause(); // P wie Esc: Pausenmenü auf/zu (bei offenem Dialog nichts)
+    if(e.code==='KeyP'&&!psetOpen()&&!exportOpen())togglePause(); // P wie Esc: Pausenmenü auf/zu (bei offenem Dialog nichts)
     if(G.state==='garage'&&!exportOpen()){
       if(e.code==='ArrowLeft'||e.code==='KeyA')$('#gPrev').click();if(e.code==='ArrowRight'||e.code==='KeyD')$('#gNext').click();
       if(e.code==='ArrowUp'||e.code==='KeyW')$('#dPrev').click();if(e.code==='ArrowDown'||e.code==='KeyS')$('#dNext').click();}
