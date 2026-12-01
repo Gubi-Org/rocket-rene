@@ -261,6 +261,61 @@ const opts=s=>({okMap:ok,settings:s.cur,setSetting:(k,v)=>s.settings.set(k,v),no
   assert.equal(s.prog.goals,1,'beim Anmelden nicht übernommen');assert.equal(s.used.length,1);
 }
 
+/* ---- Lücken: nicht wiederherstellbare Sitzung, zwei Tabs, Reihenfolge beim Abmelden ---- */
+{
+  /* Offline-Start mit gespeicherter Sitzung: Code wird NICHT übernommen */
+  const st=mem();st.setItem(SESSION_KEY,'{}');st.setItem(UID_KEY,'u1');
+  const auth=createAuth({load:async()=>{throw new TypeError('Failed to fetch');},storage:st});
+  const prog={...EMPTY,selT:0,setT:0,codeUsedAt:0,skin:'standard',driver:'rene'};
+  const acc=createAccount({auth,prog,saveProg(){},onProgSave(){},settings:{values:()=>({}),okMap:()=>ok,set(){return true;}},resetLocal:()=>{},store:st,now:()=>NOW});
+  const r=await acc.importCode(codeData(50),{okMap:ok,now:NOW});
+  assert.equal(r.ok,false);assert.equal(r.reason,'offline');assert.equal(prog.goals,0,'nicht übernommen');assert.equal(st.getItem(UID_KEY),'u1');
+}
+{
+  /* Sitzung gespeichert, aber ungültig (restore liefert null): aufräumen wie beim Abmelden, danach wie ohne Konto */
+  const s=setup({prevUid:'u1',session:true,local:{goals:5}});
+  s.c.auth.getSession=async()=>({data:{session:null},error:null});
+  const r=await s.acc.importCode(codeData(50),opts(s));
+  assert.equal(s.store.getItem(SESSION_KEY),null,'Sitzungsschlüssel weg');assert.equal(s.store.getItem(UID_KEY),null,'Besitzer weg');
+  assert.ok(r.ok);assert.equal(s.prog.goals,50,'wie ohne Konto: lokal geladen (vorher zurückgesetzt, Code 50 > 0)');assert.equal(s.prog.codeUsedAt,0);
+  /* nächstes Anmelden: kein stilles Zusammenführen, sondern "ohne Besitzer" -> Rückfrage */
+  s.c.rows.progress={data:cloudWith(1)};
+  await s.acc.login('Ben','12345678','tok');assert.equal(s.asked.length,1);
+}
+{
+  /* abgemeldet Code laden, UID_KEY noch gesetzt (z. B. Tab beim Abmelden geschlossen): Besitzer wird entfernt */
+  const s=setup({prevUid:'u1',cloud:cloudWith(1,{codeUsedAt:NOW-9})});
+  await s.acc.importCode(codeData(70),opts(s));
+  assert.equal(s.store.getItem(UID_KEY),null);
+  await s.acc.login('Ben','12345678','tok');
+  assert.equal(s.used.length,1,'Übernahme war verbraucht: Hinweis statt stillem Merge');assert.equal(s.prog.goals,1);
+}
+{
+  /* zwei Tabs: Tab 2 sieht die Markierung aus der Cloud */
+  const t1=setup({prevUid:'u1',cloud:cloudWith(1),local:EMPTY}),t2=setup({prevUid:'u1',cloud:cloudWith(1),local:EMPTY});
+  await t1.acc.login('Ben','12345678','tok');await t2.acc.login('Ben','12345678','tok');
+  assert.equal(t2.acc.state().codeUsed,false);
+  assert.ok((await t1.acc.importCode(codeData(40),opts(t1))).ok);
+  t2.c.rows.progress=t1.c.rows.progress;
+  const r=await t2.acc.importCode(codeData(80),opts(t2));
+  assert.equal(r.ok,false);assert.equal(r.reason,'used');assert.equal(t2.prog.goals,40,'Cloud-Stand statt Code');
+  /* Cloud nicht erreichbar beim Prüfen: nicht übernehmen */
+  const t3=setup({prevUid:'u1',cloud:cloudWith(1),local:EMPTY});
+  await t3.acc.login('Ben','12345678','tok');
+  t3.c.from=()=>{throw new TypeError('Failed to fetch');};
+  const r3=await t3.acc.importCode(codeData(80),opts(t3));
+  assert.equal(r3.ok,false);assert.equal(r3.reason,'offline');assert.equal(t3.prog.goals,1);
+}
+{
+  /* Abmelden: erst zurücksetzen und Besitzer löschen, DANN signOut */
+  const s=setup({prevUid:'u1',cloud:cloudWith(1)});
+  await s.acc.login('Ben','12345678','tok');s.prog.goals=9;
+  let seen=null;const so=s.c.auth.signOut;
+  s.c.auth.signOut=async()=>{seen={goals:s.prog.goals,uid:s.store.getItem(UID_KEY)};return so();};
+  await s.acc.logout();
+  assert.deepEqual(seen,{goals:0,uid:null},'beim signOut ist schon alles zurückgesetzt');
+}
+
 /* ---- Oberfläche (Quelltext) ---- */
 {
   const strip=t=>t.replace(/\/\*[\s\S]*?\*\//g,'');

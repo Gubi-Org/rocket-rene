@@ -25,7 +25,7 @@ export function createAccount(deps){
   const {auth,prog,saveProg,onProgSave,settings,resetLocal=()=>{},confirmAdopt=async()=>false,confirmLoseProgress=async()=>false,notifyUsed=()=>{},store,now=()=>Date.now(),wait=10000,setTimer,clearTimer}=deps;
   const state={status:'local',name:'',msg:'',signedIn:false,codeUsed:false};
   const subs=[];
-  let synced=false,applying=false,syncing=null,deleting=false,initing=null;
+  let synced=false,applying=false,syncing=null,deleting=false,initing=null,restoreNull=false;
   const emit=()=>{for(const fn of subs.slice()){try{fn({...state});}catch(e){}}};
   const set=(status,msg='')=>{state.status=status;state.msg=msg;state.signedIn=!!auth.user();state.codeUsed=state.signedIn&&Number(prog.codeUsedAt)>0;state.name=state.signedIn?auth.name():'';emit();};
   const kget=k=>{try{return store?store.getItem(k):null;}catch(e){return null;}};
@@ -95,8 +95,8 @@ export function createAccount(deps){
     init(){
       if(initing)return initing;
       initing=(async()=>{
-        let u=null;
-        try{u=await auth.restore();}
+        let u=null;restoreNull=false;
+        try{u=await auth.restore();restoreNull=!u;}
         catch(e){if(toAccountError(e).code==='offline')set('offline',MSG.offline);return state.status;}
         if(u){set('syncing');await syncNow();}
         return state.status;
@@ -124,9 +124,10 @@ export function createAccount(deps){
         if(!ok&&!(await confirmLoseProgress()))return false;
       }
       throttle.cancel();
+      /* erst zurücksetzen und Besitzer löschen, dann abmelden: wird der Tab dazwischen geschlossen, bleibt kein Fenster offen */
+      wipeLocal();kdel(UID_KEY);
       await auth.signOut();
       synced=false;
-      wipeLocal();kdel(UID_KEY);
       set('local');
       return true;
     },
@@ -149,11 +150,19 @@ export function createAccount(deps){
        oder {ok:false,reason:'used'|'offline'} ('offline' = Konto noch nicht abgeglichen, die Markierung ist unbekannt). Wirft nie. */
     async importCode(data,opts={}){
       try{if(initing)await initing;else if(!auth.user()&&auth.hasSession&&auth.hasSession())await this.init();}catch(e){}
-      const signedIn=!!auth.user();
-      if(signedIn){
-        if(!synced)return{ok:false,reason:'offline'};
-        if(Number(prog.codeUsedAt)>0)return{ok:false,reason:'used'};
+      if(!auth.user()&&auth.hasSession&&auth.hasSession()){
+        /* gespeicherte Sitzung, aber kein Nutzer: offline/Fehler = Markierung unbekannt, nichts übernehmen;
+           Sitzung ungültig (restore lieferte null) = wie abgemeldet aufräumen */
+        if(!restoreNull)return{ok:false,reason:'offline'};
+        throttle.cancel();wipeLocal();auth.clearSession&&auth.clearSession();synced=false;set('local');
       }
+      let signedIn=!!auth.user();
+      if(signedIn){
+        /* Cloud-Stand frisch holen (zweiter Tab/anderes Gerät kann die Übernahme schon verbraucht haben); scheitert das, nichts übernehmen */
+        synced=false;
+        if(!(await syncNow())||!auth.user())return{ok:false,reason:'offline'};
+        if(Number(prog.codeUsedAt)>0)return{ok:false,reason:'used'};
+      }else kdel(UID_KEY); /* abgemeldet: kein Besitzer mehr, das nächste Anmelden läuft über "ohne Besitzer" */
       const clean={...data,codeUsedAt:0}; /* ein Code überträgt die Markierung nie */
       const res=applySaved(prog,clean,opts);
       if(signedIn&&hasProgress(clean))prog.codeUsedAt=now();

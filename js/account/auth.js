@@ -73,6 +73,7 @@ export function createAuth({load=defaultLoad,timeout=TIMEOUT_MS,storage}={}){
     onChange(fn){subs.push(fn);return()=>{const i=subs.indexOf(fn);if(i>=0)subs.splice(i,1);};},
     isLoaded:()=>!!client,
     hasSession:()=>hasStoredSession(storage),
+    clearSession(){try{const s=storage||globalThis.localStorage;if(s)s.removeItem(SESSION_KEY);}catch(e){}},
     /* Gespeicherte Sitzung wiederherstellen. Ohne gespeicherte Sitzung passiert NICHTS (keine Bibliothek, kein Netz) und es kommt null zurück.
        Mit gespeicherter Sitzung: Nutzer, oder null, wenn die Sitzung ungültig ist; bei Netzfehler wirft es einen AccountError (code 'offline'). */
     async restore(){
