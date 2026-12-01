@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Datenschutz – Rocket René</title>
+<link rel="stylesheet" href="css/fonts.css">
+<style>
+:root{--blue:#1f86ff;--orange:#ff8a1a;--ink:#f4f7ff;--dim:rgba(244,247,255,.72);--line:rgba(255,255,255,.16);--panel:rgba(8,12,22,.86);color-scheme:dark}
+*{box-sizing:border-box}
+html{background:#0a1230}
+body{margin:0;min-height:100vh;color:var(--ink);font:17px/1.65 "Exo 2",system-ui,sans-serif;background:linear-gradient(180deg,#0d1a44,#0a1230 40%,#070d22)}
+main{max-width:760px;margin:0 auto;padding:clamp(20px,5vw,48px) clamp(16px,4vw,32px) 64px}
+.back{display:inline-block;margin-bottom:22px;color:var(--ink);font-weight:800;font-style:italic;text-transform:uppercase;text-decoration:none;letter-spacing:.02em;padding:10px 18px 10px 14px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.back:hover,.back:focus-visible{background:linear-gradient(100deg,#a6ecff,#46a8ff 58%,#1f86ff);color:#04132e;outline:none}
+h1{font:400 clamp(30px,6vw,48px)/1.05 "Russo One",sans-serif;font-style:italic;text-transform:uppercase;margin:0 0 6px;text-shadow:-3px 3px 0 var(--blue),3px 5px 0 var(--orange)}
+.stand{color:var(--dim);margin:14px 0 30px;font-size:15px}
+h2{font:400 clamp(19px,3vw,23px)/1.2 "Russo One",sans-serif;font-style:italic;margin:38px 0 8px;padding-left:12px;border-left:4px solid #46a8ff}
+p,li{max-width:68ch}
+p{margin:0 0 12px}ul{margin:0 0 12px;padding-left:22px}li{margin-bottom:6px}
+a{color:#8fd0ff;text-underline-offset:3px}
+a:hover{color:#fff}
+a:focus-visible,.back:focus-visible{outline:3px solid #fff;outline-offset:3px}
+mark{background:rgba(255,138,26,.22);color:#ffc27a;border:1px solid rgba(255,138,26,.7);border-radius:3px;padding:0 6px;font-weight:700}
+.box{background:var(--panel);border:1px solid var(--line);border-left:4px solid #46a8ff;border-radius:6px;padding:14px 18px;margin:0 0 14px}
+.box p:last-child{margin-bottom:0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:0 0 14px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.03em}
+@media(max-width:560px){th,td{padding:7px 6px}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./">‹ Zurück zum Spiel</a>
+<h1>Datenschutz</h1>
+<p class="stand">Rocket René ist ein privates Hobby-Browserspiel. Hier steht, welche Daten dabei anfallen. Ein Konto ist freiwillig: ohne Konto spielst du komplett lokal.</p>
+
+<h2>Betreiber und Kontakt</h2>
+<div class="box">
+<p>Betreiber: KartoffelJM (privates Hobbyprojekt).</p>
+<p>Kontakt für alle Datenschutzanfragen: <a href="mailto:contact@gubicraft.de">contact@gubicraft.de</a></p>
+</div>
+
+<h2>Spielen ohne Konto</h2>
+<p>Ohne Konto bleibt dein Fortschritt nur in deinem Browser (lokaler Speicher). Er wird nicht an uns gesendet und lässt sich jederzeit in den Browser-Einstellungen löschen. Der Spielstand-Code und der Link zum Weitergeben enthalten nur Spielfortschritt, keine Kontodaten.</p>
+
+<h2>Was mit einem Konto gespeichert wird</h2>
+<table>
+<thead><tr><th>Daten</th><th>Hinweis</th></tr></thead>
+<tbody>
+<tr><td>Gewählter Spielername</td><td>Zur Anmeldung und Anzeige</td></tr>
+<tr><td>Passwort</td><td>Nur als nicht lesbarer Hash. Passwörter werden nie im Klartext gespeichert und sind für den Betreiber nicht lesbar.</td></tr>
+<tr><td>Fortschritt</td><td>Auswahl (Auto, Fahrer) und Einstellungen</td></tr>
+<tr><td>Statistik</td><td>Spiele, Siege, Tore, Spielzeit</td></tr>
+<tr><td>Zeitpunkte</td><td>Registrierung, Zustimmung zu diesen Datenschutzhinweisen, letzte Anmeldung</td></tr>
+</tbody>
+</table>
+<p>Es gibt keine echte E-Mail-Adresse. Intern bildet das Spiel aus deinem Namen eine technische Adresse (<code>@spieler.rocketrene.gubicraft.de</code>). An sie wird nichts verschickt. Nimm deshalb auch in deinem Spielernamen bitte keine persönlichen Angaben wie deinen echten Namen.</p>
+
+<h2>Wozu und auf welcher Grundlage</h2>
+<p>Das Konto speichert deinen Fortschritt, damit du auf mehreren Geräten weiterspielen kannst. Rechtsgrundlage ist die Nutzung des Kontos (Art. 6 Abs. 1 lit. b DSGVO). Für technische Logdaten beim Hosting gilt das berechtigte Interesse am sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO). Die Kontodaten bleiben bis zur Löschung des Kontos gespeichert.</p>
+
+<h2>Wer die Daten verarbeitet</h2>
+<table>
+<thead><tr><th>Dienst</th><th>Wofür</th></tr></thead>
+<tbody>
+<tr><td><strong>Supabase</strong></td><td>Datenbank und Anmeldung. Serverstandort laut Region im Supabase-Projekt: <mark>[REGION EINTRAGEN]</mark></td></tr>
+<tr><td><strong>GitHub Pages</strong></td><td>Hosting der Seite. Dort fallen technische Zugriffsdaten wie IP-Adressen an.</td></tr>
+<tr><td><strong>GoatCounter</strong></td><td>Besucherzählung ohne Cookies und ohne personenbezogene Daten</td></tr>
+<tr><td><strong>PeerJS</strong></td><td>Nur im Online-Modus: Verbindungsaufbau über den öffentlichen PeerJS-Server (0.peerjs.com) und, wenn nötig, die TURN-Server von PeerJS. Deine IP-Adresse geht dabei an diese Server und an deine Mitspieler.</td></tr>
+</tbody>
+</table>
+<p>Jedes Konto sieht und ändert nur die eigenen Daten; das regeln Zugriffsregeln in der Datenbank.</p>
+
+<h2>Deine Rechte</h2>
+<p>Du kannst Auskunft über deine Daten verlangen, sie berichtigen lassen oder löschen.</p>
+<ul>
+<li>Löschen im Spiel: Konto, dann Konto löschen. Profil, Fortschritt und Statistik verschwinden dabei vollständig.</li>
+<li>Oder per Anfrage an <a href="mailto:contact@gubicraft.de">contact@gubicraft.de</a> mit deinem Spielernamen.</li>
+</ul>
+<p>Du kannst dich außerdem bei der zuständigen Datenschutz-Aufsichtsbehörde beschweren.</p>
+
+<h2>Für Jüngere</h2>
+<p>Wer noch nicht 16 ist, sollte ein Konto nur mit Einverständnis der Eltern anlegen.</p>
+
+<h2>Auf dieser Seite</h2>
+<p>Diese Seite selbst setzt kein Tracking ein. Schriften und Bibliotheken liegen auf dem Spiel-Server selbst, es werden keine externen Fonts oder CDNs geladen. Es gilt nur, was das Spiel ohnehin hat (siehe oben).</p>
+</main>
+</body>
+</html>
