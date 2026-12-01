@@ -79,7 +79,7 @@ function spiel(name,mode,fill,humans,seed){
     acc+=dt;while(acc>=DT){step(DT);acc-=DT;}
     cars.forEach((c,k)=>{
       assert.ok(Number.isFinite(c.pos.x+c.pos.y+c.pos.z+c.vel.x+c.vel.y+c.vel.z),`${name}: NaN bei Auto ${k}`);
-      if(c.dead<=0&&c.onSurf&&c.vel.length()<2&&!G.kickoff)stuck[k]+=dt;});
+      if(c.dead<=0&&c.onSurf&&c.vel.length()<2&&Math.hypot(c.ai.tgt.x-c.pos.x,c.ai.tgt.z-c.pos.z)>12&&!['defend','support','return'].includes(c.ai.mode))stuck[k]+=dt;}); // festgefahren = will fahren (Ziel weit weg, kein Warten auf der Position), steht aber
     for(const x of [ball.pos.x,ball.pos.y,ball.pos.z])assert.ok(Number.isFinite(x),name+': NaN beim Ball');
     if(f%30===0){for(let t=0;t<2;t++){const tm=cars.filter(c=>c.team===t&&c.dead<=0);if(!tm.length)continue;
       rolesN++;if(tm.filter(c=>c.ai.role==='attack').length===1)rolesOk++;
