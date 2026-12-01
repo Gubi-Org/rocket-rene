@@ -20,8 +20,60 @@ import {H,PREFS,curve,steerYawRate} from './config/handling.js';
 const aF=V(),aU=V(),aR=V(),aW=V();
 function alignTo(c,n){upOf(c,tv3);if(tv3.dot(n)>.99999)return;c.q.premultiply(tq.setFromUnitVectors(tv3,n)).normalize();}
 /* Landung: Auto richtet sich an der Fläche aus (Dach-Landung kommt später) und sitzt danach CARH über ihr */
-function land(c,n){c.onSurf=true;c.n.copy(n);alignTo(c,n);c.hasFlipped=false;c.flipT=0;c.jumping=false;c.didJump=0;c.autoFlipT=0;c.contact=0;c.uprightT=0;c.uprightP=0;c.ang.set(0,0,0);c.squash=.25;
-  c.pos.addScaledVector(n,CARH-sdf(c.pos.x,c.pos.y,c.pos.z));const vn=c.vel.dot(n);if(vn<0)c.vel.addScaledVector(n,-vn);}
+function land(c,n){
+  const s0=sdf(c.pos.x,c.pos.y,c.pos.z),vn=c.vel.dot(n);lQ.copy(c.q);lW.copy(c.ang);
+  c.onSurf=true;c.n.copy(n);alignTo(c,n);c.hasFlipped=false;c.flipT=0;c.jumping=false;c.didJump=0;c.autoFlipT=0;c.contact=0;c.uprightT=0;c.uprightP=0;
+  springLand(c,n,s0,vn);c.ang.set(0,0,0);
+  c.pos.addScaledVector(n,CARH-s0);if(vn<0)c.vel.addScaledVector(n,-vn);}
+/* ---------- Federung (RS btVehicleRL.cpp updateSuspension; Werte rl.js / handling.js H.SUSP) ----------
+   Das Auto am Boden bleibt als Basis-Pose (c.pos, c.q) starr CARH über der Fläche, damit Fahren, Lenken und Wände unverändert bleiben. Zusätzlich federt der Aufbau:
+   sprH = Einfederung entlang der Flächen-Normale (Spiel-Einheiten, + = tiefer), sprV = Einfedertempo, sprP/sprPw = Nickwinkel (+ = Nase runter) und -tempo, sprR/sprRw = Rollwinkel und -tempo
+   (kleine Winkel relativ zur Fläche, lokale Achsen x/z der Basis-Pose). Vier Radfedern (Anbindung = Radstrahl-Lage) wie in RS: F = max(0, k·Einfederung + Dämpfung·Tempo), Dämpfung 25 einfedernd / 40 ausfedernd;
+   Last = Gravitation entlang der Normale + Sticky-Kraft; Trägheit der Hitbox-Box (IX Nick, IZ Roll). Antrieb und Reibung wirken am Schwerpunkt: kein Nicken beim Gasgeben.
+   Die gefederte Pose (bodyPose) nutzen Ball-Kontakt, Auto-Auto-Kontakt und die Darstellung. In der Luft ist alles 0. */
+const lQ=tq.clone(),lW=V(),lR=tq.clone(),lX=V(),lZ=V();
+const SU=H.SUSP,SW=SU.wheels,SPR_MAX_ANG=.35,SPR_MAX_RATE=8,SPR_SUB=2;
+function springOff(c){c.sprH=0;c.sprV=0;c.sprP=0;c.sprPw=0;c.sprR=0;c.sprRw=0;}
+/* Landung: Einfedertempo = Annäherungstempo an die Fläche, Höhe/Schräglage/Nick- und Rolltempo der Luftlage werden in die Federung übernommen (statt hart auf CARH/flach zu setzen) */
+function springLand(c,n,s0,vn){
+  springOff(c);
+  c.sprV=-vn;
+  c.sprH=clamp(CARH-s0,-SU.lift,SU.xmax);
+  lR.copy(c.q).invert().multiply(lQ);const sg=lR.w<0?-2:2;                    // Drehung Basis -> alte Lage, klein: Drehvektor ≈ 2·(x,y,z)
+  c.sprP=clamp(sg*lR.x,-SPR_MAX_ANG,SPR_MAX_ANG);c.sprR=clamp(sg*lR.z,-SPR_MAX_ANG,SPR_MAX_ANG);
+  lX.set(1,0,0).applyQuaternion(c.q);lZ.set(0,0,1).applyQuaternion(c.q);
+  c.sprPw=clamp(lW.dot(lX),-SPR_MAX_RATE,SPR_MAX_RATE);c.sprRw=clamp(lW.dot(lZ),-SPR_MAX_RATE,SPR_MAX_RATE);
+}
+/* Ein Schritt der Federung; load = Last entlang der Normale (Spiel-Einheiten/s², Gravitation-Anteil + Sticky) */
+function springStep(c,dt,load){
+  if(c.sprH===undefined)springOff(c);
+  const h=dt/SPR_SUB;let hh=c.sprH,hv=c.sprV,p=c.sprP,pw=c.sprPw,r=c.sprR,rw=c.sprRw;
+  if(load<0)load=0;
+  for(let it=0;it<SPR_SUB;it++){
+    let a=0,tp=0,tr=0;
+    for(const w of SW){
+      const x=w.x0+hh+w.f*p-w.s*r,v=hv+w.f*pw-w.s*rw;
+      let F=w.k*Math.min(x,SU.xmax)+w.cd*(v>0?SU.dc:SU.dr)*v;if(F<0)F=0;
+      a+=F;tp+=F*w.f;tr+=F*w.s;}
+    hv+=(load-a)*h;pw-=tp/IX*h;rw+=tr/IZ*h;
+    hh+=hv*h;p+=pw*h;r+=rw*h;
+    let m=-Infinity;for(const w of SW)m=Math.max(m,w.x0+hh+w.f*p-w.s*r);
+    if(m>SU.xmax){hh-=m-SU.xmax;if(hv>0)hv=0;}                                   // voll eingefedert: Anschlag ohne Rückprall
+    if(hh<-SU.lift){hh=-SU.lift;if(hv<0)hv=0;}                                   // Räder heben ab: Ende des Federwegs
+    p=clamp(p,-SPR_MAX_ANG,SPR_MAX_ANG);r=clamp(r,-SPR_MAX_ANG,SPR_MAX_ANG);
+  }
+  c.sprH=hh;c.sprV=hv;c.sprP=p;c.sprPw=clamp(pw,-SPR_MAX_RATE,SPR_MAX_RATE);c.sprR=r;c.sprRw=clamp(rw,-SPR_MAX_RATE,SPR_MAX_RATE);
+}
+const bpX=tq.clone(),bpZ=tq.clone(),AXX=V(1,0,0),AXZ=V(0,0,1),bpU=V();
+/* Gefederte Pose des Aufbaus: Lage = Basis · Nick · Roll, Ursprung um die Einfederung entlang der Basis-Oben-Achse versenkt. baseQ = Basis-Drehung (Standard c.q; die Darstellung gibt die geglättete c.vq) */
+export function bodyPose(c,outPos,outQ,baseQ=c.q){
+  const hh=c.onSurf?c.sprH||0:0,p=c.onSurf?c.sprP||0:0,r=c.onSurf?c.sprR||0:0;
+  outQ.copy(baseQ);outPos.copy(c.pos);
+  if(!hh&&!p&&!r)return;
+  outPos.addScaledVector(bpU.set(0,1,0).applyQuaternion(baseQ),-hh);
+  if(p)outQ.multiply(bpX.setFromAxisAngle(AXX,p));
+  if(r)outQ.multiply(bpZ.setFromAxisAngle(AXZ,r));
+}
 /* Wie weit der Ursprung mindestens von einer Fläche mit der Normalen n entfernt sein muss, damit weder Hitbox noch Räder sie schneiden
    (Stützfunktion von Box und Radkugeln in Richtung zur Fläche; ein flach stehendes Auto ergibt genau CARH) */
 /* Bullet rundet jede Box mit einem Rand von 0,04 BT = 2 uu (RS btBoxShape-Standard): die ebene Auflagefläche ist an jedem Rand 2 uu kleiner, Kanten sind gerundet */
@@ -121,7 +173,7 @@ export function updateCar(c,dt){
        Decke-nahe Flächen halten nicht; ohne Gas und Tempo fällt das Auto auch von Wänden (Haftfaktor < 0,5) */
     const held=hasGas||asp0>H.STOP_SPD;
     if(n.y+H.STICKY_BASE+(held?1-Math.abs(n.y):0)<=0||(!held&&n.y<H.NON_STICKY_HOLD)){
-      c.onSurf=false;c.vel.addScaledVector(n,H.WALL_PUSH);c.airT=0;c.canFlip=true;c.jumping=false;c.hasFlipped=false;c.flipT=0;c.stickCd=.35;c.didJump=0;c.ang.copy(n).multiplyScalar(c.yawW);
+      c.onSurf=false;c.vel.addScaledVector(n,H.WALL_PUSH);c.airT=0;c.canFlip=true;c.jumping=false;c.hasFlipped=false;c.flipT=0;c.stickCd=.35;c.didJump=0;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);
     }
   }
   if(c.onSurf){
@@ -150,13 +202,14 @@ export function updateCar(c,dt){
     c.vel.y-=GRAV*dt;const gn=c.vel.dot(n);c.vel.addScaledVector(n,-gn);
     const sv=c.vel.length();if(sv>H.MAX_SPEED)c.vel.multiplyScalar(H.MAX_SPEED/sv);
     c.fs=fs;
-    if(inp.jumpPressed){c.onSurf=false;c.vel.addScaledVector(n,H.JUMP_IMPULSE);c.jumping=true;c.didJump=1;c.jumpT=0;c.airT=0;c.canFlip=true;c.hasFlipped=false;c.flipT=0;c.stickCd=.2;c.ang.copy(n).multiplyScalar(c.yawW);inp.jumpPressed=false;emit('jump',c);}
+    if(inp.jumpPressed){c.onSurf=false;c.vel.addScaledVector(n,H.JUMP_IMPULSE);c.jumping=true;c.didJump=1;c.jumpT=0;c.airT=0;c.canFlip=true;c.hasFlipped=false;c.flipT=0;c.stickCd=.2;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);inp.jumpPressed=false;emit('jump',c);}
     else{
       const sp1=c.vel.length();c.pos.addScaledVector(c.vel,dt);
       const s2=sdf(c.pos.x,c.pos.y,c.pos.z);normalAt(c.pos,tN);
       if(tN.dot(n)>.6){c.pos.addScaledVector(tN,CARH-s2);n.copy(tN);alignTo(c,n);const vn=c.vel.dot(n);c.vel.addScaledVector(n,-vn);const l=c.vel.length();if(l>1e-4)c.vel.multiplyScalar(sp1/l);}
       else if(s2<CARH){c.pos.addScaledVector(tN,CARH-s2);const vn=c.vel.dot(tN);if(vn<0)c.vel.addScaledVector(tN,-1.3*vn);}
-      if(s2>CARH*2){c.onSurf=false;c.airT=0;c.canFlip=true;c.jumping=false;c.didJump=0;c.hasFlipped=false;c.flipT=0;c.ang.copy(n).multiplyScalar(c.yawW);} // Abfallen ohne Sprung: Flip bleibt erlaubt (RL)
+      if(s2>CARH*2){c.onSurf=false;c.airT=0;c.canFlip=true;c.jumping=false;c.didJump=0;c.hasFlipped=false;c.flipT=0;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);} // Abfallen ohne Sprung: Flip bleibt erlaubt (RL)
+      if(c.onSurf)springStep(c,dt,GRAV*(c.n.y+H.STICKY_BASE+(hasGas||Math.abs(fs)>H.STOP_SPD?1-Math.abs(c.n.y):0)));
       return;
     }
   }
@@ -302,7 +355,7 @@ export function updateBall(dt){
   if(Math.abs(p.z)>GOALZ&&Math.abs(p.x)<GW)emit('ballInGoal',p.z>0?0:1); // Tor: Ball-Mittelpunkt hinter der Torlinie (RL 5124,25 uu). Menü: resetKick, Spiel: scored (Handler in wiring.js)
 }
 /* Ball gegen Auto (Hitbox = orientierte Octane-Box CAR_HB, Mittelpunkt = c.pos + vorwärts·offF + hoch·offU). Wie RocketSim Ball.cpp:
-   1) Stoß mit Restitution 0 und Reibung 2,0, Massen Ball 30 / Auto 180 (Auto bekommt den Gegenimpuls; Autodrehung wird nicht berücksichtigt)
+   1) Stoß mit Restitution 0 und Reibung 2,0, Massen Ball 30 / Auto 180 am Berührpunkt der gefederten Pose (Auto bekommt den Gegenimpuls samt Drehung: am Boden in die Federung, in der Luft in c.ang)
    2) Extra-Impuls dv = hitDir · min(relTempo,4600) · Kurve(relTempo): hitDir = normalize((p_ball - p_auto)·(1,0,35 hoch,1)), davon der Vorwärtsanteil auf 65 %.
       relTempo = |v_ball - v_auto| vor dem Stoß; höchstens alle BALL_HIT_MIN_TICKS Ticks pro Auto (c.xCd) */
 const HIT_CURVE=BALL_HIT_CURVE.map(([x,y])=>[x*UU,y]);
@@ -311,36 +364,68 @@ export function hitFactor(relSpd){ // relSpd in Spiel-Einheiten/s
   for(let i=1;i<cv.length;i++)if(relSpd<=cv[i][0]){const t=(relSpd-cv[i-1][0])/(cv[i][0]-cv[i-1][0]);return cv[i-1][1]+t*(cv[i][1]-cv[i-1][1]);}
   return cv[cv.length-1][1];
 }
-const REL_MAX=BALL_HIT_MAX_REL_SPEED*UU,M_RED=1/(1/BALL_MASS+1/CAR_MASS);                    // reduzierte Masse (Ball 30, Auto 180)
-const M_TAN=1/(1/BALL_MASS+1/(K_SPH*BALL_MASS)+1/CAR_MASS);                                // effektive Masse tangential (Ball dreht mit)
+const REL_MAX=BALL_HIT_MAX_REL_SPEED*UU;
 const HBX=CAR_HB.W/2,HBY=CAR_HB.H/2,HBZ=CAR_HB.L/2;                                              // Halbkanten der Hitbox (lokal x = seitlich, y = hoch, z = vorwärts)
 const cn=V(),cp=V(),cr=V(),cj=V(),cd=V(),ct=V();
+const bP=V(),bQ=tq.clone(),bW=V(),bRc=V(),bVc=V(),bVp=V(),bTq=V(),bIw=V(),bJ=V(),bT=V(),bDv=V(),bIq=tq.clone(),bAx=V(),bAz=V();
+/* Drehgeschwindigkeit des Autos (Welt): am Boden Gieren um die Normale + Federung Nick/Roll, in der Luft c.ang */
+function carOmega(c,out){
+  if(!c.onSurf)return out.copy(c.ang);
+  out.copy(c.n).multiplyScalar(c.yawW||0);
+  if(c.sprPw)out.addScaledVector(bAx.set(1,0,0).applyQuaternion(c.q),c.sprPw);
+  if(c.sprRw)out.addScaledVector(bAz.set(0,0,1).applyQuaternion(c.q),c.sprRw);
+  return out;
+}
+/* I⁻¹ · v (je Masse) in Weltkoordinaten für die Auto-Box; am Boden ohne Gieren (die Lenkung bestimmt es) */
+function invICar(v,out,q,ground){
+  out.copy(v).applyQuaternion(bIq.copy(q).invert());
+  out.x/=IX;out.z/=IZ;if(ground)out.y=0;else out.y/=IY;
+  return out.applyQuaternion(q);
+}
+/* Stoß (Linear dv, Dreh dw als Tempoänderung) auf das Auto: am Boden geht der Normalanteil in die Federung, Nick/Roll in die Federdrehung, in der Luft in c.vel/c.ang */
+function applyToCar(c,dv,dw){
+  if(c.onSurf){
+    const n=c.n,dn=dv.dot(n);c.sprV=(c.sprV||0)-dn;c.vel.add(dv).addScaledVector(n,-dn);
+    bAx.set(1,0,0).applyQuaternion(c.q);bAz.set(0,0,1).applyQuaternion(c.q);
+    c.sprPw=clamp((c.sprPw||0)+dw.dot(bAx),-SPR_MAX_RATE,SPR_MAX_RATE);c.sprRw=clamp((c.sprRw||0)+dw.dot(bAz),-SPR_MAX_RATE,SPR_MAX_RATE);
+  }else{c.vel.add(dv);c.ang.add(dw);}
+}
 export function carBall(c){
   c.xCd=(c.xCd||0)-DT;
-  tA.copy(ball.pos).sub(c.pos).applyQuaternion(tq2.copy(c.q).invert());tA.y-=CAR_HB.offU;tA.z-=CAR_HB.offF;           // lokal, relativ zum Boxmittelpunkt
-  tB.set(clamp(tA.x,-HBX,HBX),clamp(tA.y,-HBY,HBY),clamp(tA.z,-HBZ,HBZ));tB.y+=CAR_HB.offU;tB.z+=CAR_HB.offF;tB.applyQuaternion(c.q).add(c.pos);   // nächster Punkt der Box
+  bodyPose(c,bP,bQ);                                                // gefederte Pose des Aufbaus
+  tA.copy(ball.pos).sub(bP).applyQuaternion(tq2.copy(bQ).invert());tA.y-=CAR_HB.offU;tA.z-=CAR_HB.offF;           // lokal, relativ zum Boxmittelpunkt
+  tB.set(clamp(tA.x,-HBX,HBX),clamp(tA.y,-HBY,HBY),clamp(tA.z,-HBZ,HBZ));tB.y+=CAR_HB.offU;tB.z+=CAR_HB.offF;tB.applyQuaternion(bQ).add(bP);   // nächster Punkt der Box
   tC.copy(ball.pos).sub(tB);let d=tC.length();
   if(d>=R)return;
-  if(d<1e-4){tC.copy(ball.pos).sub(c.pos);d=tC.length()||1;}
+  if(d<1e-4){tC.copy(ball.pos).sub(bP);d=tC.length()||1;}
   cn.copy(tC).divideScalar(d);cp.copy(tB);
   /* Richtung des Extra-Impulses aus der Position vor dem Herausschieben (RS: relPos = Ball - Auto-Ursprung) */
-  cj.copy(ball.pos).sub(c.pos);cj.y*=BALL_HIT_Z_SCALE;const hl=cj.length();
-  if(hl>1e-6){cj.divideScalar(hl);fwd(c,cd);cj.addScaledVector(cd,-cj.dot(cd)*(1-BALL_HIT_FWD_SCALE));cj.normalize();}else cj.set(0,0,0);
+  cj.copy(ball.pos).sub(bP);cj.y*=BALL_HIT_Z_SCALE;const hl=cj.length();
+  if(hl>1e-6){cj.divideScalar(hl);cd.set(0,0,1).applyQuaternion(bQ);cj.addScaledVector(cd,-cj.dot(cd)*(1-BALL_HIT_FWD_SCALE));cj.normalize();}else cj.set(0,0,0);
   ball.pos.copy(tB).addScaledVector(cn,R);
-  const v=ball.vel,w=ball.angVel;
-  cd.copy(v).sub(c.vel);const relSpd=cd.length();                 // Relativtempo der Mittelpunkte vor dem Stoß
+  const v=ball.vel,w=ball.angVel,grd=c.onSurf;
+  /* Tempo des Auto-Mittelpunkts (mit Federhub) und des Kontaktpunkts (plus ω × Hebel; am Boden Gieren + Federdrehung, in der Luft c.ang) */
+  bVc.copy(c.vel);if(grd)bVc.addScaledVector(c.n,-(c.sprV||0));
+  carOmega(c,bW);bRc.copy(cp).sub(bP);bVp.crossVectors(bW,bRc).add(bVc);
+  cd.copy(v).sub(bVc);const relSpd=cd.length();                   // Relativtempo der Mittelpunkte vor dem Stoß
   cr.copy(cn).multiplyScalar(-R);                                 // Berührpunkt relativ zum Ballmittelpunkt
-  ct.crossVectors(w,cr).add(cd);                                  // Relativgeschwindigkeit am Berührpunkt
+  ct.crossVectors(w,cr).add(v).sub(bVp);                          // Relativgeschwindigkeit am Berührpunkt
   const vn=ct.dot(cn);
   /* RS Arena.cpp _BtCallback_OnCarBallCollision -> Ball::_OnHit läuft bei JEDEM Kontakt, auch ohne Annäherung (Ball liegt auf dem Dach, Auto bremst): Extra-Impuls
      und Zeitsperre gelten deshalb vor der Prüfung auf Annäherung. Der Impuls wird (wie RS _velocityImpulseCache) nach dem Stoß addiert; Ball.cpp _OnHit: tick > letzterTick + 1 */
   const extra=c.xCd<=0&&relSpd>0;if(extra)c.xCd=(BALL_HIT_MIN_TICKS-.5)*DT;
   if(vn>=0){if(extra){const rs=Math.min(relSpd,REL_MAX);v.addScaledVector(cj,rs*hitFactor(rs));clampBall();}return;}
-  const J=-(1+CARBALL_RESTITUTION)*vn*M_RED;            // Normalimpuls
-  v.addScaledVector(cn,J/BALL_MASS);c.vel.addScaledVector(cn,-J/CAR_MASS);
-  ct.addScaledVector(cn,-vn);const vt=ct.length();                // Gleiten tangential, Coulomb mit μ = 2,0
-  if(vt>1e-9){const Jt=Math.min(vt*M_TAN,CARBALL_FRICTION*J);ct.multiplyScalar(-Jt/vt);
-    v.addScaledVector(ct,1/BALL_MASS);c.vel.addScaledVector(ct,-1/CAR_MASS);spinImpulse(w,cr,ct.multiplyScalar(1/BALL_MASS),R*R);}
+  /* Stoß am Berührpunkt mit der Trägheit des Autos (Box, am Boden nur Nick/Roll): Normalimpuls (Restitution 0), Coulomb-Reibung μ = 2,0, Ball dreht tangential mit */
+  bTq.crossVectors(bRc,cn);invICar(bTq,bIw,bQ,grd);
+  const J=-(1+CARBALL_RESTITUTION)*vn/(1/BALL_MASS+1/CAR_MASS+bTq.dot(bIw)/CAR_MASS);
+  bJ.copy(cn).multiplyScalar(J);bT.set(0,0,0);
+  ct.addScaledVector(cn,-vn);const vt=ct.length();
+  if(vt>1e-9){ct.divideScalar(vt);bTq.crossVectors(bRc,ct);invICar(bTq,bIw,bQ,grd);
+    const Jt=Math.min(vt/(1/BALL_MASS+1/(K_SPH*BALL_MASS)+1/CAR_MASS+bTq.dot(bIw)/CAR_MASS),CARBALL_FRICTION*J);
+    bT.copy(ct).multiplyScalar(-Jt);bJ.add(bT);}
+  v.addScaledVector(bJ,1/BALL_MASS);if(vt>1e-9)spinImpulse(w,cr,bT.multiplyScalar(1/BALL_MASS),R*R);
+  bTq.crossVectors(bRc,bJ).negate();invICar(bTq,bIw,bQ,grd);bIw.multiplyScalar(1/CAR_MASS);
+  applyToCar(c,bDv.copy(bJ).multiplyScalar(-1/CAR_MASS),bIw);     // Gegenimpuls auf das Auto am Berührpunkt
   if(extra){const rs=Math.min(relSpd,REL_MAX);v.addScaledVector(cj,rs*hitFactor(rs));}
   if(c.hitCd<=0&&vn<-1.5){c.hitCd=.12;c.touches++;G.kickoff=false;G.lastBy[c.team]=c;emit('hit',c,cp,Math.min(relSpd,BOOSTSPD));} // Sound, Kamerawackeln, Funken
   clampBall();
@@ -348,9 +433,11 @@ export function carBall(c){
 /* ---------- Auto gegen Auto: orientierte Boxen (SAT, 15 Achsen), Rempler und Demo (RS Arena.cpp _BtCallback_OnCarCarCollision) ---------- */
 const mkObb=()=>({c:V(),ax:[V(),V(),V()],h:[0,0,0]});
 const oA=mkObb(),oB=mkObb(),satN=V(),sT=V(),sL=V();
+const oQ=tq.clone(),oP=V();
 function setObb(car,o){
-  o.ax[0].set(1,0,0).applyQuaternion(car.q);o.ax[1].set(0,1,0).applyQuaternion(car.q);o.ax[2].set(0,0,1).applyQuaternion(car.q);
-  o.c.copy(car.pos).addScaledVector(o.ax[2],CAR_HB.offF).addScaledVector(o.ax[1],CAR_HB.offU);
+  bodyPose(car,oP,oQ);
+  o.ax[0].set(1,0,0).applyQuaternion(oQ);o.ax[1].set(0,1,0).applyQuaternion(oQ);o.ax[2].set(0,0,1).applyQuaternion(oQ);
+  o.c.copy(oP).addScaledVector(o.ax[2],CAR_HB.offF).addScaledVector(o.ax[1],CAR_HB.offU);
   o.h[0]=CAR_HB.W/2;o.h[1]=CAR_HB.H/2;o.h[2]=CAR_HB.L/2;
 }
 let satD=0,avoid=null;
@@ -415,14 +502,14 @@ export function carCar(a,b){
 }
 /* Felder, die updateCar zwischen zwei Schritten braucht (Online-Vorhersage kopiert damit den Host-Zustand). Nur Vector3, Quaternion, Bool und Zahlen. */
 export const CAR_SIM_FIELDS=['pos','vel','q','ang','n','onSurf','boosting','boost','boostT','sup','superT','jumping','jumpT','airT','canFlip','hasFlipped','flipT','flipTx','flipTz',
-  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','uprightT','uprightP'];
+  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','uprightT','uprightP','sprH','sprV','sprP','sprPw','sprR','sprRw'];
 export function demo(victim,killer){
   victim.dead=H.DEMO_RESPAWN;victim.deathPos.copy(victim.pos);killer.demos++;
   emit('demo',victim,killer); // Explosion, Sound, Wackeln, Chat, Schulterzucken
 }
 export function place(c,x,z,yaw){c.pos.set(x,CARH,z);c.vel.set(0,0,0);c.q.setFromAxisAngle(UP,yaw===undefined?Math.atan2(-x,-z):yaw);c.vq.copy(c.q);c.n.set(0,1,0);c.onSurf=true;
   c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;c.didJump=0;c.autoFlipT=0;c.autoFlipS=1;c.contact=0;c.uprightT=0;c.uprightP=0;
-  c.ang.set(0,0,0);c.boost=BOOST_SPAWN;c.dead=0;c.ai.js=0;c.ai.t=0;c.stickCd=0;}
+  springOff(c);c.ang.set(0,0,0);c.boost=BOOST_SPAWN;c.dead=0;c.ai.js=0;c.ai.t=0;c.stickCd=0;}
 /* Respawn nach Demo an einem der 4 RL-Plätze (rl.js). RL würfelt; hier reihum, damit die Physik deterministisch bleibt (Online).
    Das Auto fällt aus 36 uu Höhe auf die Räder (RS CAR_RESPAWN_Z) */
 const RESPAWN_ORDER=[1,2,0,3];

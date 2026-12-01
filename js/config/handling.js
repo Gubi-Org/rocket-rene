@@ -15,6 +15,15 @@ export function curve(pts,x){
 /* Einstellungen, die die Physik braucht, aber nicht selbst aus settings.js lesen darf (Determinismus): settings.js setzt sie, physics.js liest nur hier.
    autoUpright = Wert des lokalen Spielers; Bots und fremde Spieler (Host) bekommen immer an. Pro Auto überschreibt c.autoUpright (true/false) den Wert. */
 export const PREFS={autoUpright:true};
+/* Federung aus den RS-Rohwerten: Rad i = {f,s} lokale Lage (vorwärts, seitlich), k = Federkonstante je Masse (1/s²), cd = Dämpfungsfaktor je Masse (Skala/Masse), x0 = Ruhe-Einfederung. */
+function suspension(){
+  const wheels=RL.CAR_WHEEL_RAYS.map(([f,s],i)=>{const sc=i<2?RL.SUSP_SCALE_FRONT:RL.SUSP_SCALE_BACK;return{f:f*UU,s:s*UU,k:sc*RL.SUSP_SPRING/RL.CAR_MASS,cd:sc/RL.CAR_MASS,x0:0};});
+  const kF=wheels[0].k,kR=wheels[2].k,fF=wheels[0].f,fR=-wheels[2].f,L0=(1+RL.STICKY_BASE)*RL.CAR_GRAVITY*UU;
+  /* Ruhelage: Summe der Federkräfte = Last und Nickmoment 0 (2·kF·xF·fF = 2·kR·xR·fR) */
+  const xF=L0/(2*kF+2*kR*kF*fF/(kR*fR)),xR=kF*xF*fF/(kR*fR);
+  wheels.forEach((w,i)=>{w.x0=i<2?xF:xR;});
+  return{wheels,dc:RL.SUSP_DAMP_COMPRESS,dr:RL.SUSP_DAMP_REBOUND,xmax:RL.SUSP_TRAVEL*UU,lift:(RL.SUSP_TRAVEL-RL.SUSP_RAY_SUBTRACT)*UU,load0:L0};
+}
 export const H={
   /* ---- Gas, Bremse, Boost ---- */
   /* Beschleunigung bei v=0 · 1600 uu/s² · RS THROTTLE_TORQUE_AMOUNT/Masse; wirkt mit DRIVE */
@@ -90,6 +99,10 @@ export const H={
   /* Automatisch aufrichten (Einstellung autoUpright): liegt das Auto UPRIGHT_WAIT s mit Körperkontakt, ohne Radkontakt und ruhig (|Winkeltempo| < UPRIGHT_ANG rad/s) an der Fläche,
      dreht es sich in UPRIGHT_TIME s an die Flächen-Normale (Hilfe fürs Dach: dort bleibt das Auto sonst liegen) */
   UPRIGHT_WAIT:1,UPRIGHT_TIME:.3,UPRIGHT_ANG:1,
+
+  /* ---- Federung (RS btVehicleRL.cpp, Werte in rl.js): je Rad Feder und Dämpfer entlang der Flächen-Normale, Starrkörper-Trägheit der Hitbox (IX Nick, IZ Roll).
+     Hier nur Spiel-Einheiten; die Ruhelage je Rad (x0) folgt aus Gewicht + Sticky-Kraft (Summe 1,5 · Gravitation), so dass das Auto in Ruhe genau CARH über der Fläche steht (Einfederung 0 = Ruhe). */
+  SUSP:suspension(),
 
   /* ---- Rempler und Demo ---- */
   BUMP_COOLDOWN:RL.BUMP_COOLDOWN,BUMP_FRONT:RL.BUMP_MIN_FORWARD_DIST*UU,

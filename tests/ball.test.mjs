@@ -102,7 +102,7 @@ const fallTime=h=>{let lo=0,hi=20;for(let i=0;i<80;i++){const m=(lo+hi)/2;(-fall
    dann Extra-Impuls dv = v · Kurve(v) vorwärts (Richtung aus Ballposition, Z·0,35, Vorwärts·0,65). */
 G.state='play';
 const car=rene;
-const setCar=()=>{car.pos.set(0,u(300),0);car.vel.set(0,0,0);car.q.identity();car.xCd=0;car.hitCd=0;car.touches=0;car.dead=0;};
+const setCar=()=>{car.sprH=car.sprV=car.sprP=car.sprPw=car.sprR=car.sprRw=0;car.ang.set(0,0,0);car.pos.set(0,u(300),0);car.vel.set(0,0,0);car.q.identity();car.xCd=0;car.hitCd=0;car.touches=0;car.dead=0;};
 /* Octane-Hitbox (rl.js/constants.js): Boxmittelpunkt = Auto-Ursprung + vorwärts·offF + hoch·offU. Ball frontal auf Höhe der Boxmitte:
    Abstand Ursprung -> Ballmittelpunkt = offF + L/2 + R (leicht eingedrungen). Die Extra-Impuls-Richtung rechnet vom Ursprung (nicht von der Boxmitte). */
 const HBH=CAR_HB.H/2,OFFU=CAR_HB.offU,front=CAR_HB.offF+CAR_HB.L/2+R-.01;
@@ -114,10 +114,14 @@ for(const vUU of [300,500,1000,2300,3000,4600]){
   const mb=RL.BALL_MASS,mc=RL.CAR_MASS,v=u(vUU);
   carBall(car);
   const f=hitFactor(Math.min(v,RL.BALL_HIT_MAX_REL_SPEED*UU)),rs=Math.min(v,RL.BALL_HIT_MAX_REL_SPEED*UU);
-  const vCom=-v*mb/(mb+mc);                           // gemeinsames Tempo nach dem Stoß (Restitution 0)
+  /* Stoß am Berührpunkt (Box-Vorderseite, offU über dem Schwerpunkt): das Auto nickt dabei (Trägheit IX der Box, am Boden in die Federung), daher wirkt eine größere Gesamtmasse-Kehrwert-Summe:
+     1/m_eff = 1/mb + 1/mc + a²/(IX·mc), a = Hebel offU (Drehachse quer). Restitution 0: Normaltempo am Berührpunkt nach dem Stoß 0 */
+  const IXb=(CAR_HB.L*CAR_HB.L+CAR_HB.H*CAR_HB.H)/12,invM=1/mb+1/mc+OFFU*OFFU/(IXb*mc),Jn=v/invM;
+  const vCom=-Jn/mc;                                  // Auto-Tempo nach dem Stoß (Gegenimpuls)
+  const vBall=-v+Jn/mb;                               // Ball nach dem Stoß (ohne Extra-Impuls)
   const hd=hitDir(0,OFFU,front);                      // Richtung des Extra-Impulses (Ball liegt offU über dem Ursprung)
   near(car.vel.z,vCom,1e-9,`Auto bekommt Gegenimpuls im Massenverhältnis (v=${vUU})`);
-  near(ball.vel.z,vCom+rs*f*hd[2],1e-9,`Ball: Stoß + Extra-Impuls (v=${vUU})`);
+  near(ball.vel.z,vBall+rs*f*hd[2],1e-9,`Ball: Stoß + Extra-Impuls (v=${vUU})`);
   near(ball.vel.y,rs*f*hd[1],1e-9,`Ball: Extra-Impuls hat kleinen Hoch-Anteil (v=${vUU})`);
   near(mb*(ball.vel.z-rs*f*hd[2])+mc*car.vel.z,mb*-v,1e-9,'Impulserhaltung beim Stoß');
   near(ball.vel.x,0,1e-9,'keine Seitenabweichung bei frontalem Treffer');
@@ -134,18 +138,19 @@ near(hitFactor(9000*UU),RL.BALL_HIT_CURVE.at(-1)[1],1e-12,'Kurve oberhalb 4600 g
   near(ball.vel.z,rs*f*hd[2],1e-9,'Treffer auf das Dach: Vorwärts-Anteil nur aus dem Extra-Impuls (Richtung vom Ursprung, Z·0,35, vorwärts·0,65)');}
 /* Cooldown: nur alle 2 Ticks ein Extra-Impuls pro Auto */
 {setCar();setBall([0,car.pos.y+OFFU,front],[0,0,-u(1000)]);carBall(car);const v1=ball.vel.z;
-  ball.pos.set(0,car.pos.y+OFFU,front);ball.vel.set(0,0,-u(1000));car.vel.set(0,0,0);carBall(car);   // nächster Tick: gesperrt
+  ball.pos.set(0,car.pos.y+OFFU,front);ball.vel.set(0,0,-u(1000));car.vel.set(0,0,0);car.sprPw=car.sprRw=car.sprV=0;carBall(car);   // nächster Tick: gesperrt
   assert.ok(ball.vel.z<v1-.1,'Extra-Impuls darf im Folgetick nicht erneut wirken');
-  ball.pos.set(0,car.pos.y+OFFU,front);ball.vel.set(0,0,-u(1000));car.vel.set(0,0,0);carBall(car);   // zwei Ticks später: wieder erlaubt
+  ball.pos.set(0,car.pos.y+OFFU,front);ball.vel.set(0,0,-u(1000));car.vel.set(0,0,0);car.sprPw=car.sprRw=car.sprV=0;carBall(car);   // zwei Ticks später: wieder erlaubt
   near(ball.vel.z,v1,1e-9,'nach 2 Ticks wirkt der Extra-Impuls wieder');}
 /* Gleitreibung am Auto (μ = 2,0): ohne Begrenzung haftet der Berührpunkt, Impulse bleiben erhalten */
 {setCar();car.xCd=1e9;const vt0=u(60),vn0=u(150);setBall([0,car.pos.y+OFFU+HBH+R-.01,CAR_HB.offF],[vt0,-vn0,0],[0,0,0]);
   const mb=RL.BALL_MASS,mc=RL.CAR_MASS,p0x=mb*vt0,p0y=mb*-vn0;
   carBall(car);
   /* Berührpunktgeschwindigkeit tangential (x): v + ω×r mit r = (0,-R,0) -> v_x + (ω_y·0 - ω_z·(-R))... aus cross: x = ω_y·r_z - ω_z·r_y = ω_z·R */
-  const vcx=ball.vel.x+ball.angVel.z*R-car.vel.x;
+  /* Auto-Berührpunkt: v + ω × r; am Boden dreht das Auto im Federsystem (Roll um z: ω = (0,0,sprRw)), Hebel r_y = offU + H/2 -> x-Anteil = -sprRw · r_y */
+  const vcx=ball.vel.x+ball.angVel.z*R-(car.vel.x-car.sprRw*(OFFU+HBH));
   near(vcx,0,1e-9,'Berührpunkt haftet (Reibung < μ·Normalimpuls)');
-  near(mb*ball.vel.x+mc*car.vel.x,p0x,1e-9,'Impuls in x bleibt erhalten');near(mb*ball.vel.y+mc*car.vel.y,p0y,1e-9,'Impuls in y bleibt erhalten');
+  near(mb*ball.vel.x+mc*car.vel.x,p0x,1e-9,'Impuls in x bleibt erhalten');near(mb*ball.vel.y+mc*(car.vel.y-car.sprV),p0y,1e-9,'Impuls in y bleibt erhalten (Auto am Boden: Normaltempo = -Einfedertempo)');
   assert.ok(ball.angVel.length()>0,'Reibung setzt den Ball in Drehung');}
 /* Auto-Hitbox ist eine orientierte Box: gedrehtes Auto, Ball seitlich */
 {setCar();car.q.setFromAxisAngle(UP,Math.PI/2);setBall([front,car.pos.y+OFFU,0],[-u(1000),0,0]);carBall(car);

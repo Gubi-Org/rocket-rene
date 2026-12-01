@@ -126,6 +126,16 @@ export const CARWORLD_RESTITUTION=0.3;     // RS CARWORLD_COLLISION_RESTITUTION
    Ruhelänge Octane vorn 38,755, hinten 37,055 (CarConfig.cpp FRONT/BACK_WHEEL_SUS_REST). Zählt, welche Räder Boden haben (isOnGround = mindestens 3). */
 export const CAR_WHEEL_RAYS=[[51.25,25.9,38.755+12.5-0.05],[51.25,-25.9,38.755+12.5-0.05],[-33.75,29.5,37.055+15-0.05],[-33.75,-29.5,37.055+15-0.05]]; // [vorwärts, seitlich, Länge]
 export const CAR_WHEEL_HARDPOINT_Z=20.755;
+/* Federung je Rad (RS btVehicleRL.cpp updateSuspension, CarConfig.cpp, RLConst.h): Kraft = max(0, Skala · (Federweg-Einfederung · 500 - Dämpfung · Einfedertempo)), in BT-Einheiten bei Masse 180
+   (Federkonstante je Masse = Skala · 500 / 180 pro s²). Dämpfung 25 beim Einfedern, 40 beim Ausfedern. Skala vorn 35,75, hinten 54,265. Hub ±12 uu um die Ruhelänge. Summe der Skalen = 180 ->
+   Hub-Eigenfrequenz sqrt(500) = 22,4 rad/s = 3,56 Hz, Dämpfungsgrad 25 / (2 · 22,4) = 0,56; Ruhe: 1,5 · 650 / 500 = 1,95 uu eingefedert (Gravitation + Sticky-Kraft). */
+export const SUSP_SPRING=500;              // RS SUSPENSION_STIFFNESS (BT)
+export const SUSP_DAMP_COMPRESS=25;        // RS SUSPENSION_DAMPING_COMPRESSION
+export const SUSP_DAMP_REBOUND=40;         // RS SUSPENSION_DAMPING_RELAXATION
+export const SUSP_SCALE_FRONT=35.75;       // RS FRONT_SUSPENSION_FORCE_SCALE
+export const SUSP_SCALE_BACK=54.265;       // RS BACK_SUSPENSION_FORCE_SCALE
+export const SUSP_TRAVEL=12;               // uu, RS MAX_SUSPENSION_TRAVEL
+export const SUSP_RAY_SUBTRACT=2.5;        // uu, RS SUSPENSION_SUBTRACTION (0,05 BT): Strahl endet so viel früher -> darüber hebt das Rad ab
 
 /* ---------- Auto: Rempler und Demo (RS Arena.cpp _BtCallback_OnCarCarCollision, RLConst BUMP_*) ---------- */
 export const BUMP_COOLDOWN=0.25;           // s je Angreifer/Opfer-Paar

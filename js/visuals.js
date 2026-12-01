@@ -1,6 +1,7 @@
 import {SUPER,MAXSPD} from './config/constants.js';
 import {UP,V,clamp,rnd} from './util.js';
-import {tq2,tv,tA,tB,tC,fwd,upOf} from './scratch.js';
+import {tq,tq2,tv,tA,tB,tC,fwd,upOf} from './scratch.js';
+import {bodyPose} from './physics.js';
 import {G} from './state.js';
 import {cars,localCar} from './car.js';
 import {ball} from './ball.js';
@@ -27,12 +28,10 @@ export function visuals(dt){
     m.root.visible=!hide;if(hide){if(c.tag)c.tag.visible=false;continue;}
     if(G.state==='garage')c.q.setFromAxisAngle(UP,0);
     c.vq.slerp(c.q,1-Math.exp(-28*dt));
-    m.root.position.copy(c.pos);m.root.quaternion.copy(c.vq);
+    bodyPose(c,tA,tq,c.vq);m.root.position.copy(tA);m.root.quaternion.copy(tq); /* gefederte Pose (Einfederung, Nick, Roll am Boden), Basis-Drehung geglättet */
     const sp=c.vel.length();
     c.spin+=(c.onSurf?c.fs:sp*.5)*dt/m.wheelR; /* Weg / Radradius */
     for(const w of m.wheels){w.spin.rotation.x=c.spin*(w.k||1);if(w.front)w.w.rotation.y=c.onSurf?-inp.steer*.42:0;}
-    c.squash*=Math.exp(-8*dt);
-    m.body.scale.set(1+c.squash*.15,1-c.squash*.35,1+c.squash*.1);
     m.body.rotation.z+=((c.onSurf?-inp.steer*Math.min(sp/MAXSPD,1)*.07:0)-m.body.rotation.z)*Math.min(1,dt*8);
     m.flame.visible=c.boosting;
     if(c.boosting){const s=rnd(.85,1.2);m.flame.scale.set(s,s,rnd(.8,1.3));}
