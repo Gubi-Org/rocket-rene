@@ -90,6 +90,10 @@ GitHub Pages cached Dateien einige Minuten. Damit ein Browser nach einem Update 
 
 Import-Maps brauchen Safari/iOS 16.4 oder neuer (Chrome 89+, Firefox 108+). Auf älteren iPads startet das Spiel nicht.
 
+## Datenschutz
+
+Auf der echten Seite (rocketrene.gubicraft.de) zählt der Zähler [GoatCounter](https://www.goatcounter.com) Besuche und ein paar Ereignisse (Spielstart offline, Online-Raum erstellt oder beigetreten, Spiel beendet). Er arbeitet ohne Cookies und ohne persönliche Daten: keine Namen, keine Raumcodes, keine IP-Adressen in der Auswertung. Lokal und in Vorschauen wird nichts gezählt, und das Spiel läuft auch, wenn der Zähler blockiert ist. Code und Host stehen in `js/config/stats.js`.
+
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE). Fremdbibliotheken und Schriften siehe [THIRD-PARTY.md](THIRD-PARTY.md).
