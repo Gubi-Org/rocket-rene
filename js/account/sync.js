@@ -3,9 +3,11 @@
    macht js/progressmerge.js; derselbe Weg wie beim Spielstand-Code (js/spielstand.js applySaved). Hier liegt nur, was das Konto zusätzlich braucht. */
 
 /* Zeile für die Tabelle stats (games/wins/goals/seconds_played) */
+export const STATS_MAX={games:10000000,wins:10000000,goals:10000000,seconds_played:2000000000}; /* gleiche Obergrenzen wie die Constraints in schema.sql */
+const lim=(v,max)=>{const n=Math.floor(Number(v));return Number.isFinite(n)?Math.min(max,Math.max(0,n)):0;};
 export function statsRow(data){
   const c=data.counters;
-  return{games:c.matches,wins:c.wins,goals:c.goals,seconds_played:data.seconds};
+  return{games:lim(c.matches,STATS_MAX.games),wins:lim(c.wins,STATS_MAX.wins),goals:lim(c.goals,STATS_MAX.goals),seconds_played:lim(data.seconds,STATS_MAX.seconds_played)};
 }
 
 /* ---------- Drosselung ----------

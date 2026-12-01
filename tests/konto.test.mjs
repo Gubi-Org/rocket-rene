@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {registerBlocked,nameError,nameValid,passwordError,pseudoMail,displayName,translateError,toAccountError,MSG,NAME_MIN,NAME_MAX,PASS_MIN} from '../js/account/names.js';
-import {statsRow,createThrottle} from '../js/account/sync.js';
+import {statsRow,STATS_MAX,createThrottle} from '../js/account/sync.js';
 import {sanitizeData,dataFromLocal,mergeData,DEVICE_SETTINGS,COUNTERS} from '../js/progressmerge.js';
 import {createAuth,hasStoredSession,withTimeout,SESSION_KEY} from '../js/account/auth.js';
 import {createAccount,UID_KEY} from '../js/account/account.js';
@@ -82,6 +82,9 @@ const NOW=1_800_000_000_000;
   const d=dataFromLocal({goals:4,wins:1,matches:3,seconds:90,skin:'rucksack',driver:'ben',selT:111,setT:222},{volMaster:70,quality:'hoch',bogus:1,ballCam:'ja'},ok,NOW);
   assert.deepEqual(statsRow(d),{games:3,wins:1,goals:4,seconds_played:90});
   assert.deepEqual(d.settings,{values:{volMaster:70},t:222});
+  /* Obergrenzen wie in schema.sql: nie über Maximum, nie negativ, nie NaN */
+  assert.deepEqual(statsRow({counters:{matches:2e7,wins:-5,goals:NaN},seconds:9e9}),{games:10000000,wins:0,goals:0,seconds_played:2000000000});
+  assert.deepEqual(STATS_MAX,{games:10000000,wins:10000000,goals:10000000,seconds_played:2000000000});
   assert.equal(COUNTERS.length,7);assert.ok(DEVICE_SETTINGS.includes('quality'));
   assert.equal(mergeData(d,sanitizeData(null,ok,NOW)).counters.goals,4);
 }

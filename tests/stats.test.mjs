@@ -75,3 +75,20 @@ for(const f of['js/stats.js','js/config/stats.js','index.html','vorschau.html'])
   assert.ok(beacons.every(u=>new URL(u).host==='rocketrene.goatcounter.com'));
 }
 console.log('stats ok');
+
+/* HTML-Hygiene: kein style=-Attribut, Referrer-Meta, 404-Seite ohne Skripte/Externes */
+{
+  const rd=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
+  const ref='<meta name="referrer" content="strict-origin-when-cross-origin">';
+  for(const f of['index.html','vorschau.html','datenschutz.html','404.html']){
+    const t=rd(f);
+    assert.ok(!/\sstyle\s*=/i.test(t),f+': kein style=-Attribut');
+    assert.ok(t.includes(ref),f+': Referrer-Meta');
+  }
+  const nf=rd('404.html');
+  assert.ok(!/<script/i.test(nf),'404: keine Skripte');
+  assert.ok(!/(src|href)\s*=\s*["'](https?:)?\/\//i.test(nf),'404: nichts Externes');
+  assert.ok(/noindex/.test(nf)&&/href="\/css\/fonts\.css"/.test(nf)&&/href="\/">Zum Spiel/.test(nf));
+  assert.ok(!/user-scalable=no|maximum-scale/.test(nf),'404: Zoom erlaubt');
+  console.log('html ok');
+}

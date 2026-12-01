@@ -22,10 +22,19 @@ import {isEmote} from '../emotes.js';
 const STATES=['menu','countdown','play','goal','end','paused'];
 const rd=(v,d)=>{const f=10**d;const r=Math.round(v*f)/f;return r===0?0:r;};
 const v3=(a,d)=>[rd(a[0],d),rd(a[1],d),rd(a[2],d)];
-function normQ(q){const l=Math.hypot(q[0],q[1],q[2],q[3])||1;return[q[0]/l,q[1]/l,q[2]/l,q[3]/l];}
+function normQ(q){const l=Math.hypot(q[0],q[1],q[2],q[3]);if(!(l>1e-6))return[0,0,0,1];return[q[0]/l,q[1]/l,q[2]/l,q[3]/l];} /* Länge 0/NaN: Einheits-Quaternion statt NaN */
 function quat(q){const n=normQ(q);return[rd(n[0],3),rd(n[1],3),rd(n[2],3),rd(n[3],3)];}
 const F_SURF=1,F_BOOST=2,F_DEAD=4,F_SUP=8;
 const isNum=x=>typeof x==='number'&&Number.isFinite(x);
+/* Obergrenze für jede Zahl aus einem fremden Snapshot. Echte Werte liegen weit darunter (Arena nur ca. 100 Einheiten groß, Tempo bis ca. 6000 uu/s,
+   Winkelgeschwindigkeit einstellig, Zeiten < 1e4); alles darüber ist kaputt oder böswillig. Die Nachricht wird dann verworfen (nicht gekappt:
+   ein gekappter Wert wäre trotzdem falsch, und der nächste Snapshot kommt 33 ms später). */
+export const SNAP_MAX=1e5;
+const isBnd=x=>isNum(x)&&x>=-SNAP_MAX&&x<=SNAP_MAX;
+/* Zähler, die mit der Zeit wachsen (Host-Tick, ack = Eingabe-Nummer, Host-Zeit), NICHT mit SNAP_MAX prüfen: bei 120 Ticks/s wäre 1e5 schon nach ~14 min erreicht */
+const isSeq=x=>Number.isInteger(x)&&x>=-1&&x<=2**31;
+const isTime=x=>isNum(x)&&x>=0&&x<=1e9;
+const clamp=(v,lo,hi)=>v<lo?lo:v>hi?hi:v;
 
 /* Auto als Array: [key, px,py,pz, qx,qy,qz,qw, vx,vy,vz, boost, flags, steer*100, goals, touches, demos, (emoteName, emoteT)] */
 export function encodeSnapshot(w){
@@ -67,14 +76,25 @@ function flatten(c,fields,out){
     else out.push(rd(+v||0,5));}
   return out;
 }
-/* Zahlen -> Auto (gleiche Reihenfolge wie flatten); false, wenn die Länge nicht passt */
+/* Zahlen -> Auto (gleiche Reihenfolge wie flatten); false, wenn die Länge nicht passt oder Werte unzulässig sind.
+   Alles wird GEPRÜFT, bevor das Auto beschrieben wird (sonst bliebe ein halb beschriebenes Auto mit NaN/undefined zurück). */
 function unflatten(c,fields,a,i){
+  if(!Array.isArray(a))return false;
+  let need=0;
+  for(const f of fields){const v=c[f];need+=v&&v.isQuaternion?4:v&&v.isVector3?3:1;}
+  if(a.length-i!==need)return false;
+  for(let j=i;j<a.length;j++)if(!isBnd(a[j]))return false;
+  let k=i;
+  for(const f of fields){const v=c[f];
+    if(v&&v.isQuaternion){const l=Math.hypot(a[k],a[k+1],a[k+2],a[k+3]);if(!(l>.5&&l<1.5))return false;k+=4;}
+    else if(v&&v.isVector3)k+=3;
+    else k++;}
   for(const f of fields){const v=c[f];
     if(v&&v.isQuaternion){v.set(a[i],a[i+1],a[i+2],a[i+3]);i+=4;}
     else if(v&&v.isVector3){v.set(a[i],a[i+1],a[i+2]);i+=3;}
     else if(typeof v==='boolean'){c[f]=a[i]!==0;i++;}
     else{c[f]=a[i];i++;}}
-  return i===a.length;
+  return true;
 }
 /* Host-Zustand own (aus decodeOwn) auf ein Auto übertragen (Vorhersage-Auto) */
 export function applyOwn(c,own){
@@ -97,8 +117,8 @@ export function encodeOwn(c,ack){
 /* -> Objekt oder null bei kaputten Daten */
 export function decodeOwn(x){
   const fl0=simFields();
-  if(fl0){if(!Array.isArray(x)||x.length<3||!x.every(isNum)||!Number.isInteger(x[0]))return null;return{ack:x[0],dead:x[1]===1,flat:x.slice(2)};}
-  if(!Array.isArray(x)||x.length!==OWN_LEN||!x.every(isNum)||!Number.isInteger(x[0])||!Number.isInteger(x[1]))return null;
+  if(fl0){if(!Array.isArray(x)||x.length<3||x.length>200||!isSeq(x[0])||!x.slice(1).every(isBnd))return null;return{ack:x[0],dead:x[1]===1,flat:x.slice(2)};}
+  if(!Array.isArray(x)||x.length!==OWN_LEN||!isSeq(x[0])||!x.slice(1).every(isBnd)||!Number.isInteger(x[1]))return null;
   const f=x[1];
   return{ack:x[0],onSurf:!!(f&O_SURF),boosting:!!(f&O_BOOST),dead:!!(f&O_DEAD),sup:!!(f&O_SUP),jumping:!!(f&O_JUMPING),canFlip:!!(f&O_CANFLIP),hasFlipped:!!(f&O_FLIPPED),
     pos:[x[2],x[3],x[4]],q:normQ([x[5],x[6],x[7],x[8]]),vel:[x[9],x[10],x[11]],ang:[x[12],x[13],x[14]],n:[x[15],x[16],x[17]],
@@ -109,15 +129,15 @@ export function decodeOwn(x){
 export function decodeSnapshot(d){
   if(!d||typeof d!=='object'||!Array.isArray(d.g)||!Array.isArray(d.b)||!Array.isArray(d.c)||!Array.isArray(d.p))return null;
   const g=d.g,b=d.b;
-  if(g.length<10||b.length<13||!g.every(isNum)||!b.every(isNum)||!isNum(d.T)||!isNum(d.n))return null;
+  if(g.length<10||g.length>16||b.length<13||b.length>16||!g.every(isBnd)||!b.every(isBnd)||!isTime(d.T)||!isSeq(d.n)||d.n<0)return null;
   if(d.c.length>16)return null;
   const cars=[];
   for(const a of d.c){
-    if(!Array.isArray(a)||a.length<17||typeof a[0]!=='string'||a[0].length>8||!a.slice(1,17).every(isNum))return null;
+    if(!Array.isArray(a)||a.length<17||a.length>19||typeof a[0]!=='string'||a[0].length>8||!a.slice(1,17).every(isBnd))return null;
     const f=a[12];
-    const c={key:a[0],pos:[a[1],a[2],a[3]],q:normQ([a[4],a[5],a[6],a[7]]),vel:[a[8],a[9],a[10]],boost:a[11],
-      onSurf:!!(f&F_SURF),boosting:!!(f&F_BOOST),dead:!!(f&F_DEAD),sup:!!(f&F_SUP),steer:a[13]/100,goals:a[14],touches:a[15],demos:a[16],emote:null};
-    if(typeof a[17]==='string'&&isEmote(a[17])&&isNum(a[18]))c.emote={name:a[17],t:a[18]};
+    const c={key:a[0],pos:[a[1],a[2],a[3]],q:normQ([a[4],a[5],a[6],a[7]]),vel:[a[8],a[9],a[10]],boost:clamp(a[11],0,100),
+      onSurf:!!(f&F_SURF),boosting:!!(f&F_BOOST),dead:!!(f&F_DEAD),sup:!!(f&F_SUP),steer:clamp(a[13]/100,-1,1),goals:a[14],touches:a[15],demos:a[16],emote:null};
+    if(typeof a[17]==='string'&&isEmote(a[17])&&isBnd(a[18]))c.emote={name:a[17],t:clamp(a[18],0,10)};
     cars.push(c);
   }
   const n=d.p[0],hex=String(d.p[1]);

@@ -1,6 +1,6 @@
 // Test: Admin-Werkzeug (ohne Netz, fetch gemockt)
 import assert from 'node:assert/strict';
-import { parseEnv, loadEnv, generatePassword, findProfileByName, helpText, run, buildTable } from '../tools/admin.mjs';
+import { checkSupabaseUrl, parseEnv, loadEnv, generatePassword, findProfileByName, helpText, run, buildTable } from '../tools/admin.mjs';
 
 const KEY = 'sb_' + 'secret_FAKEKEY123456';
 const env = { url: 'https://example.test', key: KEY };
@@ -12,14 +12,21 @@ assert.deepEqual(e, { A: '1', B: 'zwei x', C: 'drei', D: 'vier', KEY: 'a=b' });
 // fehlende Datei / fehlender Wert
 assert.throws(() => loadEnv('/gibt/es/nicht/.env.local'), (err) => /fehlt/.test(err.message) && /\.env\.example/.test(err.message));
 const fake = (t) => () => t;
-assert.throws(() => loadEnv('x', fake('SUPABASE_URL=https://a.b\n')), /SUPABASE_SECRET_KEY/);
-assert.throws(() => loadEnv('x', fake('SUPABASE_URL=https://a.b\nSUPABASE_SECRET_KEY=sb_' + 'secret_HIER_EINTRAGEN\n')), /Platzhalter/);
+assert.throws(() => loadEnv('x', fake('SUPABASE_URL=https://a.supabase.co\n')), /SUPABASE_SECRET_KEY/);
+assert.throws(() => loadEnv('x', fake('SUPABASE_URL=https://a.supabase.co\nSUPABASE_SECRET_KEY=sb_' + 'secret_HIER_EINTRAGEN\n')), /Platzhalter/);
 assert.throws(() => loadEnv('x', fake('SUPABASE_SECRET_KEY=abc\n')), /SUPABASE_URL/);
-const ok = loadEnv('x', fake(`SUPABASE_URL=https://a.b/\nSUPABASE_SECRET_KEY=${KEY}\n`));
-assert.equal(ok.url, 'https://a.b');
+const ok = loadEnv('x', fake(`SUPABASE_URL=https://a.supabase.co/\nSUPABASE_SECRET_KEY=${KEY}\n`));
+assert.equal(ok.url, 'https://a.supabase.co');
 assert.equal(ok.key, KEY);
 // Fehlermeldung nennt keinen Key
-try { loadEnv('x', fake('SUPABASE_URL=https://a.b\nSUPABASE_SECRET_KEY=sb_' + 'secret_HIER_EINTRAGEN')); } catch (err) { assert.ok(!err.message.includes(KEY)); }
+try { loadEnv('x', fake('SUPABASE_URL=https://a.supabase.co\nSUPABASE_SECRET_KEY=sb_' + 'secret_HIER_EINTRAGEN')); } catch (err) { assert.ok(!err.message.includes(KEY)); }
+
+// SUPABASE_URL: nur https + *.supabase.co, vor jedem Request
+for (const bad of ['http://a.supabase.co', 'https://evil.example', 'https://supabase.co.evil.example', 'https://a.supabase.co.evil.example', 'https://evil.example/.supabase.co', 'https://user:pw' + '@a.supabase.co', 'ftp://a.supabase.co', 'a.supabase.co']) {
+  assert.throws(() => checkSupabaseUrl(bad), /SUPABASE_URL ist ungueltig/, bad);
+  assert.throws(() => loadEnv('x', fake(['SUPABASE_URL=' + bad, 'SUPABASE_SECRET_KEY=' + KEY, ''].join('\n'))), (err) => /ungueltig/.test(err.message) && !err.message.includes(KEY), bad);
+}
+assert.equal(checkSupabaseUrl('https://abc123.supabase.co'), 'https://abc123.supabase.co');
 
 // Passwortgenerator
 const pws = new Set();

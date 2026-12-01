@@ -77,11 +77,12 @@ function mkClient(host,name,{version}={}){
   return{api,state,log,link:cl,hl,src:api.source,mine:()=>state.cars.find(c=>c.pid===api.pid)};
 }
 
+let applyHook=null;
 /* ---- Szenario ---- */
 async function setup({mode='2v2',fill=[true,true],clients=['Anna','Ben'],len=120}={}){
   wire.length=0;T+=1000;
   const hlog={starts:0,aborts:[],reskins:0,drops:0,chats:[],toasts:[]};
-  const host=createHost({tickEvery:0,profile:{name:'Host',driver:'rene',skin:'standard'},code:'ABCDE',now,game:hostGame(hlog),ui:{chat:(n,t,c)=>hlog.chats.push([n,t,c]),toast:t=>hlog.toasts.push(t)},random:()=>.25});
+  const host=createHost({tickEvery:0,profile:{name:'Host',driver:'rene',skin:'standard'},code:'ABCDE',now,game:hostGame(hlog),ui:{chat:(n,t,c)=>hlog.chats.push([n,t,c]),toast:t=>hlog.toasts.push(t)},random:()=>.25,onApply:(pid,ack,a)=>{if(applyHook)applyHook(pid,ack,a);}});
   const list=[];
   for(const n of clients){const c=mkClient(host,n);flush();await c.api.ready;list.push(c);}
   host.source.setConfig({mode,fill,matchLen:len});flush();
@@ -405,6 +406,38 @@ const jumpsBy=new Map();on('jump',c=>jumpsBy.set(c,(jumpsBy.get(c)||0)+1));
   /* ohne hoststate: keine Snapshots mehr > 1,5 s trotz lebender Verbindung -> ebenfalls pausiert */
   for(let i=0;i<4;i++){T+=.5;A.api.tick();flush();host.tick();flush();}
   assert.equal(A.src.hostPaused(),true,'keine Snapshots mehr -> Host pausiert');
+  host.close();flush();
+}
+
+/* ===== 8. jumpSeq-Flut: höchstens 5 nachgeholte Sprünge ===== */
+{
+  const {host,list}=await setup({mode:'1v1',fill:[true,true],clients:['Anna']});
+  const [A]=list;host.source.start();flush();
+  run(host,list,.3);
+  let last=null;const orig=A.link.send.bind(A.link);A.link.send=o=>{if(o.type==='input')last=o;return orig(o);};
+  A.mine().input.throttle=1;run(host,list,.1);
+  assert.ok(last,'Eingabe-Nachricht mitgeschnitten');
+  let jumpsApplied=0;applyHook=(pid,ack,a)=>{if(a[4]&8)jumpsApplied++;};
+  orig({...last,jumpSeq:2**31,seq:last.seq+1});flush();
+  run(host,list,2);
+  assert.ok(jumpsApplied>=1&&jumpsApplied<=5,'jumpSeq=2^31 erzeugt höchstens 5 Sprünge, war '+jumpsApplied);
+  applyHook=null;host.close();flush();
+}
+
+/* ===== 9. echte Senderate des Clients bei 144 Hz: nichts wird vom Rate-Limit verworfen ===== */
+{
+  const {host,list}=await setup({mode:'1v1',fill:[true,true],clients:['Anna']});
+  const [A]=list;host.source.start();flush();
+  let sent=0,pings=0;const orig=A.link.send.bind(A.link);A.link.send=o=>{if(o.type==='input')sent++;if(o.type==='ping')pings++;return orig(o);};
+  let acks=0;applyHook=()=>{acks++;};
+  const sec=6,fps=144;
+  for(let i=0;i<sec*fps;i++){T+=1/fps;A.api.frame();flush();host.simulate(1/fps);host.frame(1/fps);flush();}
+  applyHook=null;
+  assert.ok(sent/sec<=fps+1,'höchstens eine Eingabe-Nachricht pro Frame ('+(sent/sec).toFixed(0)+'/s)');
+  assert.ok(pings/sec<=1.5);
+  /* Host hat alle Eingaben angenommen: Ticks verbraucht ~ 120/s */
+  assert.ok(acks>=sec*100,'Host hat die Eingaben verarbeitet ('+acks+')');
+  console.log('gemessen @144 Hz: input '+(sent/sec).toFixed(0)+'/s, ping '+(pings/sec).toFixed(1)+'/s');
   host.close();flush();
 }
 

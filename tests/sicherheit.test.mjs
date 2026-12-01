@@ -25,6 +25,42 @@ for(const f of files){
   if(/service_role/.test(t)&&/^(js\/|css\/|index\.html|vorschau\.html)/.test(f))bad.push(f+': service_role im Browser-Code');
 }
 assert.deepEqual(bad,[]);
+
+/* Keine persönlichen Daten im öffentlichen Repo (nur allgemeine Muster, keine Namen). Muster aus Teilen gebaut, damit der Test sich nicht selbst findet. */
+const SEP='[\\\\/]+';
+const pathRe=[new RegExp('[A-Za-z]:'+SEP+'Users'+SEP,'i'),new RegExp('/'+'Users/'),new RegExp('/[a-z]/'+'Users/','i'),new RegExp('App'+'Data','i')];
+const mailRe=/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+const MAIL_OK=[/^contact@gubicraft\.de$/i,/@users\.noreply\.github\.com$/i,/@spieler\.rocketrene\.gubicraft\.de$/i];
+const MAIL_VENDOR_OK=[/^team@peerjs\.com$/i,/^lemonad@jovanny\.ru$/i]; /* nur in vendor/: Lizenzköpfe (PeerJS, Schrift-Lizenz) */
+const ipRe=/(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\w.])/g;
+const isPrivateIp=(a,b)=>a===10||(a===192&&b===168)||(a===172&&b>=16&&b<=31)||(a===100&&b>=64&&b<=127);
+const IP_OK={'tests/verbindung.test.mjs':['192.168.'+'1.5']}; /* Beispiel-Kandidat im Verbindungstest */
+const hostRe=new RegExp('[A-Za-z0-9-]+\\.ts'+'\\.net\\b','i');
+const priv=[];
+for(const f of files){
+  if(isBin(f))continue;
+  const t=readFileSync(join(ROOT,f),'utf8');
+  for(const re of pathRe)if(re.test(t))priv.push(f+': lokaler Pfad ('+re.source+')');
+  const vendor=f.startsWith('vendor/');
+  for(const m of t.match(mailRe)||[]){
+    if(MAIL_OK.some(r=>r.test(m)))continue;
+    if(vendor&&MAIL_VENDOR_OK.some(r=>r.test(m)))continue;
+    priv.push(f+': E-Mail-Adresse '+m);
+  }
+  for(const m of t.matchAll(ipRe)){
+    const o=m.slice(1,5).map(Number);
+    if(o.some(n=>n>255)||!isPrivateIp(o[0],o[1]))continue;
+    if((IP_OK[f]||[]).includes(m[0]))continue;
+    priv.push(f+': private/Tailscale-IP '+m[0]);
+  }
+  if(hostRe.test(t))priv.push(f+': Tailscale-Hostname');
+}
+assert.deepEqual(priv,[],'persönliche Daten im Repo');
+/* Die Erkennung selbst funktioniert (Beispiele aus Teilen gebaut) */
+assert.ok(pathRe[0].test('C'+':\\'+'Users\\x')&&pathRe[1].test('/'+'Users/x')&&pathRe[2].test('/c/'+'Users/x')&&pathRe[3].test('App'+'Data'));
+assert.ok(!MAIL_OK.some(r=>r.test('x'+'@example.com'))&&MAIL_OK.some(r=>r.test('12345+x@users.noreply.github.com')));
+assert.ok(hostRe.test('pc.tail1234.ts'+'.net'));
+assert.ok(isPrivateIp(10,1)&&isPrivateIp(192,168)&&isPrivateIp(172,20)&&isPrivateIp(100,100)&&!isPrivateIp(172,32)&&!isPrivateIp(100,63)&&!isPrivateIp(203,0));
 /* Platzhalter in der Vorlage, nie ein echter Key */
 const ex=readFileSync(join(ROOT,'tools/.env.example'),'utf8');
 assert.ok(ex.includes('HIER_EINTRAGEN')&&!secretKey.test(ex));

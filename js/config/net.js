@@ -34,6 +34,15 @@ export const NET={
   silenceTimeoutGame:12,  /* s ohne jede Nachricht im Spiel (Hintergrund-Timer ~1 s, dazu Netz-Ruckler) */
   pingEvery:1,         /* s: Ping des Clients = Keepalive + Latenzmessung; der Host antwortet mit pong */
   snapStaleAfter:1.5,  /* s ohne Snapshot im Spiel (bei lebender Verbindung): Client zeigt "Host pausiert" */
+  /* ---- Rate-Limit je Verbindung (Host, Token-Bucket: rate = Nachrichten/s im Dauerbetrieb, burst = Vorrat) ----
+     Zu viele Nachrichten werden stillschweigend verworfen (kein Kick). Normale Senderaten des Clients: input = 1 Nachricht pro Frame (60-144/s,
+     bei 240-Hz-Monitoren bis 240/s), ping = 1/s, chat/rematch/profile/team/ready nur auf Knopfdruck. Nach einem Lag kommen gestaute Pakete gebündelt an
+     (bis ca. 2 s = ca. 500 Nachrichten), das fängt der Burst ab. */
+  rateLimit:{
+    input:{rate:300,burst:600},  /* input und alle übrigen Spiel-Nachrichten (chat, rematch ...) */
+    ping:{rate:5,burst:20},      /* ping (normal 1/s) */
+    lobby:{rate:5,burst:10}      /* profile, team, ready: nur auf Klick */
+  },
   chatCooldown:1.2,    /* s je Spieler (Host prüft) */
 
   /* ---- Client-Vorhersage (Prediction) für das EIGENE Auto ----

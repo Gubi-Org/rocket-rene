@@ -8,6 +8,7 @@
 html,body{margin:0;height:100%;overflow:hidden;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;background:#0a1230;color:var(--ink);font:16px/1.5 "Exo 2",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .hidden{display:none!important}
+.row-end{justify-content:flex-end}
 #hud{position:relative;z-index:5;touch-action:none}
 #score{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;font-style:italic;font-weight:900;pointer-events:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
 .sb{display:flex;align-items:center;gap:14px;padding:6px 20px;transform:skewX(-14deg);min-width:150px}

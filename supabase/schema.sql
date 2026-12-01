@@ -83,6 +83,19 @@ create table if not exists public.stats (
   updated_at     timestamptz not null default now()
 );
 
+-- Grenzen fuer Fortschritt und Statistik (mehrfach ausfuehrbar: erst droppen, dann anlegen).
+-- progress.data nur als JSON-Objekt; Groessenlimit wie zuvor (progress_data_size).
+alter table public.progress drop constraint if exists progress_data_object;
+alter table public.progress add constraint progress_data_object check (jsonb_typeof(data) = 'object');
+alter table public.stats drop constraint if exists stats_games_max;
+alter table public.stats add constraint stats_games_max check (games <= 10000000);
+alter table public.stats drop constraint if exists stats_wins_max;
+alter table public.stats add constraint stats_wins_max check (wins <= 10000000);
+alter table public.stats drop constraint if exists stats_goals_max;
+alter table public.stats add constraint stats_goals_max check (goals <= 10000000);
+alter table public.stats drop constraint if exists stats_seconds_played_max;
+alter table public.stats add constraint stats_seconds_played_max check (seconds_played <= 2000000000);
+
 -- ---------------------------------------------------------------------
 -- Funktionen und Trigger
 -- ---------------------------------------------------------------------
@@ -270,6 +283,19 @@ grant select, update (games, wins, goals, seconds_played) on public.stats to aut
 grant all on public.profiles to service_role;
 grant all on public.progress to service_role;
 grant all on public.stats    to service_role;
+
+-- Standard-Rechte fuer kuenftige Objekte sperren: neue Tabellen, Sequenzen und Funktionen
+-- bekommen keine automatischen Rechte fuer anon/authenticated (bei Funktionen auch nicht
+-- fuer public). Hinweis: alter default privileges gilt nur fuer Objekte der ausfuehrenden
+-- Rolle; im SQL Editor ist das postgres. (Kein "for role supabase_admin": das schlaegt dort fehl.)
+alter default privileges in schema public revoke all on tables    from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke all on functions from public, anon, authenticated;
+
+-- Vorhandene Funktionen zuerst sperren, danach nur die gewollten Rechte neu setzen.
+revoke execute on all functions in schema public from public, anon, authenticated;
+grant execute on function public.username_available(text) to anon, authenticated, service_role;
+grant execute on function public.delete_own_account() to authenticated, service_role;
 
 -- Funktionen
 revoke execute on function public.username_available(text) from public;

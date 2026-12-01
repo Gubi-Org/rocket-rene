@@ -22,7 +22,7 @@ import {V} from '../util.js';
 import {NET} from '../config/net.js';
 import {DT} from '../config/constants.js';
 import {GAME_VERSION,PROTOCOL} from '../config/version.js';
-import {validateFromHost,makeInput} from './protocol.js';
+import {validateFromHost,makeInput,cleanLobby} from './protocol.js';
 import {decodeSnapshot,SnapBuffer} from './snapshot.js';
 import {createPredictor} from './predict.js';
 import {findCar,applySlot,cleanSlot,cleanSkin,cleanDriver} from './slots.js';
@@ -78,13 +78,13 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
   function handle(m){
     switch(m.type){
       case 'welcome':
-        pid=m.pid;lobby=m.room;welcomed=true;status='connected';
+        {const rm=cleanLobby(m.room);if(!rm)break;pid=m.pid;lobby=rm;}welcomed=true;status='connected';
         if(helloTimer)clearTimeout(helloTimer);
         readyRes(source);notify();break;
       case 'reject':
         fail(userError(m.reason,(typeof m.reason==='string'&&Object.hasOwn(MSG,m.reason)?MSG[m.reason]:null)||m.msg||MSG.invalid));break;
       case 'lobby':
-        lobby=m.state;notify();
+        {const st=cleanLobby(m.state);if(!st)break;lobby=st;}notify();
         if(over&&lobby&&lobby.phase==='lobby'){over=false;if(ui.showLobby)ui.showLobby();}
         break;
       case 'start':onStart(m);break;

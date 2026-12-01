@@ -2,6 +2,8 @@
    Reine Logik (kein DOM, kein PeerJS). Jede Nachricht ist ein JSON-Objekt {type:<Typ>, ...Felder} (t ist bei input/ping/pong eine Zeit).
    Alles, was von außen kommt, läuft durch validate(msg, 'client'|'host') bevor es benutzt wird. */
 
+import {PER_TEAM} from '../teams.js';
+
 /* ---- Raumcode ---- */
 export const CODE_ALPHABET='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; /* ohne 0 O 1 I L */
 export const CODE_LEN=5;
@@ -96,10 +98,60 @@ export function validate(msg,from){
 export const validateFromClient=m=>validate(m,'client');
 export const validateFromHost=m=>validate(m,'host');
 
-/* Name säubern (Steuerzeichen raus, Länge begrenzen, nie leer) */
+/* Name säubern: unsichtbare Zeichen (Nullbreite, Richtungs-/RTL-Steuerzeichen, Soft-Hyphen, BOM), Steuerzeichen (C0/C1) und <> raus,
+   Leerraum zusammenfassen, trimmen, Länge begrenzen, nie leer */
+const NAME_BAD=/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff<>]/g;
+export const NAME_MAX=20;
 export function cleanName(s,fallback='Spieler'){
-  const t=String(s==null?'':s).replace(/[\u0000-\u001f\u007f<>]/g,'').trim().slice(0,20);
+  const t=String(s==null?'':s).replace(NAME_BAD,'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
   return t||fallback;
+}
+/* Eindeutiger Name im Raum (Groß-/Kleinschreibung egal): "Ben", dann "Ben 2", "Ben 3" ... Die Länge bleibt <= NAME_MAX (der Stamm wird gekürzt).
+   taken = Namen der anderen Spieler. */
+export function uniqueName(name,taken){
+  const used=new Set(taken.map(n=>String(n).toLowerCase()));
+  if(!used.has(name.toLowerCase()))return name;
+  for(let n=2;n<1000;n++){
+    const suf=' '+n,c=name.slice(0,NAME_MAX-suf.length).trim()+suf;
+    if(!used.has(c.toLowerCase()))return c;
+  }
+  return name;
+}
+
+/* ---- Lobby-Zustand vom Host prüfen (welcome.room, lobby.state) ----
+   -> sauberer Zustand (nur bekannte Felder, richtige Typen, Arrays erzwungen, kaputte Einträge verworfen) oder null, wenn er unbrauchbar ist.
+   Die Lobby-Anzeige liest players/slots/cfg direkt, deshalb muss das alles vorhanden sein. */
+const LOBBY_PHASES=['lobby','game','end'],LOBBY_DIFFS=['leicht','normal','profi'],SLOT_KINDS=['human','bot','empty'];
+const pidOk=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,24}$/.test(v);
+const idOr=(v,d)=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,24}$/.test(v)?v:d;
+export function cleanLobby(st){
+  if(!obj(st)||!LOBBY_PHASES.includes(st.phase)||!pidOk(st.host))return null;
+  const players=[];
+  if(Array.isArray(st.players))for(const p of st.players.slice(0,12)){
+    if(!obj(p)||!pidOk(p.pid))continue;
+    players.push({pid:p.pid,name:cleanName(p.name),driver:idOr(p.driver,'rene'),skin:idOr(p.skin,'standard'),team:p.team===1?1:0,
+      ready:p.ready===true,connected:p.connected!==false,isHost:p.isHost===true,spectator:p.spectator===true});
+  }
+  if(!players.length)return null;
+  const c=st.cfg;
+  if(!obj(c)||typeof c.mode!=='string'||!Object.hasOwn(PER_TEAM,c.mode)||!LOBBY_DIFFS.includes(c.diff)||!Number.isFinite(c.matchLen))return null;
+  const cfg={mode:c.mode,matchLen:Math.max(30,Math.min(900,Math.round(c.matchLen))),diff:c.diff,
+    fill:Array.isArray(c.fill)?[c.fill[0]!==false,c.fill[1]!==false]:[true,true]};
+  if(!Array.isArray(st.slots))return null;
+  const slots=[];
+  for(const s of st.slots.slice(0,6)){
+    if(!obj(s)||(s.team!==0&&s.team!==1)||!Number.isInteger(s.idx)||s.idx<0||s.idx>2||typeof s.kind!=='string'||!SLOT_KINDS.includes(s.kind))continue;
+    const o={team:s.team,idx:s.idx,kind:s.kind,pid:s.pid==null?null:(pidOk(s.pid)?s.pid:null),name:typeof s.name==='string'?cleanName(s.name,''):'',
+      driver:idOr(s.driver,''),skin:idOr(s.skin,'')};
+    if(typeof s.reserved==='boolean')o.reserved=s.reserved;
+    slots.push(o);
+  }
+  const manual={};
+  if(obj(st.manual))for(const k of Object.keys(st.manual).slice(0,12))if(/^[01]:[0-2]$/.test(k)&&SLOT_KINDS.includes(st.manual[k]))manual[k]=st.manual[k];
+  const spectators=Array.isArray(st.spectators)?st.spectators.slice(0,12).filter(pidOk):[];
+  let result=null;
+  if(obj(st.result)){try{if(JSON.stringify(st.result).length<=2000)result=JSON.parse(JSON.stringify(st.result));}catch(e){}}
+  return{phase:st.phase,host:st.host,max:Number.isInteger(st.max)&&st.max>=1&&st.max<=12?st.max:6,players,cfg,manual,slots,spectators,canStart:st.canStart===true,result};
 }
 
 /* ---- Eingabe-Nachricht ----

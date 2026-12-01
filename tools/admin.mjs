@@ -49,6 +49,16 @@ const SETUP_HELP =
   '     und in tools/.env.local bei SUPABASE_SECRET_KEY eintragen\n' +
   '  3. Die Datei tools/.env.local niemals committen oder weitergeben.';
 
+/** Nur https mit einem Host auf .supabase.co: sonst ginge der Secret key an einen fremden Server. */
+export function checkSupabaseUrl(url) {
+  let u;
+  try { u = new URL(url); } catch { u = null; }
+  if (!u || u.protocol !== 'https:' || !u.hostname.endsWith('.supabase.co') || u.hostname === '.supabase.co' || u.username || u.password) {
+    throw new Error('SUPABASE_URL ist ungueltig: erlaubt ist nur https://<projekt>.supabase.co. Es wurde nichts gesendet.');
+  }
+  return u.origin;
+}
+
 /** Liest die .env-Datei und liefert {url, key}; wirft sonst eine deutsche Fehlermeldung. */
 export function loadEnv(path = ENV_PATH, read = readFileSync) {
   let text;
@@ -61,6 +71,7 @@ export function loadEnv(path = ENV_PATH, read = readFileSync) {
   const url = (env.SUPABASE_URL || '').replace(/\/+$/, '');
   const key = env.SUPABASE_SECRET_KEY || '';
   if (!url) throw new Error(`In ${path} fehlt SUPABASE_URL.\n${SETUP_HELP}`);
+  checkSupabaseUrl(url);
   if (!key || key.includes('HIER_EINTRAGEN')) {
     throw new Error(`In ${path} fehlt SUPABASE_SECRET_KEY (noch der Platzhalter?).\n${SETUP_HELP}`);
   }

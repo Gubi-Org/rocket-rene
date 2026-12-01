@@ -16,7 +16,7 @@
    slot = {team, idx, kind, pid, name, driver, skin} (wie in teams.js). */
 import {PER_TEAM,defaultConfig,buildRoster,canStart,botBaseName,BOT_DRIVER,BOT_SKIN} from '../teams.js';
 import {GAME_VERSION,PROTOCOL} from '../config/version.js';
-import {cleanName} from './protocol.js';
+import {cleanName,uniqueName} from './protocol.js';
 
 export const MAX_HUMANS=6;
 export const MSG_VERSION='Andere Spielversion – bitte Seite neu laden';
@@ -38,6 +38,8 @@ export function createRoom({hostProfile={},cfg}={}){
   const players=[];          // Beitrittsreihenfolge; Host zuerst
 
   const find=pid=>players.find(p=>p.pid===pid);
+  /* gleiche Namen im Raum werden eindeutig gemacht ("Ben", "Ben 2"; Groß-/Kleinschreibung egal, der Host zählt mit) */
+  const freeName=(name,pid)=>uniqueName(name,players.filter(p=>p.pid!==pid).map(p=>p.name));
   const perTeam=()=>PER_TEAM[config.mode]||1;
   const humansForRoster=()=>players.map(p=>({pid:p.pid,name:p.name,driver:p.driver,skin:p.skin,team:p.team}));
   const slotKey=s=>s.team+':'+s.idx;
@@ -68,7 +70,7 @@ export function createRoom({hostProfile={},cfg}={}){
       if(find(pid))return{ok:false,reject:{reason:'invalid',msg:'Schon im Raum'},events:[]};
       if(!hello||hello.version!==GAME_VERSION||hello.protocol!==PROTOCOL)return{ok:false,reject:{reason:'version',msg:MSG_VERSION},events:[]};
       if(players.length>=MAX_HUMANS)return{ok:false,reject:{reason:'full',msg:MSG_FULL},events:[]};
-      const p={pid,name:cleanName(hello.name),driver:hello.driver||'rene',skin:hello.skin||'standard',team:fewerHumansTeam(),ready:false,connected:true,isHost:false};
+      const p={pid,name:freeName(cleanName(hello.name),pid),driver:hello.driver||'rene',skin:hello.skin||'standard',team:fewerHumansTeam(),ready:false,connected:true,isHost:false};
       players.push(p);
       const events=[{type:'joined',pid}];
       if(phase==='game'){
@@ -111,7 +113,7 @@ export function createRoom({hostProfile={},cfg}={}){
 
     setProfile(pid,prof){
       const p=find(pid);if(!p||!prof)return{ok:false,events:[]};
-      if(prof.name!=null)p.name=cleanName(prof.name,p.name);
+      if(prof.name!=null)p.name=freeName(cleanName(prof.name,p.name),pid);
       if(prof.driver)p.driver=String(prof.driver);
       if(prof.skin)p.skin=String(prof.skin);
       return{ok:true,events:[{type:'lobby'}]};

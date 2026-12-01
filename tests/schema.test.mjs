@@ -96,3 +96,21 @@ for (const m of code.matchAll(/create trigger (\w+)/g)) {
 }
 
 console.log('schema.test.mjs ok');
+
+// Phase 2: Standard-Rechte gesperrt, Grenzen fuer progress/stats, beide Dateien mehrfach ausfuehrbar
+for (const [name, c] of [['schema', code], ['migration', mig]]) {
+  assert.match(c, /alter default privileges in schema public revoke all on tables\s+from anon, authenticated;/, name);
+  assert.match(c, /alter default privileges in schema public revoke all on sequences from anon, authenticated;/, name);
+  assert.match(c, /alter default privileges in schema public revoke all on functions from public, anon, authenticated;/, name);
+  assert.ok(!/for role supabase_admin/.test(c), name + ': kein for role supabase_admin');
+  const i = c.indexOf('revoke execute on all functions in schema public from public, anon, authenticated;');
+  assert.ok(i > 0, name + ': revoke all functions');
+  const g1 = c.indexOf('grant execute on function public.username_available(text) to anon, authenticated, service_role;');
+  const g2 = c.indexOf('grant execute on function public.delete_own_account() to authenticated, service_role;');
+  assert.ok(g1 > i && g2 > i, name + ': Grants erst nach dem Sperren');
+  assert.match(c, /drop constraint if exists progress_data_object;\s*alter table public\.progress add constraint progress_data_object check \(jsonb_typeof\(data\) = 'object'\);/, name);
+  for (const [col, max] of [['games', 10000000], ['wins', 10000000], ['goals', 10000000], ['seconds_played', 2000000000]]) {
+    assert.match(c, new RegExp(String.raw`drop constraint if exists stats_${col}_max;\s*alter table public\.stats add constraint stats_${col}_max check \(${col} <= ${max}\);`), name + ': ' + col);
+  }
+}
+console.log('schema phase 2 ok');

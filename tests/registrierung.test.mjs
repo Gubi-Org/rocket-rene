@@ -51,7 +51,7 @@ const cases = [
   [mail, { ...ok, username: 'Be n' }, 'username_invalid', 'Leerzeichen'],
   [mail, { privacy_ack: true, privacy_ack_version: 1 }, 'username_invalid', 'Name fehlt'],
   ['andere' + MAIL, ok, 'email_mismatch', 'E-Mail passt nicht zum Namen'],
-  ['ben@example.com', ok, 'email_mismatch', 'fremde Domain'],
+  ['ben' + '@example.com', ok, 'email_mismatch', 'fremde Domain'],
   ['Ben' + MAIL, ok, 'email_mismatch', 'E-Mail nicht klein'],
   [null, ok, 'email_mismatch', 'ohne E-Mail'],
   [mail, { ...ok, privacy_ack: 'true' }, 'privacy_ack_missing', 'ack als Text'],

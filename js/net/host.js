@@ -23,6 +23,8 @@ import {carKey,applySlot,neutralInput,cleanSkin,cleanDriver} from './slots.js';
 import {GAME_VERSION,PROTOCOL} from '../config/version.js';
 
 export const HOST_PID='host';
+/* nachzuholende Sprünge je Client höchstens so viele (ein riesiger jumpSeq darf keine Sprung-Salve auslösen) */
+const MAX_PENDING_JUMP=5;
 
 /* Spielereignisse der Physik/des Ablaufs: genau ein Host ist "aktiv" und leitet sie weiter */
 let active=null;
@@ -49,12 +51,21 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
 
   /* Eingabe-Zustand eines Clients: q = wartende Einträge {s,a}, nextSeq = nächste erwartete Nummer (null = noch keine), ack = zuletzt verarbeitete Nummer,
      last = zuletzt verarbeiteter Eintrag (wird bei Lücken wiederholt), primed = Puffer gefüllt (verbrauchen erlaubt), jumpAcc = gezählte Sprung-Drücke, pendingJump = nachzuholende */
+  /* Token-Bucket je Verbindung und Klasse (NET.rateLimit): true = durchlassen, false = verwerfen */
+  const LOBBY_TYPES=['profile','team','ready'];
+  function allow(e,type){
+    const cls=type==='ping'?'ping':LOBBY_TYPES.includes(type)?'lobby':'input',cfg=NET.rateLimit[cls],t=now();
+    const b=e.bucket[cls]||(e.bucket[cls]={n:cfg.burst,t});
+    b.n=Math.min(cfg.burst,b.n+Math.max(0,t-b.t)*cfg.rate);b.t=t;
+    if(b.n<1)return false;
+    b.n-=1;return true;
+  }
   function resetInputState(e){e.q=[];e.nextSeq=null;e.ack=-1;e.last=null;e.primed=false;e.jumpAcc=0;e.pendingJump=0;e.inputAt=now();}
 
   /* ---- Verbindungen ---- */
   function addLink(l){
     if(closed){l.close();return;}
-    const entry={link:l,pid:null,since:now(),lastSeen:now(),chatAt:-99};resetInputState(entry);
+    const entry={link:l,pid:null,since:now(),lastSeen:now(),chatAt:-99,bucket:{}};resetInputState(entry);
     pending.add(entry);
     l.onData(raw=>{entry.lastSeen=now();if(!entry.pid)onHello(entry,raw);else onMsg(entry,raw);});
     l.onClose(()=>{if(entry.pid)dropPlayer(entry.pid);else pending.delete(entry);});
@@ -109,6 +120,7 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
 
   /* ---- Nachrichten von Clients ---- */
   function onMsg(entry,raw){
+    if(raw&&typeof raw==='object'&&!allow(entry,typeof raw.type==='string'?raw.type:''))return; // zu viele Nachrichten: verwerfen
     const v=validateFromClient(raw);
     if(!v.ok)return;
     const m=v.msg,pid=entry.pid;
@@ -145,8 +157,8 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
     if(!pushed)return;
     e.inputAt=now();e.jumpAcc+=jumps;
     /* Sprung-Drücke, die in keinem Eintrag angekommen sind (Lücke), über jumpSeq nachholen */
-    if(m.jumpSeq>e.jumpAcc){e.pendingJump+=m.jumpSeq-e.jumpAcc;e.jumpAcc=m.jumpSeq;}
-    while(e.q.length>NET.inputQueueCap){const o=e.q.shift();if(o.a[4]&F_JUMP)e.pendingJump++;}
+    if(m.jumpSeq>e.jumpAcc){e.pendingJump=Math.min(MAX_PENDING_JUMP,e.pendingJump+m.jumpSeq-e.jumpAcc);e.jumpAcc=m.jumpSeq;}
+    while(e.q.length>NET.inputQueueCap){const o=e.q.shift();if(o.a[4]&F_JUMP)e.pendingJump=Math.min(MAX_PENDING_JUMP,e.pendingJump+1);}
   }
   const NEUTRAL=[0,0,0,0,0];
   function lastOrNeutral(e){const l=e.last?e.last.a.slice():NEUTRAL.slice();l[4]&=~F_JUMP;return l;}
