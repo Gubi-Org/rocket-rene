@@ -26,16 +26,17 @@ export const EMOTE_NAMEN=Object.keys(EMOTES);
 
 export const neuerEmote=()=>({name:null,t:0,k:0});
 /* Animation auf einem Auto starten (unbekannter Name oder leer: nichts passiert) */
-export function playEmote(c,name,dauer=2){if(!name||!EMOTES[name]||!c.emote)return;c.emote.name=name;c.emote.t=dauer;}
+export const isEmote=name=>typeof name==='string'&&Object.hasOwn(EMOTES,name)&&typeof EMOTES[name]==='function';
+export function playEmote(c,name,dauer=2){if(!isEmote(name)||!c.emote)return;c.emote.name=name;c.emote.t=dauer;}
 
 /* Pro Frame: Zustand weiterschalten und die Pose auf Arme und Kopf der Figur anwenden */
 const o=pose();
 export function updEmote(c,per,dt,clock){
   const e=c.emote;e.t-=dt;e.k+=((e.t>0?1:0)-e.k)*Math.min(1,dt*10);
-  if(e.t<=0&&e.k<.01){e.k=0;e.name=null;}
+  if((e.t<=0&&e.k<.01)||(e.name&&!isEmote(e.name))){e.k=0;e.name=null;}
   const k=e.name?e.k:0;
   o.arm[0][0]=o.arm[1][0]=GRUND;o.arm[0][1]=o.arm[1][1]=0;o.hx=o.hy=o.hz=o.hdy=0;
-  if(k>0)EMOTES[e.name](clock,o);
+  if(k>0&&isEmote(e.name))EMOTES[e.name](clock,o);
   per.arms.forEach((a,i)=>{a.rotation.x=GRUND+(o.arm[i][0]-GRUND)*k;a.rotation.z=o.arm[i][1]*k;});
   /* Handy (nur Raúl): in Ruhe zeigt der Bildschirm zum Fahrer; je höher der rechte Arm, desto mehr dreht es sich
      in Armrichtung und zeigt die Rückseite (Kamera-Block) nach hinten, also beim Jubel "Handy hochhalten" */

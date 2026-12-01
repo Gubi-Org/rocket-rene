@@ -61,7 +61,7 @@ for (const [name, c] of [['schema', code], ['migration', mig]]) {
   assert.match(f, /security definer\s+set search_path = public, pg_temp/, name);
   assert.match(f, /username_invalid/);
   assert.match(f, /username_taken/);
-  assert.match(f, /raw_user_meta_data -> 'privacy_ack'\) is distinct from 'true'::jsonb/, name + ': privacy_ack jsonb true');
+  assert.match(f, /meta -> 'privacy_ack'\) is distinct from 'true'::jsonb/, name + ': privacy_ack jsonb true');
   assert.match(f, /raise exception 'privacy_ack_missing'/);
   assert.ok(!/->>\s*'privacy_ack'/.test(f), name + ': kein Text-Vergleich');
   assert.match(c, /revoke execute on function public\.handle_new_user\(\) from public, anon, authenticated/, name);

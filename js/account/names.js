@@ -42,7 +42,8 @@ export function displayName(user){
 /* Fehler aus Supabase (oder Netz) in verständliches Deutsch. Gibt {code,text} zurück; text ist immer ein fester Text
    (nie die Originalmeldung), damit nichts Unerwartetes und kein Passwort angezeigt wird. */
 export const MSG={
-  taken:'Dieser Name ist schon vergeben. Bitte wähle einen anderen.',
+  taken:'Name vergeben',
+  invalid:'Das Konto konnte nicht angelegt werden. Bitte lade die Seite neu und versuch es noch einmal.',
   create:'Das Konto konnte nicht angelegt werden. Ist der Name schon vergeben? Hast du die Datenschutzhinweise bestätigt?',
   privacy:'Bitte bestätige zuerst die Datenschutzhinweise.',
   oldpw:'Altes Passwort stimmt nicht.',
@@ -65,6 +66,7 @@ export function translateError(err){
   const has=s=>msg.includes(s)||code.includes(s);
   let k='other';
   if(has('privacy_ack_missing'))k='privacy';
+  else if(has('email_mismatch')||has('metadata_invalid'))k='invalid';
   else if(has('username_taken')||has('user_already_exists')||has('already registered')||has('already been registered'))k='taken';
   else if(has('database error saving new user')||has('unexpected_failure')&&status===500&&has('database'))k='create';
   else if(has('same_password')||has('should be different'))k='same';
@@ -76,6 +78,6 @@ export function translateError(err){
   else if(err&&(err.name==='TimeoutError'||err.name==='AbortError'||err.name==='AuthRetryableFetchError'||err.name==='TypeError'||err.isNetwork||err.name==='AuthUnknownError'&&!status)||has('failed to fetch')||has('networkerror')||has('network request failed')||has('load failed')||has('timeout')||has('timed out')||has('fetch')||has('offline')||has('retryable')||status===0&&!code&&(has('network'))||status>=502&&status<=504)k='offline';
   return{code:k,text:MSG[k]};
 }
-/* Fehler, den die Oberfläche anzeigt: Error mit .code (taken|create|privacy|oldpw|delpw|same|reauth|confirm|login|weak|offline|rate|banned|name|other) und deutschem .message */
+/* Fehler, den die Oberfläche anzeigt: Error mit .code (taken|create|invalid|privacy|oldpw|delpw|same|reauth|confirm|login|weak|offline|rate|banned|name|other) und deutschem .message */
 export function accountError(code,text){const e=new Error(text||MSG[code]||MSG.other);e.name='AccountError';e.code=code;return e;}
 export function toAccountError(err){if(err&&err.name==='AccountError')return err;const t=translateError(err);return accountError(t.code,t.text);}

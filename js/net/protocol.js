@@ -81,10 +81,10 @@ const SPEC={
    'client' = Nachrichten, die der Host von Clients erhält; 'host' = Nachrichten, die Clients vom Host erhalten.
    Unbekannte Zusatzfelder werden verworfen (die Kopie enthält nur bekannte Felder; bei snap/end/event/lobby/start/welcome bleibt der Rest erhalten). */
 export function validate(msg,from){
-  const table=SPEC[from];
+  const table=typeof from==='string'&&Object.hasOwn(SPEC,from)?SPEC[from]:null;
   if(!table)return{ok:false,why:'Richtung'};
   if(!obj(msg)||typeof msg.type!=='string')return{ok:false,why:'Form'};
-  const sp=table[msg.type];
+  const sp=Object.hasOwn(table,msg.type)?table[msg.type]:null;
   if(!sp)return{ok:false,why:'Typ'};
   let len;
   try{len=JSON.stringify(msg).length;}catch(e){return{ok:false,why:'JSON'};}

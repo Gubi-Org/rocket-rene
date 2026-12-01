@@ -17,6 +17,7 @@
    Ereignisse (Tor, Demo, Boost-Pad, Sprung ...) kommen getrennt als 'event'-Nachrichten. */
 
 import * as PHYS from '../physics.js';
+import {isEmote} from '../emotes.js';
 
 const STATES=['menu','countdown','play','goal','end','paused'];
 const rd=(v,d)=>{const f=10**d;const r=Math.round(v*f)/f;return r===0?0:r;};
@@ -116,7 +117,7 @@ export function decodeSnapshot(d){
     const f=a[12];
     const c={key:a[0],pos:[a[1],a[2],a[3]],q:normQ([a[4],a[5],a[6],a[7]]),vel:[a[8],a[9],a[10]],boost:a[11],
       onSurf:!!(f&F_SURF),boosting:!!(f&F_BOOST),dead:!!(f&F_DEAD),sup:!!(f&F_SUP),steer:a[13]/100,goals:a[14],touches:a[15],demos:a[16],emote:null};
-    if(typeof a[17]==='string'&&a[17].length<=32&&isNum(a[18]))c.emote={name:a[17],t:a[18]};
+    if(typeof a[17]==='string'&&isEmote(a[17])&&isNum(a[18]))c.emote={name:a[17],t:a[18]};
     cars.push(c);
   }
   const n=d.p[0],hex=String(d.p[1]);

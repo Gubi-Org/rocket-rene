@@ -31,11 +31,15 @@ begin
 end;
 $$;
 
--- Legt beim Registrieren Profil, Fortschritt und Statistik an.
--- Der Name kommt aus den Metadaten der Registrierung (options.data.username).
--- Die Zustimmung zu den Datenschutzhinweisen muss als JSON-Boolean true in
--- options.data.privacy_ack stehen (der String "true" zaehlt nicht). Sie bleibt
--- samt privacy_ack_version und privacy_ack_at in raw_user_meta_data gespeichert.
+-- Neue Spalten fuer die Zustimmung (vom Trigger gesetzt, Clients duerfen nur lesen).
+alter table public.profiles add column if not exists privacy_ack_at timestamptz;
+alter table public.profiles add column if not exists privacy_ack_version integer;
+
+-- Legt beim Registrieren Profil, Fortschritt und Statistik an und prueft serverseitig,
+-- dass die Registrierung zum Spiel passt: Pseudo-E-Mail = Name + Domain, nur bekannte
+-- Metadaten-Schluessel (klein, typgeprueft), Zustimmung als JSON-Boolean true
+-- (der String "true" zaehlt nicht). privacy_ack_at und -version landen in profiles;
+-- den Zeitpunkt setzt die Datenbank (now()), nie der Client.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -43,25 +47,61 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+  meta  jsonb;
   uname text;
+  ver   integer;
 begin
-  uname := new.raw_user_meta_data ->> 'username';
+  meta := coalesce(new.raw_user_meta_data, '{}'::jsonb);
 
-  if uname is null
-     or char_length(uname) not between 3 and 16
+  -- Metadaten begrenzen: Objekt, klein, nur bekannte Schluessel.
+  -- sub, email, email_verified, phone_verified legt Supabase Auth (GoTrue) bei
+  -- E-Mail-Registrierungen selbst in raw_user_meta_data ab; sie sind erlaubt.
+  if jsonb_typeof(meta) <> 'object'
+     or pg_column_size(meta) > 1024
+     or exists (
+       select 1 from jsonb_object_keys(meta) as k
+        where k <> all (array['username', 'privacy_ack', 'privacy_ack_version',
+                              'sub', 'email', 'email_verified', 'phone_verified'])
+     ) then
+    raise exception 'metadata_invalid';
+  end if;
+
+  if jsonb_typeof(meta -> 'username') is distinct from 'string' then
+    raise exception 'username_invalid';
+  end if;
+  uname := meta ->> 'username';
+
+  if char_length(uname) not between 3 and 16
      or uname !~ '^[A-Za-z0-9_-]+$' then
     raise exception 'username_invalid';
   end if;
 
-  if (new.raw_user_meta_data -> 'privacy_ack') is distinct from 'true'::jsonb then
+  -- Pseudo-E-Mail muss genau zum Namen passen (Name in Kleinbuchstaben).
+  if new.email is distinct from lower(uname) || '@spieler.rocketrene.gubicraft.de' then
+    raise exception 'email_mismatch';
+  end if;
+
+  if (meta -> 'privacy_ack') is distinct from 'true'::jsonb then
     raise exception 'privacy_ack_missing';
+  end if;
+
+  -- Version der Datenschutzhinweise: Ganzzahl 1..1000
+  if jsonb_typeof(meta -> 'privacy_ack_version') is distinct from 'number'
+     or (meta ->> 'privacy_ack_version') !~ '^[0-9]{1,4}$' then
+    raise exception 'metadata_invalid';
+  end if;
+  ver := (meta ->> 'privacy_ack_version')::integer;
+  if ver not between 1 and 1000 then
+    raise exception 'metadata_invalid';
   end if;
 
   if exists (select 1 from public.profiles p where lower(p.username) = lower(uname)) then
     raise exception 'username_taken';
   end if;
 
-  insert into public.profiles (id, username) values (new.id, uname);
+  -- Zeitpunkt der Zustimmung setzt die Datenbank, nicht der Client.
+  insert into public.profiles (id, username, privacy_ack_at, privacy_ack_version)
+    values (new.id, uname, now(), ver);
   insert into public.progress (user_id) values (new.id);
   insert into public.stats (user_id) values (new.id);
   return new;

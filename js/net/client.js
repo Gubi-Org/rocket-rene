@@ -16,7 +16,7 @@ import {cars as CARS} from '../car.js';
 import {ball as BALL} from '../ball.js';
 import {pads as PADS} from '../pads.js';
 import {emit as EMIT} from '../events.js';
-import {playEmote} from '../emotes.js';
+import {playEmote,isEmote} from '../emotes.js';
 import * as THREE from '../../vendor/three/three.module.js';
 import {V} from '../util.js';
 import {NET} from '../config/net.js';
@@ -82,7 +82,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
         if(helloTimer)clearTimeout(helloTimer);
         readyRes(source);notify();break;
       case 'reject':
-        fail(userError(m.reason,MSG[m.reason]||m.msg||MSG.invalid));break;
+        fail(userError(m.reason,(typeof m.reason==='string'&&Object.hasOwn(MSG,m.reason)?MSG[m.reason]:null)||m.msg||MSG.invalid));break;
       case 'lobby':
         lobby=m.state;notify();
         if(over&&lobby&&lobby.phase==='lobby'){over=false;if(ui.showLobby)ui.showLobby();}
@@ -101,7 +101,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
       case 'pong':if(isNum(m.t)){rtt=Math.max(0,(now()-m.t)*1000);notify();}break;
       case 'hoststate':hostHidden=!!m.hidden;notify();break;
       case 'end':onEnd(m);break;
-      case 'bye':end(MSG[m.reason]||MSG.hostLeft);break;
+      case 'bye':end((typeof m.reason==='string'&&Object.hasOwn(MSG,m.reason)?MSG[m.reason]:null)||MSG.hostLeft);break;
     }
   }
 

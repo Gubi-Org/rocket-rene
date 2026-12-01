@@ -3,3 +3,4 @@
    STATS_HOST: nur auf genau dieser Domain wird gezählt, nicht auf localhost, Vorschauen oder Tailscale. */
 export const GOATCOUNTER_CODE='rocketrene';
 export const STATS_HOST='rocketrene.gubicraft.de';
+/* Das Zählskript liegt selbst gehostet unter vendor/goatcounter/count.js (nichts wird von Fremdservern nachgeladen); gesendet wird nur an die Zähler-Adresse. */

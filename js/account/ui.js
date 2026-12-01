@@ -19,8 +19,8 @@ const STATUS={
 };
 const setMsg=(t,k)=>{const e=$('#acMsg');if(!e)return;e.textContent=t||'';e.className='xmsg '+(k||'');};
 
-/* Weitere Angaben, die bei der Registrierung als Metadaten mitgehen (Teil 3 ergänzt hier die Datenschutz-Bestätigung) */
-export function registerExtras(){return {privacy_ack:true,privacy_ack_version:PRIVACY_VERSION,privacy_ack_at:new Date().toISOString()};}
+/* Weitere Angaben, die bei der Registrierung als Metadaten mitgehen (Datenschutz-Bestätigung; den Zeitpunkt setzt die Datenbank) */
+export function registerExtras(){return {privacy_ack:true,privacy_ack_version:PRIVACY_VERSION};}
 const acked=()=>{const c=$('#acAck');return !!c&&c.checked;};
 /* Registrieren-Knopf gesperrt, solange der Haken fehlt (Anmelden nie) */
 function updGo(){const go=$('#acGo');if(go&&!busy)go.disabled=registerBlocked(mode,acked());}

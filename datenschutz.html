@@ -54,7 +54,8 @@ th{color:var(--dim);font-weight:800;font-size:13px;text-transform:uppercase;lett
 <tr><td>Passwort</td><td>Nur als nicht lesbarer Hash. Passwörter werden nie im Klartext gespeichert und sind für den Betreiber nicht lesbar.</td></tr>
 <tr><td>Fortschritt</td><td>Auswahl (Auto, Fahrer) und Einstellungen</td></tr>
 <tr><td>Statistik</td><td>Spiele, Siege, Tore, Spielzeit</td></tr>
-<tr><td>Zeitpunkte</td><td>Registrierung, Zustimmung zu diesen Datenschutzhinweisen, letzte Anmeldung</td></tr>
+<tr><td>Zeitpunkte</td><td>Registrierung, letzte Anmeldung</td></tr>
+<tr><td>Zustimmung</td><td>Zeitpunkt (vom Server gesetzt) und Version dieser Datenschutzhinweise, der du bei der Registrierung zugestimmt hast</td></tr>
 </tbody>
 </table>
 <p>Es gibt keine echte E-Mail-Adresse. Intern bildet das Spiel aus deinem Namen eine technische Adresse (<code>@spieler.rocketrene.gubicraft.de</code>). An sie wird nichts verschickt. Nimm deshalb auch in deinem Spielernamen bitte keine persönlichen Angaben wie deinen echten Namen.</p>
@@ -68,7 +69,8 @@ th{color:var(--dim);font-weight:800;font-size:13px;text-transform:uppercase;lett
 <tbody>
 <tr><td><strong>Supabase</strong></td><td>Datenbank und Anmeldung. Serverstandort laut Region im Supabase-Projekt: <mark>[REGION EINTRAGEN]</mark></td></tr>
 <tr><td><strong>GitHub Pages</strong></td><td>Hosting der Seite. Dort fallen technische Zugriffsdaten wie IP-Adressen an.</td></tr>
-<tr><td><strong>GoatCounter</strong></td><td>Besucherzählung ohne Cookies und ohne personenbezogene Daten</td></tr>
+<tr><td><strong>GoatCounter</strong></td><td>Besucherzählung ohne Cookies und ohne personenbezogene Daten. Das Zählskript wird als Datei von dieser Seite selbst geladen (nicht von GoatCounter); die Zählung selbst geht an GoatCounter.</td></tr>
+<tr><td><strong>STUN-Server (Google, Cloudflare, Twilio)</strong></td><td>Nur im Online-Modus: Der Browser fragt dort seine öffentliche Adresse im Internet ab (stun.l.google.com, stun1.l.google.com, stun2.l.google.com von Google; stun.cloudflare.com von Cloudflare; global.stun.twilio.com von Twilio). Deine IP-Adresse geht dabei an diese Server.</td></tr>
 <tr><td><strong>PeerJS</strong></td><td>Nur im Online-Modus: Verbindungsaufbau über den öffentlichen PeerJS-Server (0.peerjs.com) und, wenn nötig, die TURN-Server von PeerJS. Deine IP-Adresse geht dabei an diese Server und an deine Mitspieler.</td></tr>
 </tbody>
 </table>

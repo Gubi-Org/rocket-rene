@@ -104,7 +104,7 @@ const NOW=1_800_000_000_000;
 }
 
 /* ---- Auth mit Attrappe (kein Netz) ---- */
-const ACK={privacy_ack:true,privacy_ack_version:1,privacy_ack_at:'2026-01-01T00:00:00.000Z'};
+const ACK={privacy_ack:true,privacy_ack_version:1};
 const mkClient=({fail}={})=>{
   const log=[];const rows={progress:null};
   const user={id:'u1',email:'ben@'+PSEUDO_MAIL_DOMAIN,user_metadata:{username:'Ben'}};
@@ -339,15 +339,15 @@ const updates=s=>s.c.log.filter(l=>l[0]==='update').length;
   await assert.rejects(()=>s.acc.register('Ben','12345678'),e=>e.code==='privacy');
   assert.equal(s.loads(),0);assert.equal(s.c.log.length,0);assert.equal(s.acc.state().status,'local');
   /* mit Haken: genau diese Metadaten */
-  const extra={privacy_ack:true,privacy_ack_version:PRIVACY_VERSION,privacy_ack_at:new Date().toISOString()};
+  const extra={privacy_ack:true,privacy_ack_version:PRIVACY_VERSION};
   await auth.signUp('Ben','12345678',extra);
   const opt=c.log.find(l=>l[0]==='signUp')[2];
-  assert.deepEqual(Object.keys(opt.data).sort(),['privacy_ack','privacy_ack_at','privacy_ack_version','username']);
+  assert.deepEqual(Object.keys(opt.data).sort(),['privacy_ack','privacy_ack_version','username']);
   assert.equal(opt.data.privacy_ack,true);assert.equal(opt.data.privacy_ack_version,1);assert.equal(opt.data.username,'Ben');
-  assert.ok(!isNaN(Date.parse(opt.data.privacy_ack_at)));
+  assert.ok(!('privacy_ack_at' in opt.data),'Zeitpunkt setzt die Datenbank');
   /* die Oberfläche liefert dieselben Felder (Quelltext-Prüfung, ui.js braucht den DOM) */
   const ui=readFileSync(new URL('../js/account/ui.js',import.meta.url),'utf8');
-  assert.ok(/privacy_ack:true,privacy_ack_version:PRIVACY_VERSION,privacy_ack_at:new Date\(\)\.toISOString\(\)/.test(ui));
+  assert.ok(/privacy_ack:true,privacy_ack_version:PRIVACY_VERSION\}/.test(ui)&&!/privacy_ack_at/.test(ui.replace(/\/\*[\s\S]*?\*\//g,'')));
   assert.ok(/registerBlocked\(mode,ack/.test(ui)&&/go\.disabled=registerBlocked/.test(ui),'Knopf wird über registerBlocked gesperrt');
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.ok(/id="acAck" type="checkbox"/.test(html)&&/href="datenschutz\.html" target="_blank" rel="noopener"/.test(html));

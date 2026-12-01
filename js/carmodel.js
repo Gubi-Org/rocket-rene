@@ -415,7 +415,7 @@ function hitboxLines(){const h=new THREE.LineSegments(new THREE.EdgesGeometry(ne
 export function buildModel(skin,driverId,orange=false){
   const root=new THREE.Group(),body=new THREE.Group(),shell=new THREE.Group();root.add(body);body.add(shell);
   /* Team Orange: das René-Mobil (und Bots) in orangem Lack, jeder andere Skin bleibt, nur die Boost-Flamme wird orange */
-  const r=orange&&skin==='standard'?BUILD.standard(shell,0xff7a12,0xffffff,'99'):(BUILD[skin]||BUILD.standard)(shell);
+  const r=orange&&skin==='standard'?BUILD.standard(shell,0xff7a12,0xffffff,'99'):(typeof skin==='string'&&Object.hasOwn(BUILD,skin)&&typeof BUILD[skin]==='function'?BUILD[skin]:BUILD.standard)(shell);
   if(orange&&skin!=='standard')r.flameCol=0xff8a1a;
   /* 1) Länge bestimmt den Maßstab, 2) Räderspur zieht die Breite nach */
   let bb=fitBox(shell),sz=new THREE.Vector3();bb.getSize(sz);

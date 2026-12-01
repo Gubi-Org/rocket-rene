@@ -135,7 +135,7 @@ export function createRoom({hostProfile={},cfg}={}){
     setConfig(partial){
       if(phase==='game')return{ok:false,events:[]};
       const c=partial||{};
-      if(c.mode!=null&&PER_TEAM[c.mode])config.mode=c.mode;
+      if(c.mode!=null&&typeof c.mode==='string'&&Object.hasOwn(PER_TEAM,c.mode)&&PER_TEAM[c.mode])config.mode=c.mode;
       if(c.matchLen!=null&&Number.isFinite(+c.matchLen))config.matchLen=Math.max(30,Math.min(900,Math.round(+c.matchLen)));
       if(c.diff!=null&&DIFFS.includes(c.diff))config.diff=c.diff;
       if(Array.isArray(c.fill))config.fill=[!!c.fill[0],!!c.fill[1]];

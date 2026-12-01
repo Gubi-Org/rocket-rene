@@ -163,9 +163,11 @@ export function createAuth({load=defaultLoad,timeout=TIMEOUT_MS,storage}={}){
     async saveProgress(data,stats){
       return guard(async()=>{
         const c=await getClient();if(!user)throw accountError('login');
-        const at=new Date().toISOString();
-        unwrap(await withTimeout(c.from('progress').update({data,updated_at:at}).eq('user_id',user.id),timeout));
-        unwrap(await withTimeout(c.from('stats').update({...stats,updated_at:at}).eq('user_id',user.id),timeout));
+        /* Nur die Spalten schreiben, die die Datenbank per GRANT erlaubt; updated_at setzt der Trigger set_updated_at */
+        const st=stats||{};
+        const row={games:st.games,wins:st.wins,goals:st.goals,seconds_played:st.seconds_played};
+        unwrap(await withTimeout(c.from('progress').update({data}).eq('user_id',user.id),timeout));
+        unwrap(await withTimeout(c.from('stats').update(row).eq('user_id',user.id),timeout));
       });
     },
     MSG

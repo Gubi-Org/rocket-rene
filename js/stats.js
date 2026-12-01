@@ -1,7 +1,8 @@
-/* Besucherzähler: lädt GoatCounter nur auf der echten Domain (STATS_HOST) und meldet ein paar feste Ereignisse.
+/* Besucherzähler: lädt das selbst gehostete GoatCounter-Skript (vendor/goatcounter/count.js) nur auf der echten Domain (STATS_HOST) und meldet ein paar feste Ereignisse.
    Ohne Skript (Werbeblocker, Schulnetz, anderer Host) passiert nichts, das Spiel läuft normal weiter.
    Es werden nie Namen, Raumcodes, Peer-IDs oder andere Daten gesendet, nur die festen Ereignisnamen unten. */
 import {GOATCOUNTER_CODE,STATS_HOST} from './config/stats.js';
+import {GAME_VERSION} from './config/version.js';
 
 export const EVT={
   OFFLINE:'spielstart-offline',
@@ -20,7 +21,8 @@ export function initStats(){
     const s=document.createElement('script');
     s.async=true;
     s.dataset.goatcounter='https://'+GOATCOUNTER_CODE+'.goatcounter.com/count';
-    s.src='https://gc.zgo.at/count.js';
+    s.src='vendor/goatcounter/count.js?v='+GAME_VERSION; /* selbst gehostet (ISC), relativ zur Seite */
+    s.onerror=()=>{}; /* blockiert (Werbeblocker, Schulnetz): Spiel läuft normal weiter */
     document.body.appendChild(s);
   }catch(e){}
 }
