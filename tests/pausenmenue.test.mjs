@@ -51,5 +51,6 @@ assert.equal((ui.match(/export function openExport\(/g)||[]).length,1);
 assert.match(ui,/on\('#pSave',openExport\)/,'Pausenmenü');
 assert.match(lobby,/onExport:openExport/,'Garage');
 assert.equal((html.match(/id="xport"/g)||[]).length,1,'ein Dialog');
-assert.match(html,/id="pSave"/);assert.match(html,/id="gaProg"/);
+assert.match(lobby,/data-act="spielstand".{0,40}openExport\(\)/,'Hauptmenü');
+assert.match(html,/id="pSave"/);assert.match(html,/id="tSave"/);assert.match(html,/id="gaProg"/);
 console.log('pausenmenue ok');

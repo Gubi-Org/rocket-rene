@@ -19,7 +19,9 @@ https://rocketrene.gubicraft.de/ (auch: https://gubi-org.github.io/rocket-rene/)
 | Air Roll links / rechts | `Q` `E` | `LB` `RB` |
 | Ball-Cam an/aus | Leertaste | `Y` |
 | FPS-Anzeige an/aus | `F3` | – |
-| Quick Chat · Pause · Ton | `1`-`4` · `Esc` · `M` | `Start` |
+| Quick Chat · Pausenmenü · Ton | `1`-`4` · `Esc` oder `P` · `M` | `Start` |
+
+**Pausenmenü** (`Esc`, `P`, `Start` oder der Knopf oben rechts auf Touch): Weiter, Einstellungen (dieselben wie im Hauptmenü, Änderungen gelten sofort), Spielstand sichern oder laden, Spiel verlassen (mit Rückfrage). Offline hält das Spiel an. Online läuft es weiter, dein Auto steht dabei still. Der Spielstand ist auch im Hauptmenü unter „Spielstand“ erreichbar.
 
 **Touch (iPad):** Mit dem linken Daumen irgendwo links auflegen und ziehen. Nach oben, links oder rechts gibt Gas und lenkt, nach unten fährt René rückwärts. Ein Tipp springt, zweimal tippen ist Doppelsprung. Boost gedrückt halten, Drift halten. Am besten das iPad quer halten.
 

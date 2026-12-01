@@ -99,9 +99,10 @@ function init(){
   hooks.refresh=()=>{if(nav.current()==='garage')renderGarage();pushProfile();};
   stageOnEnter(()=>{if(!$('#menu').classList.contains('hidden'))attach();});
   const m=$('#menu');
-  /* Kacheln (data-go) und Zurück-Knöpfe (data-back) */
+  /* Kacheln (data-go, data-act) und Zurück-Knöpfe (data-back) */
   m.addEventListener('click',e=>{
     if(e.target.closest('[data-act="freeplay"]')){if(G.net){toast('Erst den Raum verlassen');return;}sfx.pad();startFreeplay();return;}
+    if(e.target.closest('[data-act="spielstand"]')){sfx.pad();openExport();return;}
     const g=e.target.closest('[data-go]');if(g){goPage(g.dataset.go);return;}
     if(e.target.closest('[data-back]'))goBack();
   });
