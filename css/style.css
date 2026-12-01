@@ -462,6 +462,8 @@ body.touch #fpsMeter{right:max(74px,calc(env(safe-area-inset-right) + 70px))}
 
 /* Konto-Dialog (aus Hauptmenü und Pausenmenü) */
 #account{z-index:30;touch-action:manipulation}
+/* Dialog über dem Pausenmenü offen: Inhalt des Pausenmenüs so lange ausblenden (Abdunklung bleibt), sonst scheint es durch */
+body:has(:is(#xport,#account,#notice):not(.hidden)) #pause>*{visibility:hidden}
 .acPanel{display:flex;flex-direction:column;gap:12px}
 .acPanel h2{margin:0}
 .acPanel .sub,.acPanel .xnote,.acPanel .xmsg{margin:0}
