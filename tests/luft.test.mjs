@@ -36,7 +36,8 @@ function fallen(rollWinkel){
   const c=frisch();c.onSurf=false;c.pos.set(0,u(300),0);c.q.setFromAxisAngle(V(0,0,1),rollWinkel);c.autoUpright=false;c.canFlip=false;c.stickCd=0;c.vel.set(u(200),0,0);
   run(c,2);return c;
 }
-for(const [name,w] of [['Dach',Math.PI],['Seite',Math.PI/2],['Dach schräg',2.6]]){
+/* Seite: liegt der Schwerpunkt ausserhalb der Auflagefläche (RL), kippt das Auto von selbst auf die Räder (tests/kante.test.mjs); hier nur Dach und Dach schräg */
+for(const [name,w] of [['Dach',Math.PI],['Dach schräg',2.6]]){
   const c=fallen(w);
   assert.ok(!c.onSurf,`${name}: Landung auf dem Dach/der Seite klebt nicht an der Fläche`);assert.ok(c.contact>0,`${name}: Kontakt gemeldet`);
   assert.ok(upOf(c).y<.5,`${name}: Auto liegt noch nicht auf den Rädern`);

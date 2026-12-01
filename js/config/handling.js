@@ -79,15 +79,17 @@ export const H={
   /* Drehmoment Pitch/Yaw/Roll 130/95/400, Dämpfung 30/20/50, Skalierung 0,0958738 (-> 12,46 / 9,11 / 38,34 rad/s²), Höchst-Winkeltempo 5,5 rad/s */
   AIR_TORQUE:RL.AIR_TORQUE,AIR_DAMPING:RL.AIR_DAMPING,AIR_SCALE:RL.AIR_TORQUE_SCALE,MAX_ANG:RL.CAR_MAX_ANG_SPEED,
 
-  /* ---- Dach/Seite/Körperkontakt (EIGENE Näherung: RocketSim hat echte Starrkörper-Reibung und Federung, wir haben einen Punkt) ---- */
-  /* Berührt die Hitbox die Arena ohne Räder, bremst die Reibung die Drehung: Winkeltempo klingt mit exp(-8/s) ab; Luftsteuerung/Flip-Moment wirken nur zu 25 % (Rollen auf dem Dach geht,
-     endloses Drehen nicht: Dauertempo ≈ 0,3 rad/s bei Gier, ≈ 1,2 rad/s bei Roll). Aufprall der Karosserie ohne Rückprall (RS CARWORLD 0,3, bei uns 0: RS dämpft über Federung und Rad-Reibung) */
-  CONTACT_ANG_DAMP:8,CONTACT_AIR_SCALE:.25,BODY_E:0,
-  /* Landung zählt auch bei bis zu ~70° Schräglage (Auto-Oben · Fläche >= 0,35), wenn das Auto ohne Rad-Strahlen bis dahin gekippt ist */
-  LAND_TILT:.35,
-  /* Automatisch aufrichten (Einstellung autoUpright): liegt das Auto UPRIGHT_WAIT s mit Körperkontakt, ohne Radkontakt und langsamer als UPRIGHT_SPEED an der Fläche,
-     dreht es sich in UPRIGHT_TIME s an die Flächen-Normale (wie vor 0.7.0 die Landung) */
-  UPRIGHT_WAIT:1,UPRIGHT_TIME:.3,UPRIGHT_SPEED:500*UU,
+  /* ---- Dach/Seite/Körperkontakt ---- */
+  /* Hitbox gegen Arena ist ein Starrkörper-Kontakt (physics.js worldContact): Reibung CARWORLD_FRICTION 0,3, Trägheit der Box, keine Winkeldämpfung, Luftsteuerung voll.
+     Aufprall der Karosserie ohne Rückprall (RS CARWORLD 0,3, bei uns 0: RS dämpft über Federung und Rad-Reibung) · EIGENE Näherung */
+  BODY_E:0,
+  /* AutoRoll (RS CAR_AUTOROLL_FORCE/TORQUE): mit Gas und 1-3 Radstrahlen oder Körperkontakt Kraft in die Fläche (100 uu/s²) und Drehung zu den Rädern (80 rad/s²) */
+  AUTOROLL_FORCE:RL.CAR_AUTOROLL_FORCE*UU,AUTOROLL_TORQUE:RL.CAR_AUTOROLL_TORQUE,
+  /* Landung zählt auch bei Schräglage (Auto-Oben · Fläche >= LAND_TILT) ohne 3 Radstrahlen: sonst kippt der Starrkörper selbst auf die Räder */
+  LAND_TILT:.5,
+  /* Automatisch aufrichten (Einstellung autoUpright): liegt das Auto UPRIGHT_WAIT s mit Körperkontakt, ohne Radkontakt und ruhig (|Winkeltempo| < UPRIGHT_ANG rad/s) an der Fläche,
+     dreht es sich in UPRIGHT_TIME s an die Flächen-Normale (Hilfe fürs Dach: dort bleibt das Auto sonst liegen) */
+  UPRIGHT_WAIT:1,UPRIGHT_TIME:.3,UPRIGHT_ANG:1,
 
   /* ---- Rempler und Demo ---- */
   BUMP_COOLDOWN:RL.BUMP_COOLDOWN,BUMP_FRONT:RL.BUMP_MIN_FORWARD_DIST*UU,

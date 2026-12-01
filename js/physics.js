@@ -24,10 +24,13 @@ function land(c,n){c.onSurf=true;c.n.copy(n);alignTo(c,n);c.hasFlipped=false;c.f
   c.pos.addScaledVector(n,CARH-sdf(c.pos.x,c.pos.y,c.pos.z));const vn=c.vel.dot(n);if(vn<0)c.vel.addScaledVector(n,-vn);}
 /* Wie weit der Ursprung mindestens von einer Fläche mit der Normalen n entfernt sein muss, damit weder Hitbox noch Räder sie schneiden
    (Stützfunktion von Box und Radkugeln in Richtung zur Fläche; ein flach stehendes Auto ergibt genau CARH) */
+/* Bullet rundet jede Box mit einem Rand von 0,04 BT = 2 uu (RS btBoxShape-Standard): die ebene Auflagefläche ist an jedem Rand 2 uu kleiner, Kanten sind gerundet */
+const BOX_MARGIN=2*UU;
+const WHEEL_MIN_UP=.1; // Auto-Oben · Fläche, ab dem die Räder als Auflagepunkte zählen (wie wheelsDown)
 function reach(c,n){
   const d=aW.copy(n).negate().applyQuaternion(tq2.copy(c.q).invert());
-  let s=CAR_HB.offU*d.y+CAR_HB.offF*d.z+CAR_HB.W/2*Math.abs(d.x)+CAR_HB.H/2*Math.abs(d.y)+CAR_HB.L/2*Math.abs(d.z);
-  for(const w of CAR_WHEELS)s=Math.max(s,w.s*d.x+w.y*d.y+w.f*d.z+w.r);
+  let s=CAR_HB.offU*d.y+CAR_HB.offF*d.z+(CAR_HB.W/2-BOX_MARGIN)*Math.abs(d.x)+(CAR_HB.H/2-BOX_MARGIN)*Math.abs(d.y)+(CAR_HB.L/2-BOX_MARGIN)*Math.abs(d.z)+BOX_MARGIN; // Box mit Rundung (Bullet-Rand)
+  if(d.y<=-WHEEL_MIN_UP)for(const w of CAR_WHEELS)s=Math.max(s,w.s*d.x+w.y*d.y+w.f*d.z+w.r); // Räder stützen nur, wenn das Auto nicht auf der Seite/dem Dach liegt (RL: Räder sind nur Strahlen, keine Körper)
   return s;
 }
 /* Luftsteuerung und Flip-Drehmoment (RS Car.cpp _UpdateAirTorque). Lokale Achsen: x = Nick (+ = Nase runter), y = Gier (+ = nach links), z = Roll (+ = nach rechts rollen).
@@ -36,7 +39,6 @@ function reach(c,n){
    Pitch-Eingabe ist bis 0,95 s nach dem Flip gesperrt. */
 function airTorque(c,dt){
   if(c.uprightP>0)return uprightStep(c,dt);
-  if(c.contact>0&&c.autoFlipT<=0)c.ang.multiplyScalar(Math.exp(-H.CONTACT_ANG_DAMP*dt)); // auch in der Restzeit nach dem Kontakt (Kippen hüpft kurz vom Boden)
   if(c.autoFlipT>0){ // Auto-Flip (RS _UpdateAutoFlip): Winkeltempo wächst um 50 rad/s² um die Längsachse (dann auf 5,5 rad/s begrenzt), Luftsteuerung aus
     fwd(c,aF);c.ang.addScaledVector(aF,CAR_AUTOFLIP_TORQUE*c.autoFlipS*dt);const m=c.ang.length();if(m>H.MAX_ANG)c.ang.multiplyScalar(H.MAX_ANG/m);
     c.autoFlipT=Math.max(0,c.autoFlipT-dt);
@@ -69,8 +71,7 @@ function airControl(c,dt){
     const S=H.AIR_SCALE,T=H.AIR_TORQUE,D=H.AIR_DAMPING,m1=x=>1-Math.min(1,Math.abs(x));
     ax+=S*(T[0]*pi-D[0]*m1(pi)*aW.x);ay+=S*(T[1]*yi-D[1]*m1(yi)*aW.y);az+=S*(T[2]*ri-D[2]*aW.z);
   }
-  const k=c.contact>0?H.CONTACT_AIR_SCALE:1; // Körperkontakt (Dach/Seite): Reibung lässt nur einen Teil des Moments wirken
-  aW.x+=ax*dt*k;aW.y+=ay*dt*k;aW.z+=az*dt*k;
+  aW.x+=ax*dt;aW.y+=ay*dt;aW.z+=az*dt; // Luftsteuerung wirkt voll, solange keine 3 Räder Kontakt haben (RS _UpdateAirTorque), auch bei Körperkontakt
   const m=aW.length();if(m>H.MAX_ANG)aW.multiplyScalar(H.MAX_ANG/m);
   c.ang.copy(aW).applyQuaternion(c.q);
 }
@@ -184,9 +185,11 @@ export function updateCar(c,dt){
     if(s2<rc){c.pos.addScaledVector(tN,rc-s2);
       /* Landung nur auf den Rädern (RS isOnGround = mindestens 3 Radstrahlen treffen; bis 60° Schräglage kippen die Räder in RL ohnehin auf den Boden, daher gilt das auch); sonst liegt das Auto an der Fläche (Dach/Seite) und kann sich per Sprung aufrichten */
       if(c.stickCd<=0&&c.vel.dot(tN)<=.5&&(upOf(c,aU).dot(tN)>=H.LAND_TILT||wheelsDown(c,tN,rc)>=3)){land(c,tN);return;}
-      touch=true;worldContact(c,tN,dt);}}
-  /* Aufrichten: nur bei Körperkontakt ohne Radkontakt, langsam, ohne Sprung-Flip; Kontaktverlust setzt den Zähler zurück */
-  if(touch||c.contact>0){if(wantUpright(c)&&!c.autoFlipT&&c.vel.length()<H.UPRIGHT_SPEED){c.uprightT+=dt;if(c.uprightT>=H.UPRIGHT_WAIT&&!(c.uprightP>0))c.uprightP=H.UPRIGHT_TIME;}}  // Kontakt flackert beim Kippen: die Restzeit zählt mit
+      touch=true;worldContact(c,tN,dt);}
+    /* AutoRoll (RS _UpdateAutoRoll): mit Gas und 1-3 Radstrahlen oder Körperkontakt drückt es das Auto zur Fläche und dreht es mit den Rädern nach unten */
+    if(hasGas&&(touch||(c.stickCd<=0&&wheelsDown(c,tN,s2)>0)))autoRoll(c,tN,dt);}
+  /* Aufrichten: nur bei Körperkontakt ohne Radkontakt, ruhig liegend (|ang| < UPRIGHT_ANG, sonst kippt das Auto noch von selbst), ohne Sprung-Flip; Kontaktverlust setzt den Zähler zurück */
+  if(touch||c.contact>0){if(wantUpright(c)&&!c.autoFlipT&&c.ang.length()<H.UPRIGHT_ANG){c.uprightT+=dt;if(c.uprightT>=H.UPRIGHT_WAIT&&!(c.uprightP>0))c.uprightP=H.UPRIGHT_TIME;}else if(!(c.uprightP>0))c.uprightT=0;}  // Kontakt flackert beim Kippen: die Restzeit zählt mit
   else if(!(c.uprightP>0))c.uprightT=0;
   c.contact=touch?CONTACT_HOLD:Math.max(0,c.contact-dt); // Restzeit: Berührung flackert, wenn das Auto sich dreht; RS nimmt ebenfalls den Kontakt des Vorticks
 }
@@ -198,21 +201,59 @@ function wheelsDown(c,n,s){
   let k=0;for(const w of CAR_RAYS){const h=s+w.f*wF.dot(n)+w.s*wX.dot(n)+w.y*dn;if(h/dn<=w.len)k++;}
   return k;
 }
-/* Kontakt der Hitbox mit der Arena ohne Räder: Stoß (Restitution 0,3 über der Ruheschwelle) und Coulomb-Reibung 0,3 (RS CARWORLD_*). Ohne Eingabe kippt das Auto auf die nächste Seite
-   (Näherung für die Schwerkraft am Schwerpunkt, die der Punkt-Körper nicht kennt) und die Drehung klingt ab */
+/* Starrkörper-Kontakt der Hitbox mit der Arena (Sequential Impulses, Masse 1; RS: Bullet-Starrkörper, Schwerpunkt = Ursprung, Hitbox-Box um offU nach oben versetzt, daher
+   liegt die Auflagefläche von Seite/Nase/Heck NICHT unter dem Schwerpunkt und das Auto kippt von selbst über die Kante auf die Räder; auf dem Dach liegt es stabil).
+   Kontaktpunkte: die 8 Box-Ecken und (bei nicht seitlicher/umgedrehter Lage) die 4 Rad-Unterpunkte, soweit sie höchstens CONTACT_TOL über dem tiefsten liegen. Das Herausschieben
+   (reach) hat den tiefsten Punkt schon auf die Fläche gesetzt. Trägheit: Box (L,W,H) um die Boxmitte je Masse (RS btBoxShape::calculateLocalInertia), keine Winkeldämpfung.
+   Normalimpuls mit akkumuliertem Clamping, Reibung CARWORLD_FRICTION (Coulomb-Kreis), Restitution H.BODY_E nur über BALL_REST_SPD. */
+const IX=(CAR_HB.L*CAR_HB.L+CAR_HB.H*CAR_HB.H)/12,IY=(CAR_HB.L*CAR_HB.L+CAR_HB.W*CAR_HB.W)/12,IZ=(CAR_HB.W*CAR_HB.W+CAR_HB.H*CAR_HB.H)/12;
+const CONTACT_TOL=1.5*UU,SOLVE_ITERS=8;
+const kP=Array.from({length:12},()=>({r:V(),h:0,kn:1,jn:0,jt:V(),bias:0}));
+const kX=V(),kY=V(),kZ=V(),kB=V(),kA=V(),kB2=V(),kC=V(),kD=V(),kT=V(),kW=V();
+const kInv=tq2.clone();
+/* out = I⁻¹ · v in Weltkoordinaten (I diagonal im Auto-System) */
+function invI(v,out){out.copy(v).applyQuaternion(kInv);out.x/=IX;out.y/=IY;out.z/=IZ;return out.applyQuaternion(contactQ);}
+let contactQ=null;
 function worldContact(c,n,dt){
-  const vn=c.vel.dot(n);
-  if(vn<0){const e=-vn>BALL_REST_SPD?H.BODY_E:0,jn=-(1+e)*vn;c.vel.addScaledVector(n,jn);
-    tv.copy(c.vel).addScaledVector(n,-c.vel.dot(n));const vt=tv.length();if(vt>1e-9)c.vel.addScaledVector(tv,-Math.min(vt,CARWORLD_FRICTION*jn)/vt);}
-  c.n.copy(n);
-  if(c.autoFlipT>0)return;
-  c.ang.multiplyScalar(Math.exp(-H.CONTACT_ANG_DAMP*dt)); // Reibung am Boden bremst jede Drehung
-  const i=c.input;if(i.pitch||i.steer||i.roll||n.y<.5)return;   // Kippen nur auf bodennahen Flächen (dort entscheidet die Schwerkraft); an Wänden fällt das Auto in seiner Lage am Material entlang
-  let best=0,sg=1;const ax=[wX.set(1,0,0).applyQuaternion(c.q),wU.set(0,1,0).applyQuaternion(c.q),wF.set(0,0,1).applyQuaternion(c.q)];let bk=0;
-  for(let k=0;k<2;k++){const d=ax[k].dot(n);if(Math.abs(d)>best||k===0&&best===0){best=Math.abs(d);sg=d>=0?-1:1;bk=k;}}   // Fläche der Box, die zur Arena zeigt: Dach/Räder oder Seite (auf der Nase oder dem Heck steht ein Auto nicht)
-  const e=Math.acos(Math.min(1,best));if(e<1e-3)return;
-  tv.copy(ax[bk]).multiplyScalar(sg);tv2.crossVectors(tv,tv3.copy(n).negate());const l=tv2.length();if(l<1e-6)return;
-  c.q.premultiply(tq.setFromAxisAngle(tv2.divideScalar(l),Math.min(e,Math.min(4,10*e)*dt))).normalize();
+  c.n.copy(n);contactQ=c.q;kInv.copy(c.q).invert();
+  kX.set(1,0,0).applyQuaternion(c.q);kY.set(0,1,0).applyQuaternion(c.q);kZ.set(0,0,1).applyQuaternion(c.q);
+  kB.copy(kZ).multiplyScalar(CAR_HB.offF).addScaledVector(kY,CAR_HB.offU);   // Boxmitte relativ zum Ursprung
+  const useW=kY.dot(n)>=WHEEL_MIN_UP;let cnt=0,lo=Infinity;
+  const cand=(rx,ry,rz)=>{const p=kP[cnt<12?cnt:11];p.r.set(rx,ry,rz);p.h=p.r.dot(n);if(p.h<lo)lo=p.h;if(cnt<12)cnt++;};
+  for(let m=0;m<8;m++){const sx=m&1?1:-1,sy=m&2?1:-1,sz=m&4?1:-1;
+    kA.copy(kB).addScaledVector(kX,sx*(CAR_HB.W/2-BOX_MARGIN)).addScaledVector(kY,sy*(CAR_HB.H/2-BOX_MARGIN)).addScaledVector(kZ,sz*(CAR_HB.L/2-BOX_MARGIN)).addScaledVector(n,-BOX_MARGIN);cand(kA.x,kA.y,kA.z);}
+  if(useW)for(const w of CAR_WHEELS){kA.set(0,0,0).addScaledVector(kX,w.s).addScaledVector(kY,w.y).addScaledVector(kZ,w.f).addScaledVector(n,-w.r);cand(kA.x,kA.y,kA.z);}
+  let k=0;for(let i=0;i<cnt;i++)if(kP[i].h<=lo+CONTACT_TOL){const t=kP[k];if(t!==kP[i]){t.r.copy(kP[i].r);t.h=kP[i].h;}k++;}
+  if(!k)return;
+  const e=H.BODY_E,mu=CARWORLD_FRICTION,v=c.vel,w=c.ang;
+  for(let i=0;i<k;i++){const p=kP[i];
+    kC.crossVectors(p.r,n);invI(kC,kD);kA.crossVectors(kD,p.r);p.kn=1+n.dot(kA);p.jn=0;p.jt.set(0,0,0);
+    kA.crossVectors(w,p.r).add(v);const vn=kA.dot(n);p.bias=(e>0&&-vn>BALL_REST_SPD)?-e*vn:0;}
+  for(let it=0;it<SOLVE_ITERS;it++)for(let i=0;i<k;i++){const p=kP[i];
+    kA.crossVectors(w,p.r).add(v);let vn=kA.dot(n);
+    let nj=Math.max(0,p.jn+(p.bias-vn)/p.kn),dj=nj-p.jn;p.jn=nj;
+    if(dj!==0){v.addScaledVector(n,dj);kC.crossVectors(p.r,n).multiplyScalar(dj);w.add(invI(kC,kD));}
+    kA.crossVectors(w,p.r).add(v);kA.addScaledVector(n,-kA.dot(n));const vt=kA.length();
+    if(vt>1e-9){kT.copy(kA).divideScalar(vt);kC.crossVectors(p.r,kT);invI(kC,kD);kB2.crossVectors(kD,p.r);const kt=1+kT.dot(kB2);
+      kW.copy(p.jt).addScaledVector(kT,-vt/kt);const lim=mu*p.jn,l=kW.length();if(l>lim)kW.multiplyScalar(lim/l);
+      kW.sub(p.jt);p.jt.add(kW);                       // kW = Zuwachs
+      v.add(kW);kC.crossVectors(p.r,kW);w.add(invI(kC,kD));}
+  }
+  const m=w.length();if(m>H.MAX_ANG)w.multiplyScalar(H.MAX_ANG/m);
+}
+/* AutoRoll (RS Car.cpp _UpdateAutoRoll): Kraft 100 uu/s² in die Fläche, Winkelbeschleunigung 80 rad/s² (RS: · Trägheit, also direkt rad/s²) so, dass sich das Auto mit den Rädern zur Fläche hin dreht.
+   RS-Achsen forward/right/up bilden dort ein Rechtssystem (forward × right = up); bei uns ist (lokal +z, lokal +x, lokal +y) so ein Rechtssystem (lokal +x = links), darum steht "right" der RS-Formeln hier für lokal +x.
+   Vorzeichen per Test geprüft (tests/kante.test.mjs): Das Roll-Vorzeichen (Drehung um forward) stimmt wie in RS; das Nick-Vorzeichen (Drehung um right) musste umgekehrt werden (RS: forward·up >= 0 -> -1, bei uns +1),
+   sonst kippt das Auto mit Gas weiter weg von der Fläche statt zu ihr hin. */
+const arF=V(),arR=V(),arU=V(),arCR=V(),arCF=V(),arD=V();
+function autoRoll(c,n,dt){
+  arF.set(0,0,1).applyQuaternion(c.q);arR.set(1,0,0).applyQuaternion(c.q);
+  arD.copy(n).negate();
+  arCR.crossVectors(n,arF);arCF.crossVectors(arD,arCR);
+  const rf=1-clamp(arR.dot(arCR),0,1),ff=1-clamp(arF.dot(arCF),0,1);
+  const tr=arR.dot(n)>=0?-1:1,tf=arF.dot(n)>=0?1:-1;
+  c.vel.addScaledVector(arD,H.AUTOROLL_FORCE*dt);
+  c.ang.addScaledVector(arF,tr*rf*H.AUTOROLL_TORQUE*dt).addScaledVector(arR,tf*ff*H.AUTOROLL_TORQUE*dt);
 }
 /* Sprung beim Liegen auf dem Dach/der Seite (RS _UpdateAutoFlip, verallgemeinert: überall, wo das Auto ohne Räder an der Fläche liegt): Stoß weg von der Fläche (RS: 200 uu/s gegen Auto-Oben)
    und Drehung um die Längsachse (50 rad/s², Dauer 0,4 s · Winkel/π) zur Fläche hin */

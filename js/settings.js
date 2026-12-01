@@ -44,8 +44,8 @@ export const SCHEMA={
   camHeight:{def:D.height,ok:rng(40,200),apply:v=>{setCam({height:v});},tab:'steuerung',label:'Kamerahöhe',type:'range',min:40,max:200,step:10,unit:'',order:60},
   camStiffness:{def:D.stiffness,ok:rng(0,1),apply:v=>{setCam({stiffness:v});},tab:'steuerung',label:'Kamera-Steifheit',type:'range',min:0,max:1,step:.05,unit:'',order:70,hint:'1 = starr am Auto, 0 = locker.'},
   followWall:{def:false,ok:isBool,apply:v=>setCam({followWall:v}),tab:'steuerung',label:'Kamera folgt der Wand',type:'toggle',order:80}, // Kamera dreht an der Wand mit
-  /* Nach Dach-/Seitenlandung richtet sich das Auto nach ca. 1 s selbst auf (physics.js, Wert über PREFS; Bots und fremde Spieler immer an) */
-  autoUpright:{def:true,ok:isBool,apply:v=>{PREFS.autoUpright=v;},tab:'steuerung',label:'Automatisch aufrichten',type:'toggle',order:85,hint:'Nach Dach- oder Seitenlandung stellt sich das Auto nach ca. 1 s selbst auf die Räder.'},
+  /* Nach Dachlandung richtet sich das Auto nach ca. 1 s selbst auf (physics.js, Wert über PREFS; Bots und fremde Spieler immer an) */
+  autoUpright:{def:true,ok:isBool,apply:v=>{PREFS.autoUpright=v;},tab:'steuerung',label:'Automatisch aufrichten',type:'toggle',order:85,hint:'Nach einer Dachlandung stellt sich das Auto nach ca. 1 s selbst auf die Räder.'},
   vibration:{def:true,ok:isBool,tab:'steuerung',label:'Controller-Vibration',type:'toggle',order:90},
 
   /* ---- Ton (0..100 %; Gesamt-Faktor = Master * Bereich) ---- */

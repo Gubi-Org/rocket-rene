@@ -119,6 +119,8 @@ export const CAR_AUTOFLIP_TIME=0.4;        // s bei Roll = π, sonst anteilig (0
 export const CAR_AUTOFLIP_NORMZ_THRESH=Math.SQRT1_2;   // Kontakt-Normale: Boden muss flach genug sein (Z-Anteil > 0,707)
 export const CAR_AUTOFLIP_ROLL_THRESH=2.8; // rad: nur bei fast umgedrehtem Auto
 export const CARWORLD_FRICTION=0.3;        // RS CARWORLD_COLLISION_FRICTION (Auto-Hitbox gegen Arena)
+export const CAR_AUTOROLL_FORCE=100;       // uu/s² in die Fläche, RS RLConst.h CAR_AUTOROLL_FORCE (Car.cpp _UpdateAutoRoll)
+export const CAR_AUTOROLL_TORQUE=80;       // rad/s² (RS: · Trägheit), RS CAR_AUTOROLL_TORQUE
 export const CARWORLD_RESTITUTION=0.3;     // RS CARWORLD_COLLISION_RESTITUTION
 /* Rad-Strahlen (RS Car.cpp _BulletSetup, btVehicleRL.cpp rayCast): Anbindung vorn/hinten bei z = 20,755 über dem Ursprung; Strahllänge = Federweg-Ruhelänge + Radius - 0,05 (SUSPENSION_SUBTRACTION);
    Ruhelänge Octane vorn 38,755, hinten 37,055 (CarConfig.cpp FRONT/BACK_WHEEL_SUS_REST). Zählt, welche Räder Boden haben (isOnGround = mindestens 3). */

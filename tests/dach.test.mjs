@@ -1,5 +1,5 @@
 /* Dach-, Seiten- und Flip-Landung ohne Browser: node tests/dach.test.mjs
-   Geprüft: (1) Drehen auf dem Dach/der Seite wird durch Kontakt gebremst (früher blieb das Winkeltempo bei gehaltener Lenkung ewig bei 5,5 rad/s),
+   Geprüft: (1) Dach liegt stabil, Seite kippt (Starrkörper-Kontakt) von selbst auf die Räder, Winkeltempo bleibt <= 5,5 rad/s,
    (2) Aufrichten per Sprung (Auto-Flip) und per Einstellung autoUpright (~1 s warten, ~0,3 s drehen), Bots/fremde Spieler immer an,
    (3) Vorwärts-/Seitenflip auf dem Boden, an der Wand, an der Eckschräge und an der Rampe: landet wieder auf den Rädern, kein Abprallen. */
 import assert from 'node:assert/strict';
@@ -27,31 +27,34 @@ const stp=c=>{if(c.hold&&c.contact>0)Object.assign(c.input,c.hold);P.step(DT);};
 function fallen(w,inp={},autoUp=false){
   const c=frisch();c.autoUpright=autoUp;c.onSurf=false;c.pos.set(0,u(300),0);c.q.setFromAxisAngle(V(0,0,1),w);c.canFlip=false;c.stickCd=0;c.vel.set(u(200),0,0);c.hold=inp;return c;
 }
-/* ---- 1) Drehung auf Dach/Seite klingt ab ---- */
+/* ---- 1) Dach und Seite als Starrkörper (RL/RocketSim): Dach liegt stabil, auf der Seite liegt der Schwerpunkt ausserhalb der Auflagefläche -> das Auto kippt von selbst auf die Räder.
+   Luftsteuerung wirkt auch bei Körperkontakt voll (RS), das Winkeltempo bleibt bis 5,5 rad/s begrenzt. ---- */
 for(const [name,w] of [['Dach',Math.PI],['Seite',Math.PI/2]])for(const [iname,inp] of [['Lenken',{steer:1}],['Rollen',{roll:1}],['Nicken',{pitch:1}],['nichts',{}]]){
-  const c=fallen(w,inp);let maxSpät=0,t=0;
-  for(let i=0;i<Math.round(8/DT);i++){stp(c);t+=DT;if(t>1&&c.contact>=.0999&&!c.onSurf)maxSpät=Math.max(maxSpät,c.ang.length());}  // nur bei Körperkontakt (in der Luft dreht Air Roll frei)
-  if(iname==='Rollen')assert.ok(c.onSurf&&upOf(c).y>.9,`${name}/Rollen: rollt sich über den Kontakt langsam auf die Räder`);else assert.ok(maxSpät<1.6,`${name}/${iname}: bei Körperkontakt Winkeltempo höchstens ${maxSpät.toFixed(2)} rad/s (vorher 5,5 ewig)`);
-  if(iname==='Lenken'||iname==='nichts')assert.ok(c.ang.length()<.6,`${name}/${iname}: am Ende fast in Ruhe (${c.ang.length().toFixed(2)})`);
+  const c=fallen(w,inp);let maxW=0;
+  for(let i=0;i<Math.round(8/DT);i++){stp(c);maxW=Math.max(maxW,c.ang.length());}
+  assert.ok(maxW<=5.5+1e-6,`${name}/${iname}: Winkeltempo höchstens 5,5 rad/s (${maxW.toFixed(2)})`);
+  if(iname==='Rollen'||name==='Seite'&&iname==='nichts')assert.ok(c.onSurf&&upOf(c).y>.9,`${name}/${iname}: kommt auf die Räder`);
+  if(name==='Dach'&&iname==='nichts')assert.ok(!c.onSurf&&upOf(c).y<-.9&&c.ang.length()<.2,`Dach/nichts: bleibt ruhig liegen (ang ${c.ang.length().toFixed(2)})`);
 }
-{const c=fallen(Math.PI,{steer:1});for(let i=0;i<Math.round(4/DT);i++)stp(c);assert.ok(c.ang.length()<.6&&!c.onSurf&&upOf(c).y<-.5,'Dach + gehaltenes Lenken: bleibt liegen, kein endloses Drehen (ang '+c.ang.length().toFixed(2)+')');}
 
 /* ---- 2) Aufrichten ---- */
 function bisAuf(c,max=6){let t=0;while(t<max){P.step(DT);t+=DT;if(c.onSurf&&upOf(c).y>.95)return t;}return Infinity;}
-for(const [name,w] of [['Dach',Math.PI],['Seite',Math.PI/2],['Dach schräg',2.6]]){
+/* Dach (und Dach schräg) bleibt ohne Hilfe liegen -> autoUpright stellt nach ~1 s auf; Seite kippt nach RL von selbst auf die Räder (kein Warten nötig) */
+for(const [name,w] of [['Dach',Math.PI],['Dach schräg',2.6]]){
   const c=fallen(w,{},true);const t=bisAuf(c);
-  assert.ok(t>=1&&t<3,`${name}: autoUpright stellt das Auto nach ~1 s auf (Zeit ${t.toFixed(2)} s)`);
+  assert.ok(t>=1&&t<4,`${name}: autoUpright stellt das Auto nach ~1 s auf (Zeit ${t.toFixed(2)} s)`);
   console.log(`${name}: autoUpright nach ${t.toFixed(2)} s auf den Rädern`);
   const d=fallen(w,{},false);let tt=0;for(;tt<5&&!(d.onSurf);tt+=DT)P.step(DT);assert.ok(!d.onSurf&&upOf(d).y<.5,`${name}: ohne autoUpright bleibt das Auto liegen`);
   /* per Sprung (Auto-Flip) auch ohne autoUpright */
   let sp=0;for(let i=0;i<Math.round(6/DT)&&!(d.onSurf&&upOf(d).y>.9);i++){if(d.contact>0&&!d.onSurf&&i%90===0){d.input.jumpPressed=true;sp++;}P.step(DT);}
   assert.ok(d.onSurf&&upOf(d).y>.9,`${name}: Sprung richtet auf (${sp} Sprünge)`);
 }
+{const c=fallen(Math.PI/2,{},false);const t=bisAuf(c,3);assert.ok(t<1.5,`Seite: kippt ohne autoUpright von selbst auf die Räder (${t.toFixed(2)} s)`);}
 /* Einstellung: Wert des lokalen Spielers über PREFS, Bots und fremde Spieler immer an */
 {const c=fallen(Math.PI);c.autoUpright=undefined;PREFS.autoUpright=false;assert.equal(bisAuf(c,4),Infinity,'PREFS.autoUpright=false: kein Aufrichten beim lokalen Spieler');
   const b=fallen(Math.PI);b.autoUpright=undefined;b.isBot=true;PREFS.autoUpright=false;assert.ok(bisAuf(b,4)<3,'Bot richtet sich immer auf');b.isBot=false;
   const f=fallen(Math.PI);f.autoUpright=undefined;f.pid='fremd';PREFS.autoUpright=false;assert.ok(bisAuf(f,4)<3,'fremder Spieler (Host) richtet sich immer auf');f.pid='local';PREFS.autoUpright=true;}
-/* Aufrichten nur bei langsamem Auto und Körperkontakt: ein Auto in der Luft bleibt unberührt */
+/* Aufrichten nur bei Körperkontakt: ein Auto in der Luft bleibt unberührt */
 {const c=frisch();c.autoUpright=true;c.onSurf=false;c.pos.set(0,u(1500),0);c.q.setFromAxisAngle(V(0,0,1),Math.PI);c.canFlip=false;c.stickCd=0;for(let i=0;i<Math.round(1.5/DT);i++)P.step(DT);assert.ok(upOf(c).y<-.9&&c.uprightP===0,'in der Luft kein Aufrichten');}
 
 /* ---- 3) Flips ---- */
