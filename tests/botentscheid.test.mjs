@@ -54,6 +54,15 @@ for(let k=0;k<6;k++){
 }
 console.log('  Lage 2: Tor verhindert in',ok2,'von 6');
 assert.ok(ok2>=5,'Bot verteidigt zu selten: '+ok2);
+/* 2b) Ball liegt zwischen Bot und eigenem Tor (Bot muss herumfahren, nicht durch den Ball): kein Eigentor */
+for(const lvl of ['normal','profi'])for(let k=0;k<8;k++){
+  aufbau('1v1',50+k);const me=cars[0],opp=cars[1];parken(opp);
+  place(me,(k%4-1.5)*10,-60+(k>>2)*10,Math.PI*(k%2)); // Blau verteidigt bei -z; Blick zum Gegnertor oder zum eigenen Tor
+  ball.pos.set((k%3-1)*8,R,-112);ball.vel.set(0,0,-(k%3)*2);ball.angVel.set(0,0,0);
+  lauf(8,[lvl,lvl],[opp]);
+  assert.equal(goals[1],0,`Eigentor mit Ball zwischen Bot und eigenem Tor (${lvl}, Variante ${k})`);
+}
+console.log('  Lage 2b: kein Eigentor (16 Varianten)');
 /* 3) Teamarbeit 3v3 */
 {
   aufbau('3v3',77);const attackers=new Set();let allNear=0,n=0;

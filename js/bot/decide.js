@@ -274,7 +274,15 @@ export {tFlight};
    dann ein Zwischenpunkt neben dem Ball statt der geraden Linie */
 function avoidBall(c){
   const ai=c.ai;if(ai.hit)return;
-  const atk=atkOf(c);if(ball.pos.z*atk>-B*.3||ball.pos.y>8)return;
+  const atk=atkOf(c);if(ball.pos.y>8)return;
+  /* Der Ball liegt zwischen Auto und eigenem Tor (jeder Stoß von hier schiebt ihn hinein): erst seitlich herum auf die Torseite des Balls, dort wird wieder geschossen oder geklärt */
+  const own=-atk,gx=ball.pos.x-c.pos.x,gz=ball.pos.z-c.pos.z,gd=Math.hypot(gx,gz);
+  if(gd<34&&gz*own>2&&ball.pos.z*atk<-B*.45&&(ai.mode==='return'||ai.mode==='defend'||ai.mode==='support')){
+    const side=c.pos.x>=ball.pos.x?1:-1;
+    ai.tgt.set(clamp(ball.pos.x+side*17,-A+6,A-6),0,clamp(ball.pos.z+own*14,-B+6,B-6));
+    ai.vd=Math.min(ai.vd,20);ai.boostOk=false;return;
+  }
+  if(ball.pos.z*atk>-B*.3)return;
   const ox=ai.tgt.x-c.pos.x,oz=ai.tgt.z-c.pos.z,l2=ox*ox+oz*oz;if(l2<4)return;
   const bx=ball.pos.x-c.pos.x,bz=ball.pos.z-c.pos.z,t=(bx*ox+bz*oz)/l2;if(t<=0||t>1.1)return;
   let px=bx-ox*t,pz=bz-oz*t;const pl=Math.hypot(px,pz);if(pl>11)return;
