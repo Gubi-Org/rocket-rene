@@ -45,10 +45,11 @@ export const NET={
   },
   chatCooldown:1.2,    /* s je Spieler (Host prüft) */
 
-  /* ---- Client-Vorhersage (Prediction) für das EIGENE Auto ----
-     Der Client rechnet sein Auto mit derselben Physik (updateCar) und seinen Eingaben sofort selbst voraus. Bei jedem Snapshot übernimmt er den
-     Host-Zustand seines Autos und wiederholt alle noch nicht bestätigten Eingaben (Replay). Der Host bleibt maßgeblich.
-     Ball und andere Autos werden NICHT vorhergesagt (bleiben interpoliert), ebenso keine Kollisionen und keine Boost-Pads. */
+  /* ---- Client-Vorhersage (Prediction) für das EIGENE Auto und den BALL ----
+     Der Client rechnet sein Auto mit derselben Physik (updateCar) und seinen Eingaben sofort selbst voraus, dazu den Ball samt Auto-Ball-Kontakt
+     (updateBall + carBall, ohne Ereignisse). Bei jedem Snapshot übernimmt er den Host-Zustand von Auto und Ball (gleicher Host-Tick) und wiederholt alle
+     noch nicht bestätigten Eingaben (Replay). Der Host bleibt maßgeblich.
+     Andere Autos werden NICHT vorhergesagt (bleiben interpoliert), ebenso keine Boost-Pads; Stöße anderer Autos gegen den Ball korrigiert der Host-Snapshot. */
   prediction:true,     /* false = Vorhersage aus (altes Verhalten: eigenes Auto wie alle anderen interpoliert, mit Ping + ca. 100 ms Verzögerung). Zum Abschalten bei Problemen */
   predict:{
     maxPending:60,     /* Ticks ohne Bestätigung (0,5 s), danach keine Vorhersage mehr (Verbindung hängt): das Auto zeigt dann den interpolierten Host-Stand */
@@ -57,6 +58,11 @@ export const NET={
     smoothAngle:10,    /* Grad: kleinere Drehabweichungen werden weich ausgeglichen */
     snapAngle:45,      /* Grad: größere Drehabweichungen werden sofort gesetzt */
     smoothTime:.07,    /* s Zeitkonstante des Ausgleichs kleiner Fehler (nach ca. 3x = 0,2 s sind 95 % weg) */
-    fastTime:.03       /* s Zeitkonstante für mittlere Fehler (zwischen smooth- und snap-Grenze): nach ca. 0,1 s weg */
+    fastTime:.03,      /* s Zeitkonstante für mittlere Fehler (zwischen smooth- und snap-Grenze): nach ca. 0,1 s weg */
+    ball:true,         /* false = nur das Auto vorhersagen, der Ball bleibt interpoliert (altes Verhalten) */
+    ballSmoothDist:1,  /* Spiel-Einheiten (Ball-Radius ca. 2,6): kleinere Abweichungen des vorhergesagten Balls werden unmerklich ausgeglichen (Zeit: ballSmoothTime) */
+    ballSnapDist:8,    /* größere Abweichungen (Tor, Anstoß, Treffer eines anderen Autos) setzen den Ball sofort an den Host-Stand */
+    ballSmoothTime:.08,/* s Zeitkonstante des Ausgleichs kleiner Ball-Fehler */
+    ballFastTime:.04   /* s Zeitkonstante für mittlere Ball-Fehler (zwischen ballSmoothDist und ballSnapDist): nach ca. 0,12 s weg, ohne Ruckeln */
   }
 };

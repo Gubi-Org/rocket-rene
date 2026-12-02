@@ -12,7 +12,7 @@ import {tq,tq2,tv,tv2,tv3,tA,tB,tC,tD,tN,fwd,upOf} from './scratch.js';
 import {emit} from './events.js';
 import {G} from './state.js';
 import {cars,getLocalPid} from './car.js';
-import {ball} from './ball.js';
+import {ball as ballMain} from './ball.js';
 import {pads} from './pads.js';
 import {H,PREFS,curve,steerYawRate} from './config/handling.js';
 
@@ -158,6 +158,7 @@ export function updateCar(c,dt){
   if(c.contact===undefined){c.contact=0;c.autoFlipT=0;c.autoFlipS=1;c.didJump=0;}
   if(c.wheels===undefined)c.wheels=0;
   if(c.jumpBuf===undefined)c.jumpBuf=0;
+  if(c.xCd===undefined)c.xCd=0; // Sperre des Extra-Impulses (carBall), steht in CAR_SIM_FIELDS
   if(c.uprightT===undefined){c.uprightT=0;c.uprightP=0;}
   const inp=c.input,wasBoost=c.boosting;c.boosting=false;c.stickCd-=dt;c.bumpCd-=dt;
   /* Sprung-Eingabepuffer (bewusste Abweichung von RocketSim, das keinen hat): eine Sprung-Flanke bleibt H.JUMP_BUFFER_T (0,1 s) gültig und wird ausgeführt, sobald Bodensprung oder Doppelsprung/Flip möglich ist
@@ -341,11 +342,12 @@ const K_SPH=2/5; // Trägheit je Masse und r²
 /* Impuls J (pro Ballmasse) am Berührpunkt r (vom Mittelpunkt aus): v += J, w += (r × J) / (2/5 r²) */
 const sI=V();
 function spinImpulse(w,r,J,rr){sI.crossVectors(r,J);w.addScaledVector(sI,1/(K_SPH*rr));}
-function clampBall(){
+function clampBall(ball){
   const s=ball.vel.length();if(s>BALL_MAX)ball.vel.multiplyScalar(BALL_MAX/s);
   const a=ball.angVel.length();if(a>BALL_MAX_ANG_SPEED)ball.angVel.multiplyScalar(BALL_MAX_ANG_SPEED/a);
 }
-export function updateBall(dt){
+/* ball = Ball-Objekt {pos,vel,angVel,q} (Standard: der Spielball). still = Vorhersage-Lauf des Clients: kein ballInGoal-Ereignis */
+export function updateBall(dt,ball=ballMain,still=false){
   const p=ball.pos,v=ball.vel,w=ball.angVel;
   v.y-=BGRAV*dt;v.multiplyScalar(Math.exp(DRAG_LN*dt));p.addScaledVector(v,dt);
   for(let k=0;k<4;k++){ // mehrere Durchgänge für Ecken und Rampen
@@ -360,9 +362,9 @@ export function updateBall(dt){
     if(vt>1e-9){const jt=Math.min(vt*K_SPH/(1+K_SPH),MU_ARENA*jn); // Haftung bis Coulomb-Grenze; effektive Masse 2/7
       tv.multiplyScalar(-jt/vt);v.add(tv);spinImpulse(w,tv2,tv,BALL_RA*BALL_RA);}
   }
-  clampBall();
+  clampBall(ball);
   const a=w.length();if(a>1e-6)ball.q.premultiply(tq.setFromAxisAngle(tv.copy(w).divideScalar(a),a*dt)).normalize();
-  if(Math.abs(p.z)>GOALZ&&Math.abs(p.x)<GW)emit('ballInGoal',p.z>0?0:1); // Tor: Ball-Mittelpunkt hinter der Torlinie (RL 5124,25 uu). Menü: resetKick, Spiel: scored (Handler in wiring.js)
+  if(!still&&Math.abs(p.z)>GOALZ&&Math.abs(p.x)<GW)emit('ballInGoal',p.z>0?0:1); // Tor: Ball-Mittelpunkt hinter der Torlinie (RL 5124,25 uu). Menü: resetKick, Spiel: scored (Handler in wiring.js)
 }
 /* Ball gegen Auto (Hitbox = orientierte Octane-Box CAR_HB, Mittelpunkt = c.pos + vorwärts·offF + hoch·offU). Wie RocketSim Ball.cpp:
    1) Stoß mit Restitution 0 und Reibung 2,0, Massen Ball 30 / Auto 180 am Berührpunkt der gefederten Pose (Auto bekommt den Gegenimpuls samt Drehung: am Boden in die Federung, in der Luft in c.ang)
@@ -400,13 +402,17 @@ function applyToCar(c,dv,dw){
     c.sprPw=clamp((c.sprPw||0)+dw.dot(bAx),-SPR_MAX_RATE,SPR_MAX_RATE);c.sprRw=clamp((c.sprRw||0)+dw.dot(bAz),-SPR_MAX_RATE,SPR_MAX_RATE);
   }else{c.vel.add(dv);c.ang.add(dw);}
 }
-export function carBall(c){
+/* Treffer-Info des letzten carBall-Aufrufs, der "true" zurückgab: Berührpunkt cp (Weltkoordinaten) und Relativtempo rs (wie im hit-Ereignis) */
+export const HIT={p:V(),rs:0};
+/* ball = Ball-Objekt (Standard: der Spielball). still = Vorhersage-Lauf des Clients: keine Ereignisse, kein G (kickoff, lastBy), kein touches-Zähler;
+   hitCd/xCd und die Impulse (Ball und Gegenimpuls auf das Auto) laufen wie auf dem Host. Rückgabe: true, wenn ein Treffer registriert wurde (der Host meldet 'hit') */
+export function carBall(c,ball=ballMain,still=false){
   c.xCd=(c.xCd||0)-DT;
   bodyPose(c,bP,bQ);                                                // gefederte Pose des Aufbaus
   tA.copy(ball.pos).sub(bP).applyQuaternion(tq2.copy(bQ).invert());tA.y-=CAR_HB.offU;tA.z-=CAR_HB.offF;           // lokal, relativ zum Boxmittelpunkt
   tB.set(clamp(tA.x,-HBX,HBX),clamp(tA.y,-HBY,HBY),clamp(tA.z,-HBZ,HBZ));tB.y+=CAR_HB.offU;tB.z+=CAR_HB.offF;tB.applyQuaternion(bQ).add(bP);   // nächster Punkt der Box
   tC.copy(ball.pos).sub(tB);let d=tC.length();
-  if(d>=R)return;
+  if(d>=R)return false;
   if(d<1e-4){tC.copy(ball.pos).sub(bP);d=tC.length()||1;}
   cn.copy(tC).divideScalar(d);cp.copy(tB);
   /* Richtung des Extra-Impulses aus der Position vor dem Herausschieben (RS: relPos = Ball - Auto-Ursprung) */
@@ -424,7 +430,7 @@ export function carBall(c){
   /* RS Arena.cpp _BtCallback_OnCarBallCollision -> Ball::_OnHit läuft bei JEDEM Kontakt, auch ohne Annäherung (Ball liegt auf dem Dach, Auto bremst): Extra-Impuls
      und Zeitsperre gelten deshalb vor der Prüfung auf Annäherung. Der Impuls wird (wie RS _velocityImpulseCache) nach dem Stoß addiert; Ball.cpp _OnHit: tick > letzterTick + 1 */
   const extra=c.xCd<=0&&relSpd>0;if(extra)c.xCd=(BALL_HIT_MIN_TICKS-.5)*DT;
-  if(vn>=0){if(extra){const rs=Math.min(relSpd,REL_MAX);v.addScaledVector(cj,rs*hitFactor(rs));clampBall();}return;}
+  if(vn>=0){if(extra){const rs=Math.min(relSpd,REL_MAX);v.addScaledVector(cj,rs*hitFactor(rs));clampBall(ball);}return false;}
   /* Stoß am Berührpunkt mit der Trägheit des Autos (Box, am Boden nur Nick/Roll): Normalimpuls (Restitution 0), Coulomb-Reibung μ = 2,0, Ball dreht tangential mit */
   bTq.crossVectors(bRc,cn);invICar(bTq,bIw,bQ,grd);
   const J=-(1+CARBALL_RESTITUTION)*vn/(1/BALL_MASS+1/CAR_MASS+bTq.dot(bIw)/CAR_MASS);
@@ -437,8 +443,12 @@ export function carBall(c){
   bTq.crossVectors(bRc,bJ).negate();invICar(bTq,bIw,bQ,grd);bIw.multiplyScalar(1/CAR_MASS);
   applyToCar(c,bDv.copy(bJ).multiplyScalar(-1/CAR_MASS),bIw);     // Gegenimpuls auf das Auto am Berührpunkt
   if(extra){const rs=Math.min(relSpd,REL_MAX);v.addScaledVector(cj,rs*hitFactor(rs));}
-  if(c.hitCd<=0&&vn<-1.5){c.hitCd=.12;c.touches++;G.kickoff=false;G.lastBy[c.team]=c;emit('hit',c,cp,Math.min(relSpd,BOOSTSPD));} // Sound, Kamerawackeln, Funken
-  clampBall();
+  let hit=false;
+  if(c.hitCd<=0&&vn<-1.5){
+    c.hitCd=.12;hit=true;HIT.p.copy(cp);HIT.rs=Math.min(relSpd,BOOSTSPD);
+    if(!still){c.touches++;G.kickoff=false;G.lastBy[c.team]=c;emit('hit',c,cp,HIT.rs);} // Sound, Kamerawackeln, Funken
+  }
+  clampBall(ball);return hit;
 }
 /* ---------- Auto gegen Auto: orientierte Boxen (SAT, 15 Achsen), Rempler und Demo (RS Arena.cpp _BtCallback_OnCarCarCollision) ---------- */
 const mkObb=()=>({c:V(),ax:[V(),V(),V()],h:[0,0,0]});
@@ -512,7 +522,7 @@ export function carCar(a,b){
 }
 /* Felder, die updateCar zwischen zwei Schritten braucht (Online-Vorhersage kopiert damit den Host-Zustand). Nur Vector3, Quaternion, Bool und Zahlen. */
 export const CAR_SIM_FIELDS=['pos','vel','q','ang','n','onSurf','boosting','boost','boostT','sup','superT','jumping','jumpT','airT','canFlip','hasFlipped','flipT','flipTx','flipTz',
-  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','uprightT','uprightP','sprH','sprV','sprP','sprPw','sprR','sprRw','wheels','jumpBuf'];
+  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','uprightT','uprightP','sprH','sprV','sprP','sprPw','sprR','sprRw','wheels','jumpBuf','hitCd','xCd'];
 export function demo(victim,killer){
   victim.dead=H.DEMO_RESPAWN;victim.deathPos.copy(victim.pos);killer.demos++;
   emit('demo',victim,killer); // Explosion, Sound, Wackeln, Chat, Schulterzucken

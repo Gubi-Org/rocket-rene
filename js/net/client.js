@@ -2,7 +2,9 @@
    Im Spiel rechnet der Client außer seinem EIGENEN Auto nichts selbst: keine Bots, keine Tore, keine Uhr, keine Kollisionen. Alles kommt als Snapshot/Ereignis vom Host.
    Das eigene Auto wird vorhergesagt (predict.js): jede Physik-Tick-Eingabe (1/120 s) bekommt eine Nummer, wird sofort lokal mit updateCar gerechnet und gebündelt an den Host
    geschickt; jeder Snapshot bringt den Host-Zustand des Autos samt ack, unbestätigte Eingaben werden wiederholt, kleine Abweichungen weich ausgeglichen. Abschaltbar: NET.prediction.
-   Alle anderen Autos und der Ball sind interpoliert (ca. 100 ms Verzögerung).
+   Auch der Ball wird vorhergesagt (Ball-Zustand desselben Snapshots, Auto-Ball-Kontakt, solange das Spiel läuft), damit das eigene Auto nicht sichtbar in den Ball fährt;
+   Treffer-Ton/-Effekt des eigenen Autos kommen sofort aus der Vorhersage, das spätere Host-Ereignis 'hit' dafür wird unterdrückt.
+   Alle anderen Autos (und der Ball, solange nicht vorhergesagt) sind interpoliert (ca. 100 ms Verzögerung).
    deps:
      link            Verbindung zum Host (peer.js)
      profile         {name,driver,skin}
@@ -47,7 +49,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
   const S=state||{G:GG,cars:CARS,ball:BALL,pads:PADS};
   const listeners=new Set();
   let pid=null,lobby=null,status='connecting',rtt=null,closed=false;
-  let matchOn=false,over=false,buf=null,jumpSeq=0,epoch=0,tAcc=0,lastFrameT=0,lastTick=-1,lastPredicting=false,lastPing=-99,lastRecv=now(),lastSnap=-99,hostHidden=false,timer=null;
+  let matchOn=false,over=false,buf=null,jumpSeq=0,epoch=0,tAcc=0,lastFrameT=0,lastTick=-1,lastPredicting=false,predHits=[],lastPing=-99,lastRecv=now(),lastSnap=-99,hostHidden=false,timer=null;
   let readyRes,readyRej,welcomed=false;
   const ready=new Promise((res,rej)=>{readyRes=res;readyRej=rej;});
   ready.catch(()=>{}); // Fehler gehen an den Aufrufer; kein "unhandled rejection", falls niemand wartet
@@ -55,7 +57,10 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
   const send=m=>link.send(m);
   const byKey=k=>findCar(S.cars,k);
   const mine=()=>S.cars.find(c=>c.pid===pid&&!c.isBot)||null;
-  const pred=createPredictor({trace:predictTrace,onJump:()=>{const c=mine();if(c)emit('jump',c);}});
+  const pred=createPredictor({trace:predictTrace,
+    onJump:()=>{const c=mine();if(c)emit('jump',c);},
+    onHit:(p,rs)=>{const c=mine();if(c){predHits.push(now());emit('hit',c,p,rs);}}}); // Ballkontakt sofort melden; Zeit merken, damit das Host-Ereignis nicht doppelt kommt
+  const outB={pos:V(),vel:V(),angVel:V(),q:new THREE.Quaternion()};
   const outV={pos:V(),q:new THREE.Quaternion()};
 
   const helloTimer=typeof setTimeout==='function'?setTimeout(()=>{if(!welcomed&&!closed){fail(userError('timeout',MSG.noAnswer));}},helloTimeout*1000):null;
@@ -94,7 +99,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
         if(w){
           const own=w.own;delete w.own;
           buf.push(w,now());lastSnap=now();
-          if(own&&w.tick>lastTick&&mine()){lastTick=w.tick;pred.reconcile(own);}
+          if(own&&w.tick>lastTick&&mine()){lastTick=w.tick;pred.reconcile(own,w.ball,w.game.ballActive&&w.game.state==='play');}
         }
         break;}
       case 'event':onEvent(m);break;
@@ -109,7 +114,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     const slots=m.slots.map(cleanSlot).filter(Boolean);
     if(!slots.length)return;
     buf=new SnapBuffer({delay:.1});
-    matchOn=true;over=false;jumpSeq=0;epoch=m.seed;tAcc=0;lastFrameT=now();lastTick=-1;lastPredicting=false;lastSnap=now();pred.reset();
+    matchOn=true;over=false;jumpSeq=0;epoch=m.seed;tAcc=0;lastFrameT=now();lastTick=-1;lastPredicting=false;predHits.length=0;lastSnap=now();pred.reset();
     if(game.startMatch)game.startMatch(slots,pid,m.cfg||{});
   }
 
@@ -138,7 +143,12 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
       case 'go':emit('go');break;
       case 'overtime':emit('overtime');break;
       case 'demo':{const v=byKey(m.v),a=byKey(m.k);if(v&&a)emit('demo',v,a);break;}
-      case 'hit':if(k&&isNum(m.rs)&&Array.isArray(m.p)&&m.p.length===3&&m.p.every(isNum))emit('hit',k,V(m.p[0],m.p[1],m.p[2]),m.rs);break;
+      case 'hit':{
+        if(k&&k===mine()){ // eigenen Ballkontakt hat die Vorhersage schon gemeldet (Treffer innerhalb 0,6 s): nicht doppelt
+          const t=now();while(predHits.length&&t-predHits[0]>.6)predHits.shift();
+          if(predHits.length){predHits.shift();break;}
+        }
+        if(k&&isNum(m.rs)&&Array.isArray(m.p)&&m.p.length===3&&m.p.every(isNum))emit('hit',k,V(m.p[0],m.p[1],m.p[2]),m.rs);break;}
       case 'pad':if(k&&Number.isInteger(m.i)&&S.pads[m.i])emit('pad',k,S.pads[m.i]);break;
       case 'jump':if(k&&!(lastPredicting&&k===mine()))emit('jump',k);break; // eigenen Sprung hat die Vorhersage schon gemeldet
       case 'chat':{
@@ -152,17 +162,19 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
 
   /* ---- Snapshot auf Spielobjekte anwenden ---- */
   const fwdSpeed=c=>c.vel.x*(2*(c.q.x*c.q.z+c.q.w*c.q.y))+c.vel.y*(2*(c.q.y*c.q.z-c.q.w*c.q.x))+c.vel.z*(1-2*(c.q.x*c.q.x+c.q.y*c.q.y)); // Tempo vorwärts (Radrollen)
-  /* skip = eigenes Auto, das gerade vorhergesagt wird: Bewegung und Boost kommen von der Vorhersage, nicht aus dem Snapshot */
-  function applyWorld(w,skip){
+  /* skip = eigenes Auto, das gerade vorhergesagt wird: Bewegung und Boost kommen von der Vorhersage, nicht aus dem Snapshot; skipBall = Ball wird vorhergesagt */
+  function applyWorld(w,skip,skipBall){
     const {G,cars,ball,pads}=S,g=w.game;
     if(g.state!==G.state&&(g.state==='countdown'||g.state==='play'||g.state==='goal')){if(g.state==='countdown')G.camSnap=true;G.state=g.state;}
     G.timeLeft=g.timeLeft;G.overtime=g.overtime;
     G.score[0]=Math.max(G.score[0],g.score[0]);G.score[1]=Math.max(G.score[1],g.score[1]);
     G.cdT=g.cdT;G.goalT=g.goalT;G.timeScale=g.timeScale;G.ballActive=g.ballActive;G.kickoff=g.kickoff;
-    ball.pos.set(w.ball.pos[0],w.ball.pos[1],w.ball.pos[2]);
-    ball.vel.set(w.ball.vel[0],w.ball.vel[1],w.ball.vel[2]);
-    ball.angVel.set(w.ball.ang[0],w.ball.ang[1],w.ball.ang[2]);
-    ball.q.set(w.ball.q[0],w.ball.q[1],w.ball.q[2],w.ball.q[3]);
+    if(!skipBall){
+      ball.pos.set(w.ball.pos[0],w.ball.pos[1],w.ball.pos[2]);
+      ball.vel.set(w.ball.vel[0],w.ball.vel[1],w.ball.vel[2]);
+      ball.angVel.set(w.ball.ang[0],w.ball.ang[1],w.ball.ang[2]);
+      ball.q.set(w.ball.q[0],w.ball.q[1],w.ball.q[2],w.ball.q[3]);
+    }
     for(const wc of w.cars){
       const c=byKey(wc.key);if(!c)continue;
       c.dead=wc.dead?1:0;
@@ -194,6 +206,11 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     c.pos.copy(outV.pos);c.q.copy(outV.q);c.vel.copy(p.vel);
     c.boost=p.boost;c.onSurf=p.onSurf;c.boosting=p.boosting;c.sup=p.sup;
     c.n.set(0,1,0).applyQuaternion(c.q);c.fs=fwdSpeed(c);
+  }
+  /* Vorhergesagten (geglätteten) Ball auf das Spielobjekt legen */
+  function showPredictedBall(dt){
+    const b=S.ball;pred.visualBall(dt,outB);
+    b.pos.copy(outB.pos);b.vel.copy(outB.vel);b.angVel.copy(outB.angVel);b.q.copy(outB.q);
   }
 
   /* ---- Keepalive, Ping, Timeout (Timer, unabhängig vom Render-Loop) ----
@@ -231,9 +248,11 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     }else tAcc=0;
     const pr=play&&live&&pred.predicting();
     lastPredicting=pr;
+    const prB=pr&&pred.ballPredicting();
     const w=buf.sample(t);
-    if(w)applyWorld(w,pr?c:null);
+    if(w)applyWorld(w,pr?c:null,prB);
     if(pr)showPredicted(c,dtF);else pred.hide();
+    if(prB)showPredictedBall(dtF);
     if(n)sendInput(t);
   }
 
