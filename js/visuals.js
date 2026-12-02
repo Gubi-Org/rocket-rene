@@ -51,7 +51,7 @@ export function visuals(dt){
       if(c.smokeT<=0){c.smokeT=.09;m.per.tip.getWorldPosition(tA);emitPart(tA,V(rnd(-.3,.3),rnd(1,1.6),rnd(-.3,.3)).multiplyScalar(K),rnd(1.2,1.8),.25*K,1.5*K,0xcfd3da,.42,false,.3,.8);}}
     if(m.per.jointTip){m.per.jointT=(m.per.jointT||0)-dt;m.per.jointTip.material.color.setHSL(.05,1,.45+Math.sin(clock*2.4)*.1); /* Joint: eigene, schwächere Rauchquelle */
       if(m.per.jointT<=0){m.per.jointT=.17;m.per.jointTip.getWorldPosition(tA);emitPart(tA,V(rnd(-.25,.25),rnd(.8,1.3),rnd(-.25,.25)).multiplyScalar(K),rnd(1.3,2),.22*K,1.4*K,0xe6e8ec,.3,false,.3,.8);}}
-    if(c.tag){c.tag.visible=G.state!=='menu'&&c!==L&&G.state!=='garage';upOf(c,tB);c.tag.position.copy(c.pos).addScaledVector(tB,TAGH);}
+    if(c.tag){c.tag.visible=G.state!=='menu'&&c!==L&&G.state!=='garage'&&G.state!=='end';upOf(c,tB);c.tag.position.copy(c.pos).addScaledVector(tB,TAGH);}
   }
   if(G.state==='menu'||G.state==='garage')ball.mesh.visible=false; /* Lobby und Garage: kein Ball (resetKick macht ihn beim Anstoß wieder sichtbar) */
   ball.mesh.position.copy(ball.pos);

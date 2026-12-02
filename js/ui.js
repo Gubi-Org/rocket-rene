@@ -51,7 +51,7 @@ export function boardHTML(list,score,me,kopf=true){
   const head=!kopf?'':`<div class="bdHead"><span class="bdTeam b">Blau</span><span class="bdScore"><b class="b">${score[0]}</b><i>:</i><b class="o">${score[1]}</b></span><span class="bdTeam o">Orange</span></div>`;
   const tab=t=>{
     const cs=list.filter(c=>c.team===t).sort((a,b)=>a.idx-b.idx);
-    const rows=cs.map(c=>`<tr${c===me?' class="me"':''}><th scope="row">${esc(c.name)}${c.isBot?'<span class="bot">BOT</span>':''}</th><td>${c.goals}</td><td>${c.touches}</td><td>${c.demos}</td></tr>`).join('');
+    const rows=cs.map(c=>`<tr${c===me?' class="me"':''}><th scope="row"><div class="pn"><span class="nm">${esc(c.name)}</span>${c.isBot?'<span class="bot">BOT</span>':''}</div></th><td>${c.goals}</td><td>${c.touches}</td><td>${c.demos}</td></tr>`).join('');
     return `<table class="bdTab ${t?'o':'b'}"><caption>Team ${t?'Orange':'Blau'}</caption><thead><tr><th scope="col">Spieler</th><th scope="col">Tore</th><th scope="col">Kontakte</th><th scope="col">Demos</th></tr></thead><tbody>${rows}</tbody></table>`;
   };
   return head+tab(0)+tab(1);
