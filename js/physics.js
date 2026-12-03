@@ -214,8 +214,10 @@ export function updateCar(c,dt){
       const sp1=c.vel.length();c.pos.addScaledVector(c.vel,dt);
       const s2=sdf(c.pos.x,c.pos.y,c.pos.z);normalAt(c.pos,tN);
       if(tN.dot(n)>.6){c.pos.addScaledVector(tN,CARH-s2);n.copy(tN);alignTo(c,n);const vn=c.vel.dot(n);c.vel.addScaledVector(n,-vn);const l=c.vel.length();if(l>1e-4)c.vel.multiplyScalar(sp1/l);}
-      else if(s2<CARH){c.pos.addScaledVector(tN,CARH-s2);const vn=c.vel.dot(tN);if(vn<0)c.vel.addScaledVector(tN,-1.3*vn);}
-      if(s2>CARH*2){c.onSurf=false;c.airT=0;c.canFlip=true;c.jumping=false;c.didJump=0;c.hasFlipped=false;c.flipT=0;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);} // Abfallen ohne Sprung: Flip bleibt erlaubt (RL)
+      /* Die nächste Fläche ist eine andere als die, auf der das Auto fährt (Normale springt um > 53°: Pfosten/Latte und Aussparung des Tors, wo sdf = max(Arena, Tor) eine Kante hat):
+         Das Auto verlässt die Fläche (Luft-Logik: Körperkontakt, Landung richtet es an der neuen Fläche aus). Früher blieb es mit der alten Normale "am Boden" und sackte, bis die Hitbox im Boden steckte. */
+      else{if(s2<CARH)c.pos.addScaledVector(tN,CARH-s2);c.onSurf=false;c.airT=0;c.canFlip=true;c.jumping=false;c.didJump=0;c.hasFlipped=false;c.flipT=0;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);}
+      if(c.onSurf&&s2>CARH*2){c.onSurf=false;c.airT=0;c.canFlip=true;c.jumping=false;c.didJump=0;c.hasFlipped=false;c.flipT=0;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);} // Abfallen ohne Sprung: Flip bleibt erlaubt (RL)
       if(c.onSurf)springStep(c,dt,GRAV*(c.n.y+H.STICKY_BASE+(hasGas||Math.abs(fs)>H.STOP_SPD?1-Math.abs(c.n.y):0)));
       return;
     }
