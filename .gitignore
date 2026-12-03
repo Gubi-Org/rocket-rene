@@ -14,3 +14,8 @@ node_modules/
 # lokale Umgebungsdateien nie committen
 *.env.local
 .env.local
+
+# RocketSim-Vergleich (Fremdquelltext + Build + Messdaten)
+tools/rsvergleich/RocketSim/
+tools/rsvergleich/build/
+tools/rsvergleich/out/
