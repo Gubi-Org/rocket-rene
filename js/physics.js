@@ -14,7 +14,7 @@ import {G} from './state.js';
 import {cars} from './car.js';
 import {ball as ballMain} from './ball.js';
 import {pads} from './pads.js';
-import {H,curve,steerYawRate} from './config/handling.js';
+import {H,AX,curve,steerAngle} from './config/handling.js';
 
 /* ---------- Auto ---------- */
 const aF=V(),aU=V(),aR=V(),aW=V();
@@ -23,7 +23,7 @@ function alignTo(c,n){upOf(c,tv3);if(tv3.dot(n)>.99999)return;c.q.premultiply(tq
 function land(c,n){
   const s0=sdf(c.pos.x,c.pos.y,c.pos.z),vn=c.vel.dot(n);lQ.copy(c.q);lW.copy(c.ang);
   c.onSurf=true;c.n.copy(n);alignTo(c,n);c.hasFlipped=false;c.flipT=0;c.jumping=false;c.didJump=0;c.autoFlipT=0;c.contact=0;
-  springLand(c,n,s0,vn);c.ang.set(0,0,0);
+  springLand(c,n,s0,vn);c.yawW=lW.dot(n);c.ang.set(0,0,0); // Gierrate bleibt als Zustand erhalten (RS: Winkelgeschwindigkeit läuft weiter)
   c.pos.addScaledVector(n,CARH-s0);if(vn<0)c.vel.addScaledVector(n,-vn);}
 /* ---------- Federung (RS btVehicleRL.cpp updateSuspension; Werte rl.js / handling.js H.SUSP) ----------
    Das Auto am Boden bleibt als Basis-Pose (c.pos, c.q) starr CARH über der Fläche, damit Fahren, Lenken und Wände unverändert bleiben. Zusätzlich federt der Aufbau:
@@ -142,6 +142,14 @@ function startFlip(c){
   }else c.vel.addScaledVector(upOf(c,aU),H.DOUBLEJUMP_IMPULSE);
   emit('jump',c);
 }
+/* Haftfaktoren einer Achse (RS Car.cpp _UpdateWheels "Update friction"): vlat = Quer-, vlong = Längsgeschwindigkeit des Rads (Spiel-Einheiten/s); Ergebnis out.lat / out.lng */
+function axleGrip(hb,hasGas,ny,vlat,vlong,out){
+  const bl=Math.abs(vlat),slip=bl>H.SLIP_MIN?bl/(bl+Math.abs(vlong)):0;let lat=curve(H.LAT,slip),lng=1;
+  if(hb>0){lat*=(H.HB_LAT-1)*hb+1;lng*=(curve(H.HB_LONG,slip)-1)*hb+1;}
+  if(!hasGas){const sf=curve(H.NON_STICKY,ny);lat*=sf;lng*=sf;}
+  out.lat=lat;out.lng=lng;
+}
+const GF={lat:0,lng:1},GR={lat:0,lng:1};
 export function updateCar(c,dt){
   if(c.contact===undefined){c.contact=0;c.autoFlipT=0;c.autoFlipS=1;c.didJump=0;}
   if(c.wheels===undefined)c.wheels=0;
@@ -169,27 +177,36 @@ export function updateCar(c,dt){
   }
   if(c.onSurf){
     const n=c.n;
-    let f=fwd(c,tv);const fs0=c.vel.dot(f);
-    /* Lenken: Gierrate nach Tempo und Powerslide-Wert (config/handling.js steerYawRate); rückwärts kehrt sich die Richtung um */
+    const f=fwd(c,tv);let fs=c.vel.dot(f);const fs0=fs;
+    const hbF=c.hb;                                                              // Haftung nutzt den Powerslide-Wert vom Ende des vorigen Ticks (RS: updateVehicleFirst läuft vor _UpdateWheels)
     c.hb=inp.slide?Math.min(1,c.hb+H.HB_RISE*dt):Math.max(0,c.hb-H.HB_FALL*dt);
-    const yaw=inp.steer*steerYawRate(Math.abs(fs0),c.hb)*(fs0<0?-1:1);c.yawW=-yaw;
-    c.q.premultiply(tq.setFromAxisAngle(n,-yaw*dt));
-    f=fwd(c,tv);const rt=tv2.crossVectors(f,n);
-    let fs=c.vel.dot(f),ls=c.vel.dot(rt);const asp=Math.abs(fs),als=Math.abs(ls);
-    /* Reibung der Räder (RS _UpdateWheels): Rutschanteil -> Seitenhaftung; Powerslide verringert sie ×0,1 und die Längsreibung; ohne Gas Haftfaktor der Fläche */
-    const slip=als>H.SLIP_MIN?als/(als+asp):0;let lat=curve(H.LAT,slip),lng=1;
-    if(c.hb>0){lat*=(H.HB_LAT-1)*c.hb+1;lng*=(curve(H.HB_LONG,slip)-1)*c.hb+1;}
-    if(!hasGas){const sf=curve(H.NON_STICKY,n.y);lat*=sf;lng*=sf;}
+    const rt=tv2.crossVectors(f,n);let ls=c.vel.dot(rt);const asp=Math.abs(fs);
+    /* Lenken und Gieren (Zwei-Achsen-Modell, RS btVehicleRL.cpp; Herleitung der Faktoren: config/handling.js AX). Die Gierrate w ist ein Zustand (c.yawW = −w, w > 0 = nach rechts) und entsteht nur aus den Rad-Impulsen:
+       Vorderachse (um den Lenkwinkel d gedreht) und Hinterachse bekommen je einen Seitenimpuls gegen ihre Quergeschwindigkeit (Relaxation, Haftfaktor je Achse aus dem eigenen Rutschanteil),
+       Motor und Bremse wirken je zur Hälfte auf Vorder- (entlang d) und Hinterachse. Alle Impulse rechnen mit dem Zustand vom Anfang des Ticks und wirken gleichzeitig; danach wird die Lage mit dem neuen w gedreht.
+       Der Lenkwinkel d stammt wie in RS aus dem vorigen Tick (c.steerA: _UpdateWheels setzt ihn, updateVehicleFirst nutzt ihn erst im nächsten Tick). */
+    let w=-c.yawW;const d=c.steerA||0,cd=Math.cos(d),sd=Math.sin(d);
+    const vF=ls+w*AX.a,latF=-fs*sd+vF*cd,lonF=fs*cd+vF*sd,latR=ls-w*AX.b;       // Rad-Geschwindigkeit quer / längs zur Radachse, vorn und hinten (Hinterrad längs = fs)
+    /* Haftfaktor je Achse (RS _UpdateWheels): Rutschanteil -> Seitenhaftung; Powerslide verringert sie ×0,1 und die Längsreibung; ohne Gas Haftfaktor der Fläche */
+    axleGrip(hbF,hasGas,n.y,latF,lonF,GF);axleGrip(hbF,hasGas,n.y,latR,fs,GR);
     /* Gas gegen die Fahrtrichtung bremst (3500 uu/s²), ohne Gas rollt es aus (15 % davon, unter 25 uu/s volle Bremse), Powerslide: keine Bremse */
     let motor=0,brake=0;
     if(inp.slide){if(hasGas)motor=gas;}
     else if(hasGas){if(asp>H.STOP_SPD&&Math.sign(gas)!==Math.sign(fs))brake=1;else motor=gas;}
     else brake=asp<H.STOP_SPD?1:H.COAST_FACTOR;
-    if(brake>0)fs-=Math.sign(fs)*Math.min(asp,H.BRAKE*brake*lng*dt);
-    if(motor!==0)fs+=motor*H.ACCEL*curve(H.DRIVE,asp)*lng*dt;
+    /* Längskraft je Achse (Betrag der Geschwindigkeits-Änderung, vorwärts +): halbe Motor-/Bremskraft mit dem Längs-Haftfaktor der Achse */
+    let lonFr=0,lonRr=0;
+    if(brake>0){const sg=-Math.sign(fs);lonFr+=sg*Math.min(asp/2,H.BRAKE*brake*GF.lng*dt/2);lonRr+=sg*Math.min(asp/2,H.BRAKE*brake*GR.lng*dt/2);}
+    if(motor!==0){const a0=motor*H.ACCEL*curve(H.DRIVE,asp)*dt/2;lonFr+=a0*GF.lng;lonRr+=a0*GR.lng;}
+    /* Seitenimpuls je Achse: Δv = rate · m_eff · Haftfaktor · v_quer · dt gegen die Quergeschwindigkeit, am Radort ⇒ Giermoment (Hebelarm a vorn, b hinten, Trägheit Izz) */
+    const sF=AX.rateF(Math.abs(d))*GF.lat*latF*dt,sR=AX.rateR*GR.lat*latR*dt;
+    fs+=sF*sd+lonFr*cd+lonRr;ls+=-sF*cd+lonFr*sd-sR;
+    w+=AX.YAW_PER_V*(-AX.a*sF*cd+AX.a*lonFr*sd+AX.b*sR);
     if(c.boosting)fs+=H.BOOST_GROUND*dt;
-    ls*=Math.pow(1-H.GRIP_TICK*lat,dt/DT);
+    w=clamp(w,-H.MAX_ANG,H.MAX_ANG);c.yawW=-w;                                   // |w| ≤ 5,5 rad/s (RS CAR_MAX_ANG_SPEED, Car.cpp _FinishPhysicsTick)
+    c.steerA=inp.steer*steerAngle(Math.abs(fs0),c.hb);                          // Lenkwinkel für den nächsten Tick (Tempo vom Tick-Anfang wie RS)
     c.vel.set(f.x*fs+rt.x*ls,f.y*fs+rt.y*ls,f.z*fs+rt.z*ls);
+    c.q.premultiply(tq.setFromAxisAngle(n,-w*dt));                               // erst nach den Impulsen drehen (RS: Bullet integriert mit der neuen Winkelgeschwindigkeit)
     c.vel.y-=GRAV*dt;const gn=c.vel.dot(n);c.vel.addScaledVector(n,-gn);
     const sv=c.vel.length();if(sv>H.MAX_SPEED)c.vel.multiplyScalar(H.MAX_SPEED/sv);
     c.fs=fs;
@@ -209,6 +226,7 @@ export function updateCar(c,dt){
   }
   // Luft
   c.hb=Math.max(0,c.hb-H.HB_FALL*dt);
+  c.steerA=inp.steer*steerAngle(Math.abs(c.vel.dot(fwd(c,tv))),c.hb); // RS _UpdateWheels läuft auch in der Luft: der Lenkwinkel ist bei der Landung aktuell
   if(c.jumping){ // Sprung halten: 0,025 s Pflicht (×0,62), danach solange gehalten bis 0,2 s; Richtung = Auto-Oben (RS _UpdateJump)
     const pre=c.jumpT<H.JUMP_MIN_T-1e-9; // 1e-9: Zeitzähler in Schritten (3 bzw. 24 Ticks) nicht an Rundungsfehlern scheitern lassen
     if(pre||(inp.jumpHeld&&c.jumpT<H.JUMP_HOLD_T-1e-9)){c.vel.addScaledVector(upOf(c,aU),H.JUMP_HOLD_ACC*(pre?H.JUMP_PRE_SCALE:1)*dt);c.jumpT+=dt;}
@@ -541,13 +559,13 @@ export function carCar(a,b){
 }
 /* Felder, die updateCar zwischen zwei Schritten braucht (Online-Vorhersage kopiert damit den Host-Zustand). Nur Vector3, Quaternion, Bool und Zahlen. */
 export const CAR_SIM_FIELDS=['pos','vel','q','ang','n','onSurf','boosting','boost','boostT','sup','superT','jumping','jumpT','airT','canFlip','hasFlipped','flipT','flipTx','flipTz',
-  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','sprH','sprV','sprP','sprPw','sprR','sprRw','wheels','hitCd','xCd'];
+  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','sprH','sprV','sprP','sprPw','sprR','sprRw','wheels','hitCd','xCd','steerA'];
 export function demo(victim,killer){
   victim.dead=H.DEMO_RESPAWN;victim.deathPos.copy(victim.pos);killer.demos++;
   emit('demo',victim,killer); // Explosion, Sound, Wackeln, Chat, Schulterzucken
 }
 export function place(c,x,z,yaw){c.pos.set(x,CARH,z);c.vel.set(0,0,0);c.q.setFromAxisAngle(UP,yaw===undefined?Math.atan2(-x,-z):yaw);c.vq.copy(c.q);c.n.set(0,1,0);c.onSurf=true;
-  c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;c.didJump=0;c.autoFlipT=0;c.autoFlipS=1;c.contact=0;c.wheels=0;
+  c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;c.steerA=0;c.didJump=0;c.autoFlipT=0;c.autoFlipS=1;c.contact=0;c.wheels=0;
   springOff(c);c.ang.set(0,0,0);c.boost=BOOST_SPAWN;c.dead=0;c.ai.js=0;c.ai.t=0;c.stickCd=0;}
 /* Respawn nach Demo an einem der 4 RL-Plätze (rl.js). RL würfelt; hier reihum, damit die Physik deterministisch bleibt (Online).
    Das Auto fällt aus 36 uu Höhe auf die Räder (RS CAR_RESPAWN_Z) */

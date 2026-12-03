@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import {UU,DT,CARH,CAR_HB,A,B} from '../js/config/constants.js';
 import * as RL from '../js/config/rl.js';
+import {AX,steerYawRate} from '../js/config/handling.js';
 import {G} from '../js/state.js';
 import {on} from '../js/events.js';
 import {rene,julius,cars,makeState} from '../js/car.js';
@@ -17,6 +18,7 @@ initPadData(()=>({position:V()}));
 const near=(a,b,tol,msg)=>assert.ok(Math.abs(a-b)<=tol,`${msg}: ${a} vs ${b} (Toleranz ${tol})`);
 const rel=(a,b,tol,msg)=>assert.ok(Math.abs(a-b)<=tol*Math.abs(b),`${msg}: ${a} vs ${b} (rel. Toleranz ${tol})`);
 const u=x=>x*UU;
+const curve1=(pts,x)=>{for(let i=1;i<pts.length;i++)if(x<=pts[i][0])return pts[i-1][1]+(x-pts[i-1][0])/(pts[i][0]-pts[i-1][0])*(pts[i][1]-pts[i-1][1]);return pts.at(-1)[1];};
 const G_UU=RL.CAR_GRAVITY;           // uu/s²
 const lerp=(pts,x)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(x<=pts[i][0])return pts[i-1][1]+(x-pts[i-1][0])/(pts[i][0]-pts[i-1][0])*(pts[i][1]-pts[i-1][1]);return pts.at(-1)[1];};
 
@@ -142,34 +144,53 @@ near(CAR_HB.offF,13.8757*UU,1e-12,'Hitbox-Offset vorwärts');near(CAR_HB.offU,20
   const c=luft(45);c.input.jumpPressed=true;c.input.pitch=.3;c.input.steer=.15;const vy0=c.vel.y;P.updateCar(c,DT);
   assert.ok(!c.hasFlipped,'unter der Totzone kein Flip');near((c.vel.y-vy0)/UU,RL.JUMP_IMMEDIATE-G_UU*DT,1e-6,'Doppelsprung nach oben');
 }
-/* ---- 8) Lenken: Gierrate = v · kappa(v) (RLBot-Kurve); Wenderadius der gefahrenen Bahn; Powerslide skaliert mit tan(Winkel) ---- */
+/* ---- 8) Lenken: Zwei-Achsen-Modell (Gierrate als Zustand aus Rad-Impulsen, RS btVehicleRL). Faktoren aus RS-Konstanten hergeleitet (handling.js AX), Vergleichswerte aus tools/rsvergleich (vergleich.mjs, RocketSim c2baacb) ---- */
 {
-  const kappa=v=>{for(const [a,b,c0,c1] of RL.TURN_CURVATURE)if(v>=a&&v<b)return c0-c1*v;return Math.tan(lerp(RL.STEER_ANGLE_CURVE,v))/RL.CAR_WHEELBASE;};
-  const yawRate=(v,slide)=>{const c=frisch(0);c.vel.set(0,0,u(v));c.input.throttle=1;c.input.steer=1;c.input.slide=slide;if(slide)c.hb=1;
-    const f0=fwdOf(c);P.updateCar(c,DT);const f1=fwdOf(c);return Math.acos(Math.min(1,f0.dot(f1)))/DT;};
-  for(const v of [100,500,1000,1400,2000,2300])near(yawRate(v,false),v*kappa(v),2e-3,`Gierrate bei ${v} uu/s`);
-  for(const v of [500,1500]){const d0=lerp(RL.STEER_ANGLE_CURVE,v),d1=lerp(RL.POWERSLIDE_STEER_CURVE,v);
-    rel(yawRate(v,true),v*kappa(v)*Math.tan(d1)/Math.tan(d0),.002,`Gierrate im Powerslide bei ${v} uu/s`);}
-  /* gefahrene Bahn: 1,2 s Vollausschlag, Radius = Weglänge / Richtungsänderung der Geschwindigkeit im Zeitfenster 0,6–1,2 s.
-     Abweichung zur Kurve: Rutschwinkel (die Bahn ist um den Faktor √(1+(ω/GRIP)²) ≈ 1–2 % länger) und Tempoverlust in der Kurve -> Toleranz 4 % */
-  for(const v0 of [1500,1800,2100]){
-    const c=frisch(0);c.vel.set(0,0,u(v0));c.input.throttle=1;c.input.steer=1;let s=0,p0=null,a0=null,a1=null,pPrev=c.pos.clone(),vm=0,n=0;
-    for(let i=0;i<Math.round(1.2/DT);i++){P.step(DT);const t=(i+1)*DT;if(t>.6){if(!p0){p0=c.pos.clone();a0=Math.atan2(c.vel.x,c.vel.z);}s+=c.pos.distanceTo(pPrev);vm+=c.vel.length();n++;a1=Math.atan2(c.vel.x,c.vel.z);}pPrev.copy(c.pos);}
-    const r=s/Math.abs(a1-a0)/UU,vAvg=vm/n/UU;rel(r,1/kappa(vAvg),.04,`Wenderadius bei ~${v0} uu/s`);
-    console.log(`Wenderadius v=${vAvg.toFixed(0)} uu/s: ${r.toFixed(0)} uu (Kurve: ${(1/kappa(vAvg)).toFixed(0)} uu)`);
+  /* Faktoren: m_eff vorn/hinten (je Achse, 2 Räder) · contactDamping/3 je Tick, und Gier-Hebel m/Izz · a */
+  const dtt=1/120,[L,W]=RL.CAR_HB_SIZE;
+  near(AX.rateF(0)*dtt,.07105,2e-4,'Vorderachse: Δv je Tick und v_quer · Haftfaktor (0,2/3 · m_eff 127,9 / 120)');
+  near(AX.rateR*dtt,.09975,2e-4,'Hinterachse: Δv je Tick (m_eff 179,7)');
+  near(AX.YAW_PER_V*AX.a*UU,12*RL.CAR_WHEELS[0][0]/(L*L+W*W),1e-9,'Giermoment-Hebel m/Izz · a (rad/s je uu/s, Izz = m/12 (L²+B²))');
+  assert.ok(AX.rateF(.5)>AX.rateF(0),'eingeschlagene Vorderachse hat größere effektive Masse (kleinerer Hebel/Höhe-Anteil)');
+  /* Lenkwinkel kommt aus dem vorigen Tick (RS _UpdateWheels -> nächster Tick): der erste Tick mit Lenkung dreht noch nicht, der zweite schon */
+  {const c=frisch(0);c.vel.set(0,0,u(1000));c.input.throttle=1;c.input.steer=1;P.updateCar(c,DT);near(c.yawW,0,1e-12,'erster Tick: noch keine Drehung');
+   P.updateCar(c,DT);assert.ok(c.yawW<0,'zweiter Tick: Drehung nach rechts (yawW < 0)');near(c.steerA,lerp(RL.STEER_ANGLE_CURVE,1000),.01,'Lenkwinkel nach RS-Kurve');}
+  /* Eindrehen: die Gierrate baut sich über einige Ticks auf (RS: ω folgt dem Lenkwinkel mit Relaxation), sie springt nicht auf den Endwert */
+  {const c=frisch(0);c.vel.set(0,0,u(1200));c.input.throttle=1;c.input.steer=1;const w=[];for(let i=0;i<60;i++){P.updateCar(c,DT);w.push(-c.yawW);}
+   assert.ok(w[3]<.5*w[59],'nach 4 Ticks erst unter der halben Endgierrate');assert.ok(w[19]>.9*w[59],'nach 20 Ticks (0,17 s) nahe am Endwert');}
+  /* stationäre Kurve: RS dreht bei konstantem Lenkwinkel etwa 9 % schneller als das kinematische Einspurmodell v·tan(d)/Radstand (gemessen mit tools/rsvergleich: RS 1,087-1,095, unser Modell 1,07-1,09) */
+  for(const [v,k] of [[500,1],[1200,.3],[1200,1],[1400,.5],[2000,1]]){
+    const c=frisch(0);c.vel.set(0,0,u(v));c.input.throttle=1;c.input.steer=k;for(let i=0;i<150;i++)P.updateCar(c,DT);
+    const fs=c.vel.dot(fwdOf(c)),kin=fs/UU*Math.tan(k*lerp(RL.STEER_ANGLE_CURVE,Math.abs(fs)/UU))/RL.CAR_WHEELBASE,w=-c.yawW;
+    const q=w/kin;assert.ok(q>1.05&&q<1.13,`Gierrate/kinematisch bei ${v} uu/s, Lenkung ${k}: ${q.toFixed(3)}`);
   }
+  /* rückwärts: derselbe Lenkwinkel kehrt die Drehrichtung um (Einspurmodell, ohne Sonderfall) */
+  {const c=frisch(0);c.vel.set(0,0,-u(600));c.input.throttle=-1;c.input.steer=1;for(let i=0;i<100;i++)P.updateCar(c,DT);assert.ok(c.yawW>0,'rückwärts mit Lenkung rechts dreht nach links');}
+  /* Gierrate der Bots: stationärer Wert des Modells (ohne Schlupf) */
+  near(steerYawRate(u(1000),0),1000*Math.tan(lerp(RL.STEER_ANGLE_CURVE,1000))/RL.CAR_WHEELBASE,1e-9,'steerYawRate = v·tan(d)/Radstand');
+  /* Gierrate ist ein Zustand: ohne Lenkung klingt sie über die Räder ab (RS: Eigendämpfung ≈ 0,16 je Tick), sie bleibt nicht stehen */
+  {const c=frisch(0);c.vel.set(0,0,u(1000));c.yawW=-2;c.input.throttle=1;for(let i=0;i<120;i++)P.updateCar(c,DT);assert.ok(Math.abs(c.yawW)<.05,'Gierrate klingt ohne Lenkung ab');}
+  /* Gesamtdrehung (RS-Messung, 3 s, 1200 uu/s, Vollgas, volle Lenkung): RS 394°, Toleranz 3 % */
+  {const c=frisch(0);c.vel.set(0,0,u(1200));c.input.throttle=1;c.input.steer=1;let th=0,f0=fwdOf(c),h0=Math.atan2(f0.x,f0.z),hp=h0;
+   for(let i=0;i<360;i++){P.updateCar(c,DT);const f=fwdOf(c),h=Math.atan2(f.x,f.z);let d=h-hp;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;th+=d;hp=h;}
+   near(-th*180/Math.PI,394,12,'Kurve 3 s bei 1200 uu/s: Gesamtdrehung (RS 394°)');}
 }
 /* ---- 9) Powerslide: Handbremsen-Wert steigt 5/s, fällt 2/s; Seitenhaftung ×0,1; keine Bremse/kein Ausrollen -> Schwung bleibt ---- */
 {
   const c=frisch();c.input.slide=true;c.vel.set(0,0,u(1000));for(let i=0;i<Math.round(.1/DT);i++)P.step(DT);near(c.hb,.5,.02,'Handbremse steigt mit 5/s');
   for(let i=0;i<Math.round(.2/DT);i++)P.step(DT);near(c.hb,1,1e-9,'Handbremse bis 1');
   c.input.slide=false;for(let i=0;i<Math.round(.25/DT);i++)P.step(DT);near(c.hb,.5,.02,'Handbremse fällt mit 2/s');
-  /* Seitenabklingen in einem Schritt: ls · (1 - LAT_GRIP_PER_TICK · lat) mit lat = (1 - 0,8·Rutschanteil) · 0,1 */
-  const d=frisch(0);d.input.slide=true;d.hb=1;d.vel.set(u(100),0,u(1000));d.input.throttle=0;
-  const slip=100/1100,lat=(1-.8*slip)*RL.HANDBRAKE_LAT_FACTOR,qv=d.vel.x;
+  /* Seitenimpuls in einem Schritt (ohne Gas, Lenkwinkel 0, nur Quergeschwindigkeit q; +x ist links vom Auto, also ls = -q): Slip = 1 -> Haftfaktor 0,2 · 0,1 (Powerslide); Δv_quer = -(rateF + rateR) · 0,02 · q · dt, Gieren aus den Hebeln a und b */
+  const d=frisch(0);d.input.slide=true;d.hb=1;d.vel.set(u(100),0,0);d.input.throttle=0;
+  const lat=curve1(RL.LAT_FRICTION_CURVE,1)*RL.HANDBRAKE_LAT_FACTOR,qv=d.vel.x;
   P.updateCar(d,DT);
-  /* Das Auto zeigt nach +z, Seitengeschwindigkeit liegt auf x */
-  near(d.vel.x,100*UU*(1-RL.LAT_GRIP_PER_TICK*lat),1e-7,'Seitenhaftung im Powerslide (0,17·0,1·Rutschfaktor je Tick)');
+  near(d.vel.x/qv,1-(AX.rateF(0)+AX.rateR)*DT*lat,1e-9,'Seitenimpuls im Powerslide: Haftfaktor 0,2·0,1 auf beide Achsen');
+  near(-d.yawW,-AX.YAW_PER_V*(-AX.a*AX.rateF(0)+AX.b*AX.rateR)*DT*lat*qv,1e-9,'Giermoment der Seitenimpulse (vorn und hinten gegenläufig)');
+  /* Powerslide-Gesamtdrehung (RS-Messung tools/rsvergleich, 1400 uu/s, Vollgas, volle Lenkung): 2 s: RS 387°, 0,75 s: RS 120° (vorher unser Modell 210° / 119°) */
+  const turn=(T,thr)=>{const c=frisch(0);c.vel.set(0,0,u(1400));c.input.throttle=thr;c.input.steer=1;c.input.slide=true;let th=0,f0=fwdOf(c),hp=Math.atan2(f0.x,f0.z);
+    for(let i=0;i<Math.round(T/DT);i++){P.updateCar(c,DT);const f=fwdOf(c),h=Math.atan2(f.x,f.z);let dd=h-hp;while(dd>Math.PI)dd-=2*Math.PI;while(dd<-Math.PI)dd+=2*Math.PI;th+=dd;hp=h;}return -th*180/Math.PI;};
+  near(turn(2,1),387,20,'Powerslide 2 s mit Gas: Drehung (RS 387°)');near(turn(.75,1),120,6,'Powerslide 0,75 s: Drehung (RS 120°)');
+  near(turn(3,0),81,10,'Powerslide 3 s ohne Gas: Drehung (RS 81°; Drehung bleibt auch bei niedrigem Tempo, die Räder lenken weiter)');
   /* Schwung: mit Powerslide und ohne Gas rollt das Auto nicht aus */
   const e=frisch();e.vel.set(0,0,u(1200));e.input.slide=true;e.hb=1;for(let i=0;i<Math.round(1/DT);i++)P.step(DT);
   near(e.vel.length()/UU,1200,2,'Powerslide ohne Gas: Tempo bleibt (kein Ausrollen)');

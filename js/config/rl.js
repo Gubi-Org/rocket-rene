@@ -61,9 +61,7 @@ export const COASTING_BRAKE_FACTOR=0.15;   // RS COASTING_BRAKE_FACTOR -> Ausrol
 export const STOPPING_FORWARD_VEL=25;      // uu/s: darunter ohne Gas volle Bremse; Bremse gegen die Fahrtrichtung gilt darüber
 export const THROTTLE_DEADZONE=0.001;      // RS THROTTLE_DEADZONE
 export const THROTTLE_AIR_ACCEL=200/3;     // uu/s² (RS THROTTLE_AIR_ACCEL), symmetrisch vorwärts/rückwärts
-/* Lenken: Krümmung kappa(v) in 1/uu, v in uu/s (RLBot-Wiki "Turning", gemessen im Spiel). Gierrate = v · kappa(v) · steer.
-   Zeilen: [von v, bis v, a, b] mit kappa = a - b·v. Ab 2500 uu/s ist kappa 0 (liegt über dem Höchsttempo 2300). */
-export const TURN_CURVATURE=[[0,500,0.006900,5.84e-6],[500,1000,0.005610,3.26e-6],[1000,1500,0.004300,1.95e-6],[1500,1750,0.003025,1.1e-6],[1750,2500,0.001800,4e-7]];
+/* Lenken: Lenkwinkel-Kurven (RS) und Radstand; die Gierrate ergibt sich im Zwei-Achsen-Modell aus den Rad-Impulsen (config/handling.js AX, physics.js) */
 export const STEER_ANGLE_CURVE=[[0,0.53356],[500,0.31930],[1000,0.18203],[1500,0.10570],[1750,0.08507],[3000,0.03454]];  // RS STEER_ANGLE_FROM_SPEED_CURVE (rad)
 export const POWERSLIDE_STEER_CURVE=[[0,0.39235],[2500,0.12610]];                                                        // RS POWERSLIDE_STEER_ANGLE_FROM_SPEED_CURVE
 export const POWERSLIDE_RISE_RATE=5;       // 1/s, RS: Handbremsen-Wert steigt
@@ -74,16 +72,8 @@ export const HANDBRAKE_LONG_CURVE=[[0,0.5],[1,0.9]];          // RS HANDBRAKE_LO
 export const NON_STICKY_CURVE=[[0,0.1],[0.7075,0.5],[1,1.0]]; // RS NON_STICKY_FRICTION_FACTOR_CURVE (Flächen-Normale hoch -> Faktor, ohne Gas)
 export const STICKY_BASE=0.5;              // RS: Sticky-Kraft = (0,5 + (Gas oder |v|>25 ? 1-|n.hoch| : 0)) · 650 in die Fläche
 /* Seitenhaftung der Räder, aus RocketSim hergeleitet (btVehicleRL.cpp calcFrictionImpulses/applyFrictionImpulses + btContactConstraint.cpp resolveSingleBilateral):
-   je Rad Seitenimpuls = 0,2 (contactDamping) · m_eff · v_quer · Haftfaktor, angewandt mit (Masse/3) · dt; m_eff = 1/(1/m + (rz²/Ixx) + (rx²/Izz)) am Aufstandspunkt
-   (Quer-Achse n=(0,1,0): r×n = (-rz, 0, rx)); Quader-Trägheit der Octane-Hitbox (RS Car.cpp _BulletSetup: calculateLocalInertia der Box). Summe über vier Räder
-   -> Anteil der Quergeschwindigkeit, der pro 1/120-s-Tick abgebaut wird (bei Haftfaktor 1). Ergebnis ≈ 0,17 (≈ 22 /s). Nur die Translation; die Giranteile (Räder drehen das Auto)
-   übernimmt die Lenkkurve in handling.js. */
+   je Rad Seitenimpuls = 0,2 (contactDamping) · m_eff · v_quer · Haftfaktor, angewandt mit (Masse/3) · dt; Herleitung von m_eff und Giermoment: config/handling.js (AX). */
 export const BT_CONTACT_DAMPING=0.2;       // RS btContactConstraint.cpp resolveSingleBilateral
-export const LAT_GRIP_PER_TICK=(()=>{
-  const m=CAR_MASS,[L,W,Hh]=CAR_HB_SIZE,Ixx=m/12*(W*W+Hh*Hh),Izz=m/12*(L*L+W*W),rz=CAR_SPAWN_REST_Z;
-  let sum=0;for(const [rx] of CAR_WHEELS)sum+=1/(1/m+rz*rz/Ixx+rx*rx/Izz);
-  return BT_CONTACT_DAMPING*sum/3/120;     // (Masse/3 aus calcFrictionImpulses) / m · dt, dt = 1/120
-})();
 export const SLIP_MIN_SPEED=5;             // uu/s: Rutschanteil erst ab dieser Quergeschwindigkeit
 /* ---------- Auto: Sprung / Flip (RS RLConst.h, Car.cpp) ---------- */
 export const JUMP_IMMEDIATE=875/3;         // uu/s sofort beim Absprung (entlang Auto-Oben)

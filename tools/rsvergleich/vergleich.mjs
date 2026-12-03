@@ -35,6 +35,18 @@ add({name:'ausrollen',txt:'Ausrollen aus 1800 uu/s ohne Gas (2 s)',boost:0,pos:[
 for(const v of [500,1200,2000])add({name:`kurve${v}`,txt:`Kurve rechts, volle Lenkung, ${v} uu/s, Vollgas (3 s)`,boost:0,pos:[0,0],speed:v,ticks:360,in:()=>({throttle:1,steer:1})});
 add({name:'powerslide',txt:'Powerslide-Kurve rechts aus 1400 uu/s (2 s)',boost:0,pos:[0,0],speed:1400,ticks:240,in:()=>({throttle:1,steer:1,slide:true})});
 add({name:'powerslide_kurz',txt:'Powerslide-Kurve rechts aus 1400 uu/s, nur 0,75 s (Anfangsphase)',boost:0,pos:[0,0],speed:1400,ticks:90,in:()=>({throttle:1,steer:1,slide:true})});
+/* Zusätzliche, NICHT abgestimmte Kurven-/Powerslide-Szenarien (Punkt 2/4): andere Tempi, halbe Lenkung, Lenkwechsel, Powerslide ohne Gas / mit Boost, Kurve mit Boost */
+for(const v of [300,900,1700])add({name:`kurve${v}`,txt:`Kurve rechts, volle Lenkung, ${v} uu/s, Vollgas (3 s)`,boost:0,pos:[0,0],speed:v,ticks:360,in:()=>({throttle:1,steer:1})});
+for(const k of [0.5,0.3])add({name:`kurve1200_${k*10}`,txt:`Kurve rechts, ${k} Lenkung, 1200 uu/s, Vollgas (3 s)`,boost:0,pos:[0,0],speed:1200,ticks:360,in:()=>({throttle:1,steer:k})});
+add({name:'lenkwechsel',txt:'Lenkwechsel: 1 s rechts, dann 1,5 s links, 1200 uu/s, Vollgas',boost:0,pos:[0,0],speed:1200,ticks:300,in:t=>({throttle:1,steer:t<120?1:-1})});
+add({name:'lenkwechsel_langsam',txt:'Lenkwechsel: 0,5 s rechts, dann 1,5 s links, 500 uu/s, Vollgas',boost:0,pos:[0,0],speed:500,ticks:240,in:t=>({throttle:1,steer:t<60?1:-1})});
+add({name:'powerslide_1s_ohne',txt:'Powerslide rechts aus 1400 uu/s ohne Gas (1 s)',boost:0,pos:[0,0],speed:1400,ticks:120,in:()=>({steer:1,slide:true})});
+add({name:'powerslide_3s_ohne',txt:'Powerslide rechts aus 1400 uu/s ohne Gas (3 s)',boost:0,pos:[0,0],speed:1400,ticks:360,in:()=>({steer:1,slide:true})});
+add({name:'powerslide_1s_boost',txt:'Powerslide rechts aus 1400 uu/s mit Boost (1 s)',boost:100,pos:[0,0],speed:1400,ticks:120,in:()=>({throttle:1,steer:1,slide:true,boost:true})});
+add({name:'powerslide_3s_boost',txt:'Powerslide rechts aus 1400 uu/s mit Boost (3 s)',boost:100,pos:[0,0],speed:1400,ticks:360,in:()=>({throttle:1,steer:1,slide:true,boost:true})});
+add({name:'powerslide_halb',txt:'Powerslide rechts, halbe Lenkung, aus 1400 uu/s, Vollgas (2 s)',boost:0,pos:[0,0],speed:1400,ticks:240,in:()=>({throttle:1,steer:.5,slide:true})});
+add({name:'kurve_boost',txt:'Kurve rechts, volle Lenkung, 1400 uu/s mit Boost (3 s)',boost:100,pos:[0,0],speed:1400,ticks:360,in:()=>({throttle:1,steer:1,boost:true})});
+add({name:'kurve_rueck',txt:'Rückwärts-Kurve rechts, volle Lenkung, -600 uu/s, Gas rückwärts (2 s)',boost:0,pos:[0,0],speed:-600,ticks:240,in:()=>({throttle:-1,steer:1})});
 add({name:'wand',txt:'Wandauffahrt: 1400 uu/s im Winkel 65 Grad auf die Seitenwand mit Rampe (2,2 s)',geom:'wall',boost:0,pos:[2400,-1500],yaw:65,speed:1400,ticks:264,in:()=>({throttle:1})});
 add({name:'wand_steil',txt:'Wandauffahrt: 1400 uu/s fast senkrecht (85 Grad) auf die Seitenwand (1,9 s)',geom:'wall',boost:0,pos:[2400,-1000],yaw:85,speed:1400,ticks:228,in:()=>({throttle:1})});
 add({name:'landung',txt:'Landung: schraeg (20 Grad Nase runter, 10 Grad Roll) aus 400 uu Hoehe, 800 uu/s vorwaerts',boost:0,air:true,pos:[0,-1500],y:400,speed:800,pitch:20,roll:10,ticks:180,in:()=>({})});
@@ -117,6 +129,8 @@ function rotDeg(a,b){
   return Math.acos(Math.max(-1,Math.min(1,(tr-1)/2)))/RAD;
 }
 const p95=a=>{const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor(b.length*.95))];};
+/* Gesamt-Gierwinkel (Grad, mit Vorzeichen, über Vorwärtsvektor in der Bodenebene aufsummiert) */
+function yawSum(a){let t=0;for(let i=1;i<a.length;i++){const h0=Math.atan2(a[i-1].f[0],a[i-1].f[2]),h1=Math.atan2(a[i].f[0],a[i].f[2]);let d=h1-h0;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;t+=d;}return t/RAD;}
 function compare(o,r){
   let path=0,pMax=0,vMax=0,hMax=0,yO=0,yR=0,rateO=0,rateR=0;const vv=[],rr=[];
   for(let i=0;i<o.length;i++){
@@ -129,7 +143,7 @@ function compare(o,r){
   }
   const n=o.length-1;
   return {path,pMax,pEnd:len(sub(o[n].p,r[n].p)),vMax,vEnd:Math.abs(len(o[n].v)-len(r[n].v)),vvMax:Math.max(...vv),vv95:p95(vv),vvEnd:vv[n],
-    rMax:Math.max(...rr),rr95:p95(rr),rEnd:rr[n],hMax,yO,yR,rateO,rateR,vRS:len(r[n].v),vOurs:len(o[n].v),groundO:o[n].ground,groundR:r[n].ground,start0:{p:len(sub(o[0].p,r[0].p)),r:rr[0]}};
+    rMax:Math.max(...rr),rr95:p95(rr),rEnd:rr[n],hMax,yO,yR,rateO,rateR,vRS:len(r[n].v),vOurs:len(o[n].v),groundO:o[n].ground,groundR:r[n].ground,yawO:yawSum(o),yawR:yawSum(r),start0:{p:len(sub(o[0].p,r[0].p)),r:rr[0]}};
 }
 /* Einstufung (Schwellen nach Autogroesse: Octane ist 118 uu lang). Gemessen werden die groesste Positionsabweichung und die 95-%-Werte (kurze Spitzen von 1-2 Ticks beim Aufsetzen zaehlen so nicht):
    "kaum spuerbar" = Position <= 1,5 % des Wegs (mindestens 15 uu), Tempo-Vektor <= 40 uu/s, Drehung <= 4 Grad;
@@ -196,7 +210,7 @@ for(const s of list){
   csv(join(OUT,s.name+'.ours.csv'),o);csv(join(OUT,s.name+'.rs.csv'),r);
   const m=compare(o,r);rows.push({s,m});
   if(m.start0.p>.01||m.start0.r>.05)console.warn(`  WARNUNG ${s.name}: Startzustand beider Seiten weicht ab (Position ${m.start0.p} uu, Lage ${m.start0.r} Grad): Achsen-Umrechnung pruefen`);
-  console.log(`${s.name.padEnd(16)} Weg ${m.path.toFixed(0).padStart(5)} uu | Pos max ${m.pMax.toFixed(1).padStart(6)} Ende ${m.pEnd.toFixed(1).padStart(6)} (${(100*m.pEnd/Math.max(m.path,1)).toFixed(1)} %) | Tempo max ${m.vMax.toFixed(0).padStart(3)} Ende ${m.vEnd.toFixed(0).padStart(3)} Vektor p95 ${m.vv95.toFixed(0).padStart(3)} | Drehung max ${m.rMax.toFixed(1).padStart(5)} p95 ${m.rr95.toFixed(1).padStart(5)} Ende ${m.rEnd.toFixed(1).padStart(5)} | Drehrate max ${m.rateO.toFixed(1)}/${m.rateR.toFixed(1)} rad/s | Hoehe max ${m.yO.toFixed(0)}/${m.yR.toFixed(0)} | ${rating(m)}`);
+  console.log(`${s.name.padEnd(16)} Weg ${m.path.toFixed(0).padStart(5)} uu | Pos max ${m.pMax.toFixed(1).padStart(6)} Ende ${m.pEnd.toFixed(1).padStart(6)} (${(100*m.pEnd/Math.max(m.path,1)).toFixed(1)} %) | Tempo max ${m.vMax.toFixed(0).padStart(3)} Ende ${m.vEnd.toFixed(0).padStart(3)} Vektor p95 ${m.vv95.toFixed(0).padStart(3)} | Drehung max ${m.rMax.toFixed(1).padStart(5)} p95 ${m.rr95.toFixed(1).padStart(5)} Ende ${m.rEnd.toFixed(1).padStart(5)} | Gier ${m.yawO.toFixed(0)}/${m.yawR.toFixed(0)} Grad | Drehrate max ${m.rateO.toFixed(1)}/${m.rateR.toFixed(1)} rad/s | Hoehe max ${m.yO.toFixed(0)}/${m.yR.toFixed(0)} | ${rating(m)}`);
 }
 const f1=x=>x.toFixed(1),f0=x=>x.toFixed(0);
 const md=['| Szenario | Weg (uu) | Position max / Ende (uu) | Ende in % des Wegs | Tempo max / Ende (uu/s) | Drehung max / Ende (Grad) | Einstufung |','|---|---:|---:|---:|---:|---:|---|',

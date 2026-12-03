@@ -50,10 +50,9 @@ export const H={
   STEER_ANGLE:sc(RL.STEER_ANGLE_CURVE),SLIDE_ANGLE:sc(RL.POWERSLIDE_STEER_CURVE),WHEELBASE:RL.CAR_WHEELBASE,
   /* Powerslide-Taste: Handbremsen-Wert steigt mit 5/s, fällt mit 2/s (RS) */
   HB_RISE:RL.POWERSLIDE_RISE_RATE,HB_FALL:RL.POWERSLIDE_FALL_RATE,
-  /* Seitenhaftung: Anteil der Quergeschwindigkeit, der pro 1/120-s-Tick abgebaut wird, bei Haftfaktor 1 · aus RS-Quelltext hergeleitet (rl.js LAT_GRIP_PER_TICK, ≈ 0,17 = 22/s),
-     gilt für die Translation; die Lenkung (Giranteil der Radimpulse) ersetzt die Lenkkurve. Wird mit LAT (Rutschanteil -> Faktor, RS LAT_FRICTION_CURVE) und im Powerslide
-     mit 0,1 (RS HANDBRAKE_LAT_FRICTION_FACTOR) multipliziert. */
-  GRIP_TICK:RL.LAT_GRIP_PER_TICK,LAT:RL.LAT_FRICTION_CURVE,HB_LAT:RL.HANDBRAKE_LAT_FACTOR,HB_LONG:RL.HANDBRAKE_LONG_CURVE,SLIP_MIN:RL.SLIP_MIN_SPEED*UU,
+  /* Seitenhaftung (Haftfaktor je Achse): RS LAT_FRICTION_CURVE (Rutschanteil -> Faktor), im Powerslide × 0,1 (RS HANDBRAKE_LAT_FRICTION_FACTOR), Längs × HB_LONG.
+     Die Rad-Seitenimpulse selbst (Relaxation, Gieren) stehen unten bei AX (Zwei-Achsen-Modell). */
+  LAT:RL.LAT_FRICTION_CURVE,HB_LAT:RL.HANDBRAKE_LAT_FACTOR,HB_LONG:RL.HANDBRAKE_LONG_CURVE,SLIP_MIN:RL.SLIP_MIN_SPEED*UU,
   /* Haftung ohne Gas nach Flächen-Normale hoch (Boden 1, Wand 0): RS NON_STICKY_FRICTION_FACTOR_CURVE */
   NON_STICKY:RL.NON_STICKY_CURVE,
   /* Sticky-Kraft in die Fläche: (STICKY_BASE + (Gas oder |v| > STOP_SPD ? 1-|n.hoch| : 0)) · Gravitation · RS _UpdateWheels.
@@ -108,13 +107,34 @@ export const H={
   /* Sekunden bis zum Respawn nach einer Demo · 3,0 */
   DEMO_RESPAWN:RL.DEMO_RESPAWN_TIME,
 };
-/* Gierrate (rad/s) bei Vollausschlag auf dem Boden. sp = |Vorwärtstempo| in Spiel-Einheiten/s, hb = Handbremsen-Wert 0..1.
-   Normal: Gierrate = v · kappa(v) (RLBot "Turning", Krümmung gemessen im Spiel, rl.js). Powerslide: Lenkwinkel wandert zur Powerslide-Kurve (RS),
-   die Krümmung wird um tan(Winkel)/tan(Normalwinkel) skaliert (Krümmung ~ tan(Winkel)/Radstand). Über 2500 uu/s (kappa-Tabelle endet) gilt tan(Winkel)/Radstand. */
-export function steerYawRate(sp,hb){
-  const v=sp/UU,d0=curve(H.STEER_ANGLE,sp);
-  let k=-1;for(const [a,b,c0,c1] of RL.TURN_CURVATURE)if(v>=a&&v<b){k=c0-c1*v;break;}
-  if(k<0)k=Math.tan(d0)/H.WHEELBASE;
-  if(hb>0){const d=d0+(curve(H.SLIDE_ANGLE,sp)-d0)*hb;k*=Math.tan(d)/Math.tan(d0);}
-  return v*k;
+/* Lenkwinkel (rad, Betrag bei Vollausschlag) der Vorderräder: RS Car.cpp _UpdateWheels, Kurve nach |Vorwärtstempo|, Powerslide-Wert hb mischt zur Powerslide-Kurve.
+   sp = |Vorwärtstempo| in Spiel-Einheiten/s. */
+export function steerAngle(sp,hb){
+  const d0=curve(H.STEER_ANGLE,sp);
+  return hb>0?d0+(curve(H.SLIDE_ANGLE,sp)-d0)*hb:d0;
 }
+/* Stationäre Gierrate (rad/s) bei Vollausschlag ohne Schlupf = v · tan(Lenkwinkel) / Radstand (kinematisches Einspurmodell; das ist der Endzustand des Zwei-Achsen-Modells in physics.js).
+   Nur noch für Bots (Lenkregler, Vorhersage); die Physik selbst rechnet die Gierrate als Zustand. */
+export function steerYawRate(sp,hb){return sp/UU*Math.tan(steerAngle(sp,hb))/H.WHEELBASE;}
+
+/* ---- Zwei-Achsen-Modell der Rad-Impulse (RS btVehicleRL.cpp calcFrictionImpulses/applyFrictionImpulses, btContactConstraint.cpp resolveSingleBilateral) ----
+   RocketSim lenkt nicht über eine Gierrate: jedes Rad bekommt je Tick einen Seitenimpuls  J = 0,2 (contactDamping) · m_eff · v_quer · Haftfaktor · (Masse/3) · dt  entlang seiner Achse,
+   angesetzt in der Bodenebene am Radort (ohne Höhe), dadurch Giermoment r×J / Izz; Motor und Bremse wirken entlang der Rad-Vorwärtsrichtung (vorn um den Lenkwinkel gedreht).
+   m_eff = 1 / (1/m + (r×n)ᵀ I⁻¹ (r×n)) am Aufstandspunkt (Höhe CAR_SPAWN_REST_Z über dem Schwerpunkt), I = Quader der Octane-Hitbox (RS Car.cpp _BulletSetup calculateLocalInertia).
+   Hier je ACHSE (zwei Räder zusammen, Radabstand quer gemittelt) statt je Rad. Längen und Tempi in Spiel-Einheiten.
+   a / b = Abstand Vorder- / Hinterachse vom Schwerpunkt (51,25 / 33,75 uu), YAW_PER_V = m/Izz (1/Länge²): Giertempo-Änderung = YAW_PER_V · Hebelarm · Geschwindigkeits-Änderung am Radort.
+   rate = contactDamping/3 je Sekunde: Geschwindigkeits-Änderung des Schwerpunkts je Achse = rate · m_eff(Achse) · Haftfaktor · v_quer · dt (bei dt=1/120 vorn 0,071, hinten 0,100 je Haftfaktor 1). */
+export const AX=(()=>{
+  const m=RL.CAR_MASS,[L,W,Hh]=RL.CAR_HB_SIZE,h=RL.CAR_SPAWN_REST_Z;
+  const Ix=m/12*(W*W+Hh*Hh),Iy=m/12*(L*L+Hh*Hh),Iz=m/12*(L*L+W*W);
+  const [aF,sF]=RL.CAR_WHEELS[0],[aR,sR]=[-RL.CAR_WHEELS[2][0],RL.CAR_WHEELS[2][1]];
+  /* m_eff eines Rads am Ort (rx, ry) für Achsrichtung n = (-sin d, cos d): r×n = (h·cos d, h·sin d, rx·cos d + ry·sin d) (Betrag der Komponenten, Rad am Boden) */
+  const meff=(rx,ry,d)=>{const c=Math.cos(d),s=Math.sin(d),arm=rx*c+ry*s;return 1/(1/m+h*h*c*c/Ix+h*h*s*s/Iy+arm*arm/Iz);};
+  const rate=RL.BT_CONTACT_DAMPING/3;
+  return{
+    a:aF*UU,b:aR*UU,YAW_PER_V:m/Iz/(UU*UU),
+    /* Rate je Sekunde der Vorderachse (zwei Räder, Lenkwinkel d) und der Hinterachse */
+    rateF:d=>rate*(meff(aF,sF,d)+meff(aF,-sF,d)),
+    rateR:rate*(meff(-aR,sR,0)+meff(-aR,-sR,0)),
+  };
+})();
