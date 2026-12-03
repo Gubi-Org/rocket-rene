@@ -9,14 +9,13 @@ import {rene,julius} from '../js/car.js';
 import {ball} from '../js/ball.js';
 import {pads,initPadData} from '../js/pads.js';
 import * as P from '../js/physics.js';
-import {PREFS} from '../js/config/handling.js';
 import {V} from '../js/util.js';
 initPadData(()=>({position:V()}));
 const u=x=>x*UU,up=c=>V(0,1,0).applyQuaternion(c.q),fw=c=>V(0,0,1).applyQuaternion(c.q);
 const X=V(1,0,0),Z=V(0,0,1),rad=d=>d*Math.PI/180;
 function frisch(speed=0){
   G.ballActive=false;G.kickoff=false;G.state='play';ball.pos.set(0,5,0);ball.vel.set(0,0,0);for(const p of pads)p.t=1e9;
-  P.place(julius,100,100);julius.dead=1e9;P.place(rene,0,-u(3000),0);rene.boost=0;rene.autoUpright=false;PREFS.autoUpright=true;
+  P.place(julius,100,100);julius.dead=1e9;P.place(rene,0,-u(3000),0);rene.boost=0;
   Object.assign(rene.input,{throttle:0,steer:0,pitch:0,roll:0,boost:false,slide:false,jumpHeld:false,jumpPressed:false});
   rene.vel.copy(fw(rene)).multiplyScalar(u(speed));return rene;
 }
@@ -46,25 +45,27 @@ for(const [axis,deg] of [[Z,75],[Z,90],[Z,-90],[X,75],[X,90],[X,-90]]){
   const c=gekippt(axis,deg,1);let maxTilt=0;for(let i=0;i<Math.round(.5/DT);i++){P.step(DT);maxTilt=Math.max(maxTilt,Math.acos(Math.min(1,Math.max(-1,up(c).y))));}
   assert.ok(maxTilt<=rad(Math.abs(deg))+.05,`AutoRoll ${deg}°: kippt nicht weiter weg (${(maxTilt*180/Math.PI).toFixed(0)}°)`);
 }
-/* (f) Flips: fahren mit Tempo, springen, nach d s Flip, danach Eingabe halten. Mit autoUpright höchstens 2,0 s Körperkontakt ohne Räder und gelandet; ohne autoUpright nach 3 s Räder oder Dach */
-function lauf(speed,h,d,pitch,steer,after,autoUp){
-  const c=frisch(speed);c.autoUpright=autoUp;const I=c.input;let t=0,tFlip=null,kontakt=0,landT=null;
+/* (f) Flips: fahren mit Tempo, springen, nach d s Flip, danach Eingabe halten. Ohne Hilfe (kein automatisches Aufrichten): höchstens 2,0 s Körperkontakt ohne Räder, nach 3 s Räder oder Dach, in Ruhe; Variante mit Auto-Flip-Sprung bei Dachlage: landet auf den Rädern */
+function lauf(speed,h,d,pitch,steer,after,flipHelp){
+  const c=frisch(speed);const I=c.input;let t=0,tFlip=null,kontakt=0,landT=null,tJump=0;
   I.jumpPressed=true;I.jumpHeld=true;
   for(let i=0;i<Math.round(8/DT);i++){
     if(t>=h)I.jumpHeld=false;
     if(tFlip===null&&t>=d){Object.assign(I,{pitch,steer,jumpPressed:true});tFlip=t;}else if(tFlip!==null&&t>tFlip+DT*1.5)Object.assign(I,after);
+    if(flipHelp&&tFlip!==null&&!c.onSurf&&c.contact>0&&t>tFlip+.3&&t>tJump){I.jumpPressed=true;tJump=t+.5;}   // Spieler springt bei Dachlage (Auto-Flip)
     const wasOn=c.onSurf;P.step(DT);t+=DT;
     if(tFlip!==null&&!c.onSurf&&c.contact>0)kontakt+=DT;
     if(tFlip!==null&&t>tFlip+.05&&c.onSurf&&!wasOn&&landT===null)landT=t-tFlip;
-    if(autoUp&&landT!==null&&t>tFlip+landT+.05)break;
-    if(!autoUp&&tFlip!==null&&t>=tFlip+3)break;
+    if(!flipHelp&&tFlip!==null&&t>=tFlip+3)break;
+    if(flipHelp&&c.onSurf&&up(c).y>.9&&tFlip!==null&&t>tFlip+.5&&t>tJump+.3)break;
   }
-  return {landT,kontakt,y:up(c).dot(c.n)};
+  return {landT,kontakt,y:up(c).dot(c.n),w:c.ang.length(),c};
 }
 const AFTER={los:{pitch:0,steer:0,throttle:0},gas:{pitch:0,steer:0,throttle:1},W:{pitch:1,steer:0,throttle:1}};
 for(const [speed,h,d,pitch,steer,after] of [[0,.2,.3,1,0,'los'],[800,.2,.3,1,0,'gas'],[1400,.05,.6,0,1,'los'],[2000,.2,.3,0,1,'W'],[800,.05,.3,1,.7,'gas'],[1400,.2,.15,-1,0,'gas']]){
-  const r=lauf(speed,h,d,pitch,steer,AFTER[after],true),name=`Flip ${speed} uu/s h${h} d${d} n${pitch} l${steer} ${after}`;
-  assert.ok(r.landT!==null&&r.landT<3.5,`${name}: gelandet (${r.landT})`);assert.ok(r.kontakt<=2,`${name}: Körperkontakt ${r.kontakt.toFixed(2)} s`);
-  const q=lauf(speed,h,d,pitch,steer,AFTER[after],false);assert.ok(Math.abs(q.y)>.8,`${name}: ohne autoUpright nach 3 s Räder oder Dach (${q.y.toFixed(2)})`);
+  const name=`Flip ${speed} uu/s h${h} d${d} n${pitch} l${steer} ${after}`;
+  const q=lauf(speed,h,d,pitch,steer,AFTER[after],false);assert.ok(Math.abs(q.y)>.8,`${name}: nach 3 s Räder oder Dach (${q.y.toFixed(2)})`);
+  assert.ok(q.kontakt<=2,`${name}: Körperkontakt ${q.kontakt.toFixed(2)} s`);
+  const r=lauf(speed,h,d,pitch,steer,AFTER[after],true);assert.ok(r.y>.9&&r.c.onSurf,`${name}: mit Sprung bei Dachlage wieder auf den Rädern (${r.y.toFixed(2)})`);
 }
 console.log('OK');

@@ -15,7 +15,6 @@ import {rene,julius} from '../js/car.js';
 import {ball} from '../js/ball.js';
 import {pads,initPadData} from '../js/pads.js';
 import * as P from '../js/physics.js';
-import {PREFS} from '../js/config/handling.js';
 import {V} from '../js/util.js';
 initPadData(()=>({position:V()}));
 const u=x=>x*UU;
@@ -31,7 +30,7 @@ function punkte(c){ // Weltpunkte der Hitbox-Ecken (s = sdf) und der Radmitten (
 /* Auto an der Rückwand des Tors bei sz (+1: Tor bei +z), Seitenabstand x, Starthöhe y, Nase nach unten */
 function lauf(sz,x,speed,y0,gas=1){
   G.ballActive=false;G.kickoff=false;G.state='play';ball.pos.set(0,5,0);ball.vel.set(0,0,0);for(const p of pads)p.t=1e9;
-  P.place(julius,100,100);julius.dead=1e9;P.place(rene,0,0,0);const c=rene;c.boost=0;c.autoUpright=false;PREFS.autoUpright=true;
+  P.place(julius,100,100);julius.dead=1e9;P.place(rene,0,0,0);const c=rene;c.boost=0;
   Object.assign(c.input,{throttle:gas,steer:0,pitch:0,roll:0,boost:false,slide:false,jumpHeld:false,jumpPressed:false});
   const up=V(0,0,-sz),fw=V(0,-1,0),left=new THREE.Vector3().crossVectors(up,fw);       // lokal x = links = oben × vorwärts
   c.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(left,up,fw));c.vq.copy(c.q);

@@ -17,7 +17,7 @@ const fw=c=>V(0,0,1).applyQuaternion(c.q);
 const X=V(1,0,0),Z=V(0,0,1);
 function frisch(){
   G.ballActive=false;G.kickoff=false;G.state='play';ball.pos.set(0,5,0);ball.vel.set(0,0,0);for(const p of pads)p.t=1e9;
-  P.place(julius,100,100);julius.dead=1e9;P.place(rene,0,0,0);rene.boost=0;rene.autoUpright=false;
+  P.place(julius,100,100);julius.dead=1e9;P.place(rene,0,0,0);rene.boost=0;
   Object.assign(rene.input,{throttle:0,steer:0,pitch:0,roll:0,boost:false,slide:false,jumpHeld:false,jumpPressed:false});
   return rene;
 }

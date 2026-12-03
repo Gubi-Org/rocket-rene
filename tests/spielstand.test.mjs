@@ -250,11 +250,16 @@ for(const f of ['js/spielstand.js','js/teilen.js','js/config/share.js']){
     else assert.ok(inSpec.has(k),k+' fehlt in SETTING_SPEC (Einstellung ginge nicht mit)');
   }
   for(const s of SS.SETTING_SPEC){
+    if(s.veraltet){assert.equal(s.k,'autoUpright','nur autoUpright ist veraltet');assert.ok(!S.SCHEMA[s.k],s.k+' (veraltet) ist nicht mehr im Schema');continue;}
     const sc=S.SCHEMA[s.k];assert.ok(sc,s.k+' nicht im Schema');
     assert.equal(sc.ok(sc.def),true);
     if(!s.bool){assert.equal(sc.ok(s.min),true,s.k+' min');assert.equal(sc.ok(s.max),true,s.k+' max');assert.equal(sc.ok(s.min-s.step),false,s.k+' unter min');assert.equal(sc.ok(s.max+s.step),false);
       assert.equal(sc.min,s.min);assert.equal(sc.max,s.max);assert.ok(Math.abs(sc.step-s.step)<1e-9,s.k+' step');}
   }
+  /* alter Code mit autoUpright (Bit 8 der Maske) bleibt lesbar; beim Übernehmen wird der Wert ignoriert (setSetting meldet false, kein Fehler) */
+  {const alt=SS.decodeCode(SS.codeFromLocal(mkProg(),{...SET},SS.SPEC_OK,NOW),SS.SPEC_OK,NOW);assert.equal(alt.data.settings.values.autoUpright,false,'alter Code liest autoUpright noch');
+   const gesetzt=[];const pr=mkProg({setT:0,selT:0});SS.applySaved(pr,alt.data,{okMap:SS.SPEC_OK,settings:{},setSetting:(k,v)=>{if(!S.SCHEMA[k])return false;gesetzt.push(k);return true;},now:NOW});
+   assert.ok(!gesetzt.includes('autoUpright')&&gesetzt.includes('deadzone'),'autoUpright wird beim Übernehmen ignoriert, der Rest gesetzt');}
   const sh=S.SCHEMA.exportHint;assert.ok(sh&&sh.type==='toggle'&&sh.def===true&&sh.label&&sh.tab&&S.SETTINGS_TABS.some(t=>t.id===sh.tab),'Schalter Export-Hinweis');
   /* mit den echten Prüfungen: Rundreise aller Standardwerte */
   const okMap=Object.fromEntries(Object.entries(S.SCHEMA).map(([k,v])=>[k,v.ok]));

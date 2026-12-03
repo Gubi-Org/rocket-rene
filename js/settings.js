@@ -9,7 +9,6 @@ import {LEVELS,setQualityLevel} from './textures.js';
 import {setVolumes} from './audio.js';
 import {setFpsVisible,setAutoQuality,onDowngrade,startPerf} from './perf.js';
 import {G} from './state.js';
-import {PREFS} from './config/handling.js';
 
 export const SETTINGS_KEY='rocketRene.settings.v1';
 const isBool=v=>typeof v==='boolean';
@@ -44,8 +43,6 @@ export const SCHEMA={
   camHeight:{def:D.height,ok:rng(40,200),apply:v=>{setCam({height:v});},tab:'steuerung',label:'Kamerahöhe',type:'range',min:40,max:200,step:10,unit:'',order:60},
   camStiffness:{def:D.stiffness,ok:rng(0,1),apply:v=>{setCam({stiffness:v});},tab:'steuerung',label:'Kamera-Steifheit',type:'range',min:0,max:1,step:.05,unit:'',order:70,hint:'1 = starr am Auto, 0 = locker.'},
   followWall:{def:false,ok:isBool,apply:v=>setCam({followWall:v}),tab:'steuerung',label:'Kamera folgt der Wand',type:'toggle',order:80}, // Kamera dreht an der Wand mit
-  /* Nach Dachlandung richtet sich das Auto nach ca. 1 s selbst auf (physics.js, Wert über PREFS; Bots und fremde Spieler immer an) */
-  autoUpright:{def:true,ok:isBool,apply:v=>{PREFS.autoUpright=v;},tab:'steuerung',label:'Automatisch aufrichten',type:'toggle',order:85,hint:'Nach einer Dachlandung stellt sich das Auto nach ca. 1 s selbst auf die Räder.'},
   vibration:{def:true,ok:isBool,tab:'steuerung',label:'Controller-Vibration',type:'toggle',order:90},
   /* Nach einem Spiel mit neuem Fortschritt einmal pro Sitzung "Code sichern?" anbieten (spielstand.js, ui.js) */
   exportHint:{def:true,ok:isBool,tab:'steuerung',label:'Hinweis „Code sichern“ nach dem Spiel',type:'toggle',order:95,hint:'Nach einem Spiel mit neuem Fortschritt kommt höchstens einmal pro Sitzung ein Hinweis, den Spielstand-Code zu sichern.'},

@@ -33,7 +33,7 @@ export const SETTING_SPEC=[
   {k:'camHeight',min:40,max:200,step:10},
   {k:'camStiffness',min:0,max:1,step:.05},
   {k:'followWall',bool:true},
-  {k:'autoUpright',bool:true},
+  {k:'autoUpright',bool:true,veraltet:true},   // VERALTET (Einstellung seit 0.9.3 entfernt): bleibt an dieser Stelle, damit alte Codes lesbar bleiben; der Wert wird beim Übernehmen ignoriert (nicht mehr in SCHEMA)
   {k:'vibration',bool:true},
   {k:'volMaster',min:0,max:100,step:5},
   {k:'volMusic',min:0,max:100,step:5},

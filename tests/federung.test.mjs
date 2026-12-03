@@ -16,7 +16,7 @@ const u=x=>x*UU,uu=x=>x/UU;
 const near=(a,b,tol,msg)=>assert.ok(Math.abs(a-b)<=tol,`${msg}: ${a} vs ${b} (Toleranz ${tol})`);
 function frisch(){
   G.ballActive=false;G.kickoff=false;G.state='play';ball.pos.set(0,u(2000),0);ball.vel.set(0,0,0);for(const p of pads)p.t=1e9;
-  P.place(julius,100,100);julius.dead=1e9;P.place(rene,0,-u(2000),0);rene.boost=0;rene.autoUpright=false;
+  P.place(julius,100,100);julius.dead=1e9;P.place(rene,0,-u(2000),0);rene.boost=0;
   Object.assign(rene.input,{throttle:0,steer:0,pitch:0,roll:0,boost:false,slide:false,jumpHeld:false,jumpPressed:false});
   return rene;
 }

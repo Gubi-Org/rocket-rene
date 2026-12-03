@@ -11,10 +11,10 @@ import {sdf,normalAt} from './sdf.js';
 import {tq,tq2,tv,tv2,tv3,tA,tB,tC,tD,tN,fwd,upOf} from './scratch.js';
 import {emit} from './events.js';
 import {G} from './state.js';
-import {cars,getLocalPid} from './car.js';
+import {cars} from './car.js';
 import {ball as ballMain} from './ball.js';
 import {pads} from './pads.js';
-import {H,PREFS,curve,steerYawRate} from './config/handling.js';
+import {H,curve,steerYawRate} from './config/handling.js';
 
 /* ---------- Auto ---------- */
 const aF=V(),aU=V(),aR=V(),aW=V();
@@ -22,7 +22,7 @@ function alignTo(c,n){upOf(c,tv3);if(tv3.dot(n)>.99999)return;c.q.premultiply(tq
 /* Landung: Auto richtet sich an der Fläche aus (Dach-Landung kommt später) und sitzt danach CARH über ihr */
 function land(c,n){
   const s0=sdf(c.pos.x,c.pos.y,c.pos.z),vn=c.vel.dot(n);lQ.copy(c.q);lW.copy(c.ang);
-  c.onSurf=true;c.n.copy(n);alignTo(c,n);c.hasFlipped=false;c.flipT=0;c.jumping=false;c.didJump=0;c.autoFlipT=0;c.contact=0;c.uprightT=0;c.uprightP=0;
+  c.onSurf=true;c.n.copy(n);alignTo(c,n);c.hasFlipped=false;c.flipT=0;c.jumping=false;c.didJump=0;c.autoFlipT=0;c.contact=0;
   springLand(c,n,s0,vn);c.ang.set(0,0,0);
   c.pos.addScaledVector(n,CARH-s0);if(vn<0)c.vel.addScaledVector(n,-vn);}
 /* ---------- Federung (RS btVehicleRL.cpp updateSuspension; Werte rl.js / handling.js H.SUSP) ----------
@@ -90,7 +90,6 @@ function reach(c,n){
    Während das Flip-Drehmoment (0,65 s) wirkt, ist die Luftsteuerung aus; nur Nick-Eingabe gegen die Flip-Richtung schwächt das Nick-Moment um (1−|Eingabe|) und schaltet sie ein (Flip-Cancel).
    Pitch-Eingabe ist bis 0,95 s nach dem Flip gesperrt. */
 function airTorque(c,dt){
-  if(c.uprightP>0)return uprightStep(c,dt);
   if(c.autoFlipT>0){ // Auto-Flip (RS _UpdateAutoFlip): Winkeltempo wächst um 50 rad/s² um die Längsachse (dann auf 5,5 rad/s begrenzt), Luftsteuerung aus
     fwd(c,aF);c.ang.addScaledVector(aF,CAR_AUTOFLIP_TORQUE*c.autoFlipS*dt);const m=c.ang.length();if(m>H.MAX_ANG)c.ang.multiplyScalar(H.MAX_ANG/m);
     c.autoFlipT=Math.max(0,c.autoFlipT-dt);
@@ -98,17 +97,6 @@ function airTorque(c,dt){
   const w=c.ang.length();if(w>1e-6)c.q.premultiply(tq.setFromAxisAngle(tv.copy(c.ang).divideScalar(w),w*dt)).normalize();
   return false;
 }
-/* Automatisch aufrichten (Einstellung autoUpright, config/handling.js PREFS): weiche Drehung in UPRIGHT_TIME s an die Flächen-Normale c.n; am Ende Landung auf den Rädern.
-   Gibt true zurück, wenn gelandet wurde (updateCar endet dann für diesen Schritt). */
-function uprightStep(c,dt){
-  const n=c.n;upOf(c,aU);const th=Math.acos(clamp(aU.dot(n),-1,1)),f=Math.min(1,dt/Math.max(dt,c.uprightP));
-  if(th>1e-4){aR.crossVectors(aU,n);if(aR.lengthSq()<1e-8)fwd(c,aR);aR.normalize();c.q.premultiply(tq.setFromAxisAngle(aR,th*f)).normalize();}
-  c.ang.set(0,0,0);c.uprightP=Math.max(0,c.uprightP-dt);
-  if(c.uprightP>0)return false;
-  c.uprightT=0;if(sdf(c.pos.x,c.pos.y,c.pos.z)<CARH*3){land(c,n);return true;}
-  return false;
-}
-function wantUpright(c){return c.autoUpright!==undefined?!!c.autoUpright:(c.isBot||c.pid!==getLocalPid()?true:PREFS.autoUpright);}
 function airControl(c,dt){
   const inp=c.input;
   aW.copy(c.ang).applyQuaternion(tq2.copy(c.q).invert());
@@ -157,14 +145,10 @@ function startFlip(c){
 export function updateCar(c,dt){
   if(c.contact===undefined){c.contact=0;c.autoFlipT=0;c.autoFlipS=1;c.didJump=0;}
   if(c.wheels===undefined)c.wheels=0;
-  if(c.jumpBuf===undefined)c.jumpBuf=0;
   if(c.xCd===undefined)c.xCd=0; // Sperre des Extra-Impulses (carBall), steht in CAR_SIM_FIELDS
-  if(c.uprightT===undefined){c.uprightT=0;c.uprightP=0;}
   const inp=c.input,wasBoost=c.boosting;c.boosting=false;c.stickCd-=dt;c.bumpCd-=dt;
-  /* Sprung-Eingabepuffer (bewusste Abweichung von RocketSim, das keinen hat): eine Sprung-Flanke bleibt H.JUMP_BUFFER_T (0,1 s) gültig und wird ausgeführt, sobald Bodensprung oder Doppelsprung/Flip möglich ist
-     (Landung noch mit weniger als 3 Rädern, Halte-Phase des ersten Sprungs). Jede ausgeführte Aktion (Bodensprung, Flip, Auto-Flip) löscht den Puffer: ein Druck löst nie zwei Sprünge aus. */
+  /* Sprung wie RocketSim: nur die Flanke dieses Ticks (input.js hält sie bis zum nächsten Physik-Schritt), kein Eingabepuffer; wirkt nur, wenn die Bedingung in diesem Tick erfüllt ist */
   let jp=!!inp.jumpPressed;
-  if(jp)c.jumpBuf=H.JUMP_BUFFER_T;else if(c.jumpBuf>0){c.jumpBuf=Math.max(0,c.jumpBuf-dt);jp=c.jumpBuf>0;}
   /* Supersonic (RS Car.cpp _PostTickUpdate): ab 2200 uu/s; wer schon supersonic ist, bleibt es bis 2100 uu/s, aber nur solange die Supersonic-Zeit unter 1 s liegt
      (die Zeit zählt ab dem Start weiter, auch über 2200 uu/s; danach gilt wieder die Startschwelle) */
   const spd0=c.vel.length();
@@ -180,7 +164,7 @@ export function updateCar(c,dt){
        Decke-nahe Flächen halten nicht; ohne Gas und Tempo fällt das Auto auch von Wänden (Haftfaktor < 0,5) */
     const held=hasGas||asp0>H.STOP_SPD;
     if(n.y+H.STICKY_BASE+(held?1-Math.abs(n.y):0)<=0||(!held&&n.y<H.NON_STICKY_HOLD)){
-      c.onSurf=false;c.vel.addScaledVector(n,H.WALL_PUSH);c.airT=0;c.canFlip=true;c.jumping=false;c.hasFlipped=false;c.flipT=0;c.stickCd=.35;c.didJump=0;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);
+      c.onSurf=false;c.airT=0;c.canFlip=true;c.jumping=false;c.hasFlipped=false;c.flipT=0;c.stickCd=.35;c.didJump=0;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);
     }
   }
   if(c.onSurf){
@@ -209,7 +193,7 @@ export function updateCar(c,dt){
     c.vel.y-=GRAV*dt;const gn=c.vel.dot(n);c.vel.addScaledVector(n,-gn);
     const sv=c.vel.length();if(sv>H.MAX_SPEED)c.vel.multiplyScalar(H.MAX_SPEED/sv);
     c.fs=fs;
-    if(jp){c.jumpBuf=0;c.onSurf=false;c.vel.addScaledVector(n,H.JUMP_IMPULSE);c.jumping=true;c.didJump=1;c.jumpT=0;c.airT=0;c.canFlip=true;c.hasFlipped=false;c.flipT=0;c.stickCd=.2;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);inp.jumpPressed=false;jp=false;emit('jump',c);}
+    if(jp){c.onSurf=false;c.vel.addScaledVector(n,H.JUMP_IMPULSE);c.jumping=true;c.didJump=1;c.jumpT=0;c.airT=0;c.canFlip=true;c.hasFlipped=false;c.flipT=0;c.stickCd=.2;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);inp.jumpPressed=false;jp=false;emit('jump',c);}
     else{
       const sp1=c.vel.length();c.pos.addScaledVector(c.vel,dt);
       const s2=sdf(c.pos.x,c.pos.y,c.pos.z);normalAt(c.pos,tN);
@@ -230,8 +214,8 @@ export function updateCar(c,dt){
     else c.jumping=false;
   }
   if(!c.jumping&&c.didJump)c.airT+=dt; // Flip-Fenster zählt ab Ende des Haltens; ohne Sprung (abgefallen) läuft es nicht ab (RS airTimeSinceJump = 0, wenn hasJumped nicht gesetzt)
-  if(jp&&c.contact&&!c.jumping&&!c.autoFlipT&&autoFlip(c)){inp.jumpPressed=false;jp=false;c.jumpBuf=0;}
-  if(jp&&c.canFlip&&!c.jumping&&!c.autoFlipT&&c.airT<H.FLIP_WINDOW){startFlip(c);inp.jumpPressed=false;c.jumpBuf=0;}
+  if(jp&&c.contact&&!c.jumping&&!c.autoFlipT&&autoFlip(c)){inp.jumpPressed=false;jp=false;}
+  if(jp&&c.canFlip&&!c.jumping&&!c.autoFlipT&&c.airT<H.FLIP_WINDOW){startFlip(c);inp.jumpPressed=false;}
   /* senkrechtes Tempo wird beim Flip gedämpft (0,15–0,65 s, nach 0,21 s nur beim Fallen), RS FLIP_Z_DAMP */
   if(c.hasFlipped&&c.flipT>=H.FLIP_DAMP_FROM&&c.flipT<H.FLIP_TORQUE_T&&(c.vel.y<0||c.flipT<H.FLIP_DAMP_UNTIL_FALL))c.vel.y*=Math.pow(H.FLIP_DAMP_FACTOR,dt/DT);
   if(airTorque(c,dt)===true)return;
@@ -254,9 +238,6 @@ export function updateCar(c,dt){
     /* AutoRoll (RS _UpdateAutoRoll): mit Gas und 1-3 Radstrahlen oder Körperkontakt drückt es das Auto zur Fläche und dreht es mit den Rädern nach unten */
     if(hasGas&&(touch||(c.stickCd<=0&&nw>0)))autoRoll(c,tN,dt);}
   c.wheels=nw; // Radstrahlen am Boden in diesem Schritt: im nächsten gilt bei > 0 keine Spieler-Luftsteuerung (RS: nur bei 0 Rädern)
-  /* Aufrichten: nur bei Körperkontakt ohne Radkontakt, ruhig liegend (|ang| < UPRIGHT_ANG, sonst kippt das Auto noch von selbst), ohne Sprung-Flip; Kontaktverlust setzt den Zähler zurück */
-  if(touch||c.contact>0){if(wantUpright(c)&&!c.autoFlipT&&c.ang.length()<H.UPRIGHT_ANG){c.uprightT+=dt;if(c.uprightT>=H.UPRIGHT_WAIT&&!(c.uprightP>0))c.uprightP=H.UPRIGHT_TIME;}else if(!(c.uprightP>0))c.uprightT=0;}  // Kontakt flackert beim Kippen: die Restzeit zählt mit
-  else if(!(c.uprightP>0))c.uprightT=0;
   c.contact=touch?CONTACT_HOLD:Math.max(0,c.contact-dt); // Restzeit: Berührung flackert, wenn das Auto sich dreht; RS nimmt ebenfalls den Kontakt des Vorticks
 }
 const wX=V(),wU=V(),wF=V(),CONTACT_HOLD=.1,RAY_NEAR=Math.max(CAR_REACH,CAR_RAY_REACH);
@@ -321,15 +302,24 @@ function autoRoll(c,n,dt){
   c.vel.addScaledVector(arD,H.AUTOROLL_FORCE*dt);
   c.ang.addScaledVector(arF,tr*rf*H.AUTOROLL_TORQUE*dt).addScaledVector(arR,tf*ff*H.AUTOROLL_TORQUE*dt);
 }
-/* Sprung beim Liegen auf dem Dach/der Seite (RS _UpdateAutoFlip, verallgemeinert: überall, wo das Auto ohne Räder an der Fläche liegt): Stoß weg von der Fläche (RS: 200 uu/s gegen Auto-Oben)
-   und Drehung um die Längsachse (50 rad/s², Dauer 0,4 s · Winkel/π) zur Fläche hin */
+/* Auto-Flip (RS Car.cpp _UpdateAutoFlip), genau wie RocketSim: nur bei Sprung-Flanke + Weltkontakt, Kontakt-Normale mit Hoch-Anteil > 0,707 (CAR_AUTOFLIP_NORMZ_THRESH)
+   und |Roll| > 2,8 rad (fast umgedreht). Roll = Winkel zwischen Auto-Oben und dem Oben ohne Roll (Welt-Oben senkrecht zur Längsachse); steht die Nase senkrecht, ist der Roll undefiniert (kein Auto-Flip).
+   Dann: Stoß 200 uu/s entgegen Auto-Oben, Drehung um die Längsachse (50 rad/s², Dauer 0,4 s · |Roll|/π). Auf der Seite liegend gibt es keinen Auto-Flip (RS), dort kippt das Auto von selbst. */
+const afF=V(),afR=V();
+/* Roll des Autos in rad (0..π) wie oben beschrieben, 0 bei senkrechter Nase */
+function carRoll(c){
+  upOf(c,aU);fwd(c,afF);afR.set(0,1,0).addScaledVector(afF,-afF.y);const l=afR.length();if(l<1e-3)return 0;afR.divideScalar(l);
+  return Math.acos(clamp(afR.dot(aU),-1,1));
+}
+/* Würde ein Sprung jetzt einen Auto-Flip auslösen (RS-Bedingungen ohne die Sprung-Flanke)? Auch für die Bots. */
+export function autoFlipPossible(c){return c.n.y>CAR_AUTOFLIP_NORMZ_THRESH&&carRoll(c)>CAR_AUTOFLIP_ROLL_THRESH;}
 function autoFlip(c){
-  const n=c.n;upOf(c,aU);const d=aU.dot(n);if(d>=.5)return false;
+  if(!autoFlipPossible(c))return false;
+  const n=c.n,roll=carRoll(c);upOf(c,aU);
   const rn=-wX.set(1,0,0).applyQuaternion(c.q).dot(n);                 // lokal +x = links, also rechts · n = -x · n
   c.autoFlipS=Math.abs(rn)<1e-3?(c.autoFlipS||1):Math.sign(rn);
-  c.autoFlipT=CAR_AUTOFLIP_TIME*(Math.acos(clamp(d,-1,1))/Math.PI);
-  if(d<-.5)c.vel.addScaledVector(aU,-CAR_AUTOFLIP_IMPULSE*UU);else c.vel.addScaledVector(n,CAR_AUTOFLIP_IMPULSE*UU);
-  c.uprightT=0;c.uprightP=0;emit('jump',c);return true;
+  c.autoFlipT=CAR_AUTOFLIP_TIME*(roll/Math.PI);
+  c.vel.addScaledVector(aU,-CAR_AUTOFLIP_IMPULSE*UU);emit('jump',c);return true;
 }
 /* ---------- Ball ----------
    Starre Vollkugel (Trägheit 2/5·m·r², Bullet-Kugel wie RocketSim) mit Drehung ball.angVel.
@@ -524,13 +514,13 @@ export function carCar(a,b){
 }
 /* Felder, die updateCar zwischen zwei Schritten braucht (Online-Vorhersage kopiert damit den Host-Zustand). Nur Vector3, Quaternion, Bool und Zahlen. */
 export const CAR_SIM_FIELDS=['pos','vel','q','ang','n','onSurf','boosting','boost','boostT','sup','superT','jumping','jumpT','airT','canFlip','hasFlipped','flipT','flipTx','flipTz',
-  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','uprightT','uprightP','sprH','sprV','sprP','sprPw','sprR','sprRw','wheels','jumpBuf','hitCd','xCd'];
+  'hb','yawW','stickCd','bumpCd','didJump','autoFlipT','autoFlipS','contact','sprH','sprV','sprP','sprPw','sprR','sprRw','wheels','hitCd','xCd'];
 export function demo(victim,killer){
   victim.dead=H.DEMO_RESPAWN;victim.deathPos.copy(victim.pos);killer.demos++;
   emit('demo',victim,killer); // Explosion, Sound, Wackeln, Chat, Schulterzucken
 }
 export function place(c,x,z,yaw){c.pos.set(x,CARH,z);c.vel.set(0,0,0);c.q.setFromAxisAngle(UP,yaw===undefined?Math.atan2(-x,-z):yaw);c.vq.copy(c.q);c.n.set(0,1,0);c.onSurf=true;
-  c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;c.didJump=0;c.autoFlipT=0;c.autoFlipS=1;c.contact=0;c.wheels=0;c.jumpBuf=0;c.uprightT=0;c.uprightP=0;
+  c.flipT=0;c.hasFlipped=false;c.jumping=false;c.jumpT=0;c.canFlip=false;c.airT=0;c.hb=0;c.boostT=0;c.sup=false;c.superT=0;c.bumpCd=0;c.bumpWho=null;c.yawW=0;c.didJump=0;c.autoFlipT=0;c.autoFlipS=1;c.contact=0;c.wheels=0;
   springOff(c);c.ang.set(0,0,0);c.boost=BOOST_SPAWN;c.dead=0;c.ai.js=0;c.ai.t=0;c.stickCd=0;}
 /* Respawn nach Demo an einem der 4 RL-Plätze (rl.js). RL würfelt; hier reihum, damit die Physik deterministisch bleibt (Online).
    Das Auto fällt aus 36 uu Höhe auf die Räder (RS CAR_RESPAWN_Z) */

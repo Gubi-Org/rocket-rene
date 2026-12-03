@@ -3,7 +3,7 @@ import * as RL from './rl.js';
 /* Fahrgefühl: alle Werte, die das Verhalten der Autos bestimmen, an einer Stelle.
    Maßstab: 1 uu (Rocket-League-Einheit) = UU Spiel-Einheiten. Tempo in Spiel-Einheiten/s = uu/s × UU, Beschleunigung = uu/s² × UU, Zeiten in s, Winkel in rad.
    Zu jedem Wert steht: RL-Wert in uu · Quelle (RS = RocketSim RLConst.h/Car.cpp, MIT-Lizenz; RLB = RLBot-Wiki; Rohwerte in rl.js). Eigene Näherungen sind als solche markiert.
-   Die Fahrwerte (außer WALL_PUSH) sind unverändert die von RocketSim; zum Zurückstellen die Rohwerte in rl.js ändern. */
+   Die Fahrwerte sind unverändert die von RocketSim; zum Zurückstellen die Rohwerte in rl.js ändern. */
 const sc=pts=>pts.map(([x,y])=>[x*UU,y]);
 const sc2=pts=>pts.map(([x,y])=>[x*UU,y*UU]);   // Tempo-Kurven: x und y sind uu/s
 /* Lineare Kurve, außerhalb der Stützpunkte auf die Randwerte geklemmt (wie RocketSim LinearPieceCurve) */
@@ -12,9 +12,6 @@ export function curve(pts,x){
   for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const t=(x-pts[i-1][0])/(pts[i][0]-pts[i-1][0]);return pts[i-1][1]+t*(pts[i][1]-pts[i-1][1]);}
   return pts[pts.length-1][1];
 }
-/* Einstellungen, die die Physik braucht, aber nicht selbst aus settings.js lesen darf (Determinismus): settings.js setzt sie, physics.js liest nur hier.
-   autoUpright = Wert des lokalen Spielers; Bots und fremde Spieler (Host) bekommen immer an. Pro Auto überschreibt c.autoUpright (true/false) den Wert. */
-export const PREFS={autoUpright:true};
 /* Federung aus den RS-Rohwerten: Rad i = {f,s} lokale Lage (vorwärts, seitlich), k = Federkonstante je Masse (1/s²), cd = Dämpfungsfaktor je Masse (Skala/Masse), x0 = Ruhe-Einfederung. */
 function suspension(){
   const wheels=RL.CAR_WHEEL_RAYS.map(([f,s],i)=>{const sc=i<2?RL.SUSP_SCALE_FRONT:RL.SUSP_SCALE_BACK;return{f:f*UU,s:s*UU,k:sc*RL.SUSP_SPRING/RL.CAR_MASS,cd:sc/RL.CAR_MASS,x0:0};});
@@ -62,8 +59,7 @@ export const H={
   /* Sticky-Kraft in die Fläche: (STICKY_BASE + (Gas oder |v| > STOP_SPD ? 1-|n.hoch| : 0)) · Gravitation · RS _UpdateWheels.
      Ohne Gas und Tempo nutzt das Auto an Flächen mit n.hoch unter NON_STICKY_HOLD keinen Halt mehr (Haftfaktor < 0,5): es fällt ab */
   STICKY_BASE:RL.STICKY_BASE,NON_STICKY_HOLD:.7075,
-  /* Stoß weg von der Fläche beim Abfallen (kein Teil von RL; verhindert sofortiges Wiederlanden) · 100 uu/s · EIGENE Näherung */
-  WALL_PUSH:100*UU,
+
 
   /* ---- Sprung ---- */
   /* Sofort-Impuls · 291,67 uu/s · Halte-Beschleunigung solange gehalten · 1458,33 uu/s² · Mindest-/Höchsthaltezeit 0,025 / 0,2 s · in der Mindestzeit ×0,62 */
@@ -90,7 +86,9 @@ export const H={
 
   /* ---- Dach/Seite/Körperkontakt ---- */
   /* Hitbox gegen Arena ist ein Starrkörper-Kontakt (physics.js worldContact): Reibung CARWORLD_FRICTION 0,3, Trägheit der Box, keine Winkeldämpfung, Luftsteuerung voll.
-     Aufprall der Karosserie ohne Rückprall (RS CARWORLD 0,3, bei uns 0: RS dämpft über Federung und Rad-Reibung) · EIGENE Näherung */
+     Aufprall der Karosserie ohne Rückprall: RS setzt Restitution 0,3 (RLConst CARWORLD_COLLISION_RESTITUTION, Arena.cpp _BtCallback_OnCarWorldCollision; rl.js CARWORLD_RESTITUTION), bei uns 0 · EIGENE Näherung.
+     Gemessen mit 0,3 (0.9.3): Dach-Fall 300 uu springt mit 174 uu/s zurück (0 -> 0,8 uu/s), 55 statt 0 Abpraller in 288 Flips, und die Auto-Einschläge am Torpfosten
+     (tests/torecke.test.mjs, 340 Läufe) sacken bis 38 uu in die Pfostenecke (0 -> 5,3 uu Eindringen); darum bleibt 0, bis die sdf-Näherung der Tor-Ecke das aushält. */
   BODY_E:0,
   /* AutoRoll (RS CAR_AUTOROLL_FORCE/TORQUE): mit Gas und 1-3 Radstrahlen oder Körperkontakt Kraft in die Fläche (100 uu/s²) und Drehung zu den Rädern (80 rad/s²) */
   AUTOROLL_FORCE:RL.CAR_AUTOROLL_FORCE*UU,AUTOROLL_TORQUE:RL.CAR_AUTOROLL_TORQUE,
@@ -98,11 +96,6 @@ export const H={
   GROUND_WHEELS:3,
   /* Bodenkontakt in den ersten JUMP_MIN_TIME + JUMP_RESET_TIME_PAD (0,05 s) nach dem Absprung zählt nicht als Landung (RS _UpdateJump) */
   JUMP_RESET_T:RL.JUMP_MIN_TIME+RL.JUMP_RESET_TIME_PAD,
-  /* Sprung-Eingabepuffer in s (Abweichung von RocketSim): eine nicht ausführbare Sprung-Flanke gilt noch so lange und wird ausgeführt, sobald Sprung/Flip möglich ist (physics.js updateCar) */
-  JUMP_BUFFER_T:.1,
-  /* Automatisch aufrichten (Einstellung autoUpright): liegt das Auto UPRIGHT_WAIT s mit Körperkontakt, ohne Radkontakt und ruhig (|Winkeltempo| < UPRIGHT_ANG rad/s) an der Fläche,
-     dreht es sich in UPRIGHT_TIME s an die Flächen-Normale (Hilfe fürs Dach: dort bleibt das Auto sonst liegen) */
-  UPRIGHT_WAIT:1,UPRIGHT_TIME:.3,UPRIGHT_ANG:1,
 
   /* ---- Federung (RS btVehicleRL.cpp, Werte in rl.js): je Rad Feder und Dämpfer entlang der Flächen-Normale, Starrkörper-Trägheit der Hitbox (IX Nick, IZ Roll).
      Hier nur Spiel-Einheiten; die Ruhelage je Rad (x0) folgt aus Gewicht + Sticky-Kraft (Summe 1,5 · Gravitation), so dass das Auto in Ruhe genau CARH über der Fläche steht (Einfederung 0 = Ruhe). */

@@ -33,7 +33,7 @@ const run=(c,t,f)=>{const n=Math.round(t/DT);for(let i=0;i<n;i++){if(f)f(i);P.st
 
 /* ---- Dach- und Seitenlage: kein Aufkleben, aber mit Sprung (Auto-Flip) kommt das Auto wieder auf die Räder ---- */
 function fallen(rollWinkel){
-  const c=frisch();c.onSurf=false;c.pos.set(0,u(300),0);c.q.setFromAxisAngle(V(0,0,1),rollWinkel);c.autoUpright=false;c.canFlip=false;c.stickCd=0;c.vel.set(u(200),0,0);
+  const c=frisch();c.onSurf=false;c.pos.set(0,u(300),0);c.q.setFromAxisAngle(V(0,0,1),rollWinkel);c.canFlip=false;c.stickCd=0;c.vel.set(u(200),0,0);
   run(c,2);return c;
 }
 /* Seite: liegt der Schwerpunkt ausserhalb der Auflagefläche (RL), kippt das Auto von selbst auf die Räder (tests/kante.test.mjs); hier nur Dach und Dach schräg */

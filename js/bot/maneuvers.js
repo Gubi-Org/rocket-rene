@@ -6,6 +6,7 @@ import {tq2,tA,tB,tC,tD,fwd,upOf} from '../scratch.js';
 import {sdf,normalAt} from '../sdf.js';
 import {ball} from '../ball.js';
 import {cars} from '../car.js';
+import {autoFlipPossible} from '../physics.js';
 import {pred} from './predict.js';
 import {S,atkOf,ballIdx,tFlight} from './decide.js';
 
@@ -119,12 +120,14 @@ export function maneuver(c,dt,L){
   const ai=c.ai,inp=c.input,atk=atkOf(c);
   ai.dodgeCd-=dt;
   if(ai.js===0&&ai.man){ai.man='';} // place() hat zurückgesetzt (Anstoß, Respawn)
-  // Aufrichten: Auto liegt ohne Räder an einer Fläche -> Sprung = Auto-Flip der Physik
+  /* Aufrichten wie ein Spieler in RL (keine automatische Aufrichtung): Dachlage am Boden (RS-Bedingung für den Auto-Flip) -> Sprung = Auto-Flip der Physik;
+     sonst (Seite, schräg, Nase/Heck) Luftsteuerung zur Fläche mit Gas (AutoRoll), das Auto kippt dabei auf die Räder */
   if(!c.onSurf&&c.contact&&!ai.man){
     upOf(c,aV);
     if(aV.dot(c.n)<.55){ // wirklich auf Dach oder Seite
-      ai.turt=(ai.turt||0)+dt;inp.steer=0;inp.throttle=0;inp.boost=false;inp.pitch=0;inp.roll=0;
-      if(ai.turt>.3){ai.turt=0;inp.jumpPressed=true;}
+      ai.turt=(ai.turt||0)+dt;
+      if(autoFlipPossible(c)){inp.steer=0;inp.throttle=0;inp.boost=false;inp.pitch=0;inp.roll=0;if(ai.turt>.2){ai.turt=0;inp.jumpPressed=true;}}
+      else{level(c);inp.throttle=1;}
     }else{ai.turt=0;level(c);} // fast auf den Rädern: nur geradeziehen
     return;
   }
