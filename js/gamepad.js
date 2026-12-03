@@ -51,6 +51,14 @@ export function readPad(gp,dz=PAD_DEADZONE){
   return {down,rt,lt,lx,ly,steer:lx,pitch:-ly,thr:rt-lt,active};
 }
 
+/* Rechter Stick (Standard-Mapping Achsen 2/3) für das Umsehen der Kamera. Bewusst getrennt von readPad/c.input: die Kamera ist rein lokal
+   und darf weder Fahreingaben noch Online-Protokoll berühren. Gibt {x,y} (x rechts, y runter, je -1..1, radiale Totzone dz); ohne Pad {0,0}. */
+export function readLookStick(dz=PAD_DEADZONE,gp,out={x:0,y:0}){
+  try{if(gp===undefined)gp=pickPad();}catch(e){gp=null;}
+  if(!gp||!gp.axes)return radialDeadzone(0,0,dz,out);
+  return radialDeadzone(gp.axes[2],gp.axes[3],dz,out);
+}
+
 /* Menü-Richtung aus Steuerkreuz oder linkem Stick (Stick: dominante Achse, ab 0,6) */
 export function navDir(c){
   if(!c)return null;

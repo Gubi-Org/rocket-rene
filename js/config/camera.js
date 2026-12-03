@@ -16,7 +16,7 @@ export const CAM_DEFAULT=Object.freeze({
   /* Steifheit 0..1: 1 = starr am Auto (fester Abstand, direkte Mitnahme), 0 = locker (Kamera fällt mit Tempo bis ca. 110 uu zurück
      und folgt zeitverzögert). Umgerechnet: Nachlauf-Rate der Position = 5+20*Steifheit pro Sekunde, Zurückfallen = (1-Steifheit)*110 uu bei Höchsttempo. */
   stiffness:.45,
-  /* Schwenkgeschwindigkeit (RL: 1..10) fürs manuelle Umsehen mit dem rechten Stick. Das Umsehen gibt es noch nicht, der Wert wird nur gespeichert. */
+  /* Schwenkgeschwindigkeit (RL: 1..10) fürs manuelle Umsehen mit dem rechten Stick. Wirkt in js/camlook.js (lookRate). */
   swivel:4.7,
   /* Ball-Cam beim Start an (Taste wechselt zur Laufzeit G.ballCam). */
   ballCam:true,
