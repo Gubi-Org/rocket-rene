@@ -88,10 +88,15 @@ function reach(c,n){
 /* Luftsteuerung und Flip-Drehmoment (RS Car.cpp _UpdateAirTorque). Lokale Achsen: x = Nick (+ = Nase runter), y = Gier (+ = nach links), z = Roll (+ = nach rechts rollen).
    Winkelbeschleunigung = (Eingabe·Drehmoment − Winkeltempo·Dämpfung·(1−|Eingabe|)) · 0,0958738 je Achse (Dämpfung bei Roll ohne Eingabe-Faktor), Betrag der Winkelgeschwindigkeit ≤ 5,5 rad/s.
    Während das Flip-Drehmoment (0,65 s) wirkt, ist die Luftsteuerung aus; nur Nick-Eingabe gegen die Flip-Richtung schwächt das Nick-Moment um (1−|Eingabe|) und schaltet sie ein (Flip-Cancel).
-   Pitch-Eingabe ist bis 0,95 s nach dem Flip gesperrt. */
+   Pitch-Eingabe ist bis 0,95 s nach dem Flip gesperrt.
+   Reihenfolge wie RS (Arena::Step): Das Drehmoment wirkt VOR stepSimulation, Bullet dreht die Lage mit dem unbegrenzten Winkeltempo (ω_alt + Δω) und erst _FinishPhysicsTick begrenzt |ω| auf 5,5 rad/s
+   (Car.cpp:198-199). Folge: Im Flip dreht die Lage effektiv mit bis zu ~7,4 rad/s (Δω = 224/120 bzw. 260/120 kommt auf ein ω von 5,5 obendrauf), nur das gespeicherte ω bleibt ≤ 5,5.
+   Hier: ω beim Eintritt auf 5,5 begrenzen (Stand nach dem letzten Tick, auch nach Stößen), Δω unbegrenzt addieren, Lage drehen; die Begrenzung nach dem Tick steht in limitAng (Ende des Luft-Zweigs). */
+function limitAng(c){const m=c.ang.length();if(m>H.MAX_ANG)c.ang.multiplyScalar(H.MAX_ANG/m);}
 function airTorque(c,dt){
-  if(c.autoFlipT>0){ // Auto-Flip (RS _UpdateAutoFlip): Winkeltempo wächst um 50 rad/s² um die Längsachse (dann auf 5,5 rad/s begrenzt), Luftsteuerung aus
-    fwd(c,aF);c.ang.addScaledVector(aF,CAR_AUTOFLIP_TORQUE*c.autoFlipS*dt);const m=c.ang.length();if(m>H.MAX_ANG)c.ang.multiplyScalar(H.MAX_ANG/m);
+  limitAng(c);
+  if(c.autoFlipT>0){ // Auto-Flip (RS _UpdateAutoFlip): Winkeltempo wächst um 50 rad/s² um die Längsachse (Begrenzung erst nach dem Tick), Luftsteuerung aus
+    fwd(c,aF);c.ang.addScaledVector(aF,CAR_AUTOFLIP_TORQUE*c.autoFlipS*dt);
     c.autoFlipT=Math.max(0,c.autoFlipT-dt);
   }else airControl(c,dt);
   const w=c.ang.length();if(w>1e-6)c.q.premultiply(tq.setFromAxisAngle(tv.copy(c.ang).divideScalar(w),w*dt)).normalize();
@@ -112,8 +117,7 @@ function airControl(c,dt){
     ax+=S*(T[0]*pi-D[0]*m1(pi)*aW.x);ay+=S*(T[1]*yi-D[1]*m1(yi)*aW.y);az+=S*(T[2]*ri-D[2]*aW.z);
   }
   aW.x+=ax*dt;aW.y+=ay*dt;aW.z+=az*dt; // Luftsteuerung wirkt voll, solange keine 3 Räder Kontakt haben (RS _UpdateAirTorque), auch bei Körperkontakt
-  const m=aW.length();if(m>H.MAX_ANG)aW.multiplyScalar(H.MAX_ANG/m);
-  c.ang.copy(aW).applyQuaternion(c.q);
+  c.ang.copy(aW).applyQuaternion(c.q); // unbegrenzt: die Lage dreht damit, begrenzt wird nach dem Tick (limitAng)
 }
 /* Flip oder Doppelsprung (RS _UpdateDoubleJumpOrFlip): Eingabe (nicken, lenken+roll) >= 0,5 -> Flip, sonst Doppelsprung nach oben.
    Flip-Impuls nur waagerecht: 500 uu/s · (vorwärts 1,0 | seitlich 1,9 | rückwärts 2,5 jeweils bis Höchsttempo wachsend), rückwärts zusätzlich × 16/15 */
@@ -256,6 +260,7 @@ export function updateCar(c,dt){
     nw=wheelsDown(c,tN,sh);
     /* AutoRoll (RS _UpdateAutoRoll): mit Gas und 1-3 Radstrahlen oder Körperkontakt drückt es das Auto zur Fläche und dreht es mit den Rädern nach unten */
     if(hasGas&&(touch||(c.stickCd<=0&&nw>0)))autoRoll(c,tN,dt);}
+  limitAng(c); // RS _FinishPhysicsTick: |ω| ≤ 5,5 erst nach Drehung und Kontakt-Solver
   c.wheels=nw; // Radstrahlen am Boden in diesem Schritt: im nächsten gilt bei > 0 keine Spieler-Luftsteuerung (RS: nur bei 0 Rädern)
   c.contact=touch?CONTACT_HOLD:Math.max(0,c.contact-dt); // Restzeit: Berührung flackert, wenn das Auto sich dreht; RS nimmt ebenfalls den Kontakt des Vorticks
 }
@@ -331,7 +336,7 @@ function worldContact(c,n,dt){
       kW.sub(p.jt);p.jt.add(kW);                       // kW = Zuwachs
       v.add(kW);kC.crossVectors(p.r,kW);w.add(invI(kC,kD));}
   }
-  const m=w.length();if(m>H.MAX_ANG)w.multiplyScalar(H.MAX_ANG/m);
+  // keine Begrenzung hier: RS begrenzt |ω| erst am Tickende (limitAng am Ende des Luft-Zweigs)
 }
 /* AutoRoll (RS Car.cpp _UpdateAutoRoll): Kraft 100 uu/s² in die Fläche, Winkelbeschleunigung 80 rad/s² (RS: · Trägheit, also direkt rad/s²) so, dass sich das Auto mit den Rädern zur Fläche hin dreht.
    RS-Achsen forward/right/up bilden dort ein Rechtssystem (forward × right = up); bei uns ist (lokal +z, lokal +x, lokal +y) so ein Rechtssystem (lokal +x = links), darum steht "right" der RS-Formeln hier für lokal +x.

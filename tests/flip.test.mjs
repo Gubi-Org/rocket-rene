@@ -1,6 +1,6 @@
 /* Flip-Test ohne Browser: node tests/flip.test.mjs
    Luftdrehung eines Flips wie RocketSim (Car.cpp _UpdateAirTorque): 0,65 s lang Winkelbeschleunigung 224 rad/s² (Nicken) direkt am Starrkörper, ohne Luftsteuerung und ohne Dämpfung,
-   Winkeltempo auf 5,5 rad/s begrenzt; danach Luftsteuerung mit Dämpfung 30 · 0,0958738. Vergleich mit einer einachsigen Rechnung derselben Formeln, Pitch-Tabelle (console.log),
+   Winkeltempo erst NACH der Drehung des Ticks auf 5,5 rad/s begrenzt (effektiv ~7,4 rad/s im Flip); danach Luftsteuerung mit Dämpfung 30 · 0,0958738. Vergleich mit einer einachsigen Rechnung derselben Formeln, Pitch-Tabelle (console.log),
    und: ein Flip vom Boden dreht weiter, bis das Auto mit mindestens 3 Radstrahlen aufkommt (keine Landung/Nullsetzung der Drehung davor). */
 import assert from 'node:assert/strict';
 import {UU,DT} from '../js/config/constants.js';
@@ -26,7 +26,7 @@ function rechnung(vz,tEnd){
   const S=H.AIR_SCALE,D=H.AIR_DAMPING[0],out=[];let w=0,th=0,flipT=0;
   for(let i=1;i<=Math.round(tEnd/DT);i++){
     if(flipT<H.FLIP_TORQUE_T)w+=vz*H.FLIP_TORQUE_PITCH*DT;else w+=S*(-D*w)*DT;
-    w=Math.max(-H.MAX_ANG,Math.min(H.MAX_ANG,w));th+=w*DT;flipT+=DT;out.push([i*DT,th,w]);}
+    th+=w*DT;w=Math.max(-H.MAX_ANG,Math.min(H.MAX_ANG,w));flipT+=DT;out.push([i*DT,th,w]);} // RS: Lage dreht mit dem unbegrenzten ω_alt+Δω, danach erst Begrenzung (Arena::Step, Car.cpp:198)
   return out;
 }
 
@@ -43,7 +43,7 @@ for(const vz of [1,-1]){
     if(i%6===0&&Math.abs(th-ref[i-1][1])>.15)assert.fail(`${vz>0?'vorwärts':'rückwärts'}: Winkel t ${t.toFixed(2)} s ${th.toFixed(3)} gegen RS-Rechnung ${ref[i-1][1].toFixed(3)}`);
   }
   console.log(`Flip ${vz>0?'vorwärts':'rückwärts'} in der Luft (Pitch aufgerollt, + = Nase runter)`);console.table(rows.filter((_,k)=>k%2===1));
-  const ges=Math.abs(th)*180/Math.PI;assert.ok(ges>290&&ges<330,`Gesamtdrehung nach 1,8 s etwa 5,4 rad = 310° (${ges.toFixed(0)}°)`);
+  const ges=Math.abs(th)*180/Math.PI;assert.ok(ges>350&&ges<395,`Gesamtdrehung nach 1,8 s etwa 6,5 rad = 372° (RS-Reihenfolge: Lage dreht mit ω_alt+Δω) (${ges.toFixed(0)}°)`);
 }
 
 /* ---- Flip vom Boden (Sprung, Flip nach 0,1 s): Drehung läuft bis zum Aufkommen weiter, Landung erst mit >= 3 Radstrahlen ---- */
