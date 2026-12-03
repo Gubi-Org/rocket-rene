@@ -6,6 +6,7 @@ import {$} from './util.js';
 import {closeExport,exportOpen,backToLobby,menuPage,menuBack,closePset} from './ui.js';
 import {togglePause} from './match.js';
 import {PAD,navDir,makeRepeater} from './gamepad.js';
+import {isCapturing} from './binds.js';
 import {isConfirmCode,confirmTarget,confirmKeyAccepted} from './lobby/logic.js';
 
 export const swallowed=new Array(17).fill(false);
@@ -100,6 +101,8 @@ export function menuUpdate(c,now,padMode,fresh){
   }
   const edge=i=>down[i]&&!prev[i];
   const key=screen?keyOf(screen):null;
+  /* Umbelegen (settingsui.js) läuft: der Controller gehört der Aufnahme, nur der Zustand wird nachgeführt */
+  if(isCapturing()){repeat(null,now);lastKey=key;for(let i=0;i<down.length;i++)prev[i]=down[i];return;}
   if(screen&&padMode){
     const root=rootOf(screen),list=focusables(root);
     const act=document.activeElement;
@@ -138,7 +141,7 @@ export function menuUpdate(c,now,padMode,fresh){
 /* ---------- Tastatur: Pfeile bewegen den Fokus, Esc geht eine Seite zurück, Enter/Leertaste bestätigen ---------- */
 const ARROW={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
 if(typeof addEventListener==='function')addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.altKey||e.ctrlKey||e.metaKey||isCapturing())return;
   const screen=menuScreen();if(!screen)return;
   const t=e.target,typing=t&&t.closest&&t.closest('textarea,input:not([type=range])');
   /* Enter / Leertaste: löst genau EIN Element genau EINMAL aus (Fokus, sonst Auswahl, sonst Hauptelement). Der Browser-Standard (Klick auf den
@@ -168,7 +171,7 @@ if(typeof addEventListener==='function')addEventListener('keydown',e=>{
 },true);
 /* Leertaste: auch das Loslassen unterdrücken (sonst klickt der Browser den fokussierten Knopf noch einmal) */
 if(typeof addEventListener==='function')addEventListener('keyup',e=>{
-  if(e.code!=='Space'||!menuScreen())return;
+  if(e.code!=='Space'||!menuScreen()||isCapturing())return;
   const t=e.target;if(t&&t.closest&&t.closest('textarea,input:not([type=range])'))return;
   e.preventDefault();
 },true);

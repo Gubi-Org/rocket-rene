@@ -23,6 +23,7 @@
  "./js/arena.js": "./js/arena.js?v=0.9.3",
  "./js/audio.js": "./js/audio.js?v=0.9.3",
  "./js/ball.js": "./js/ball.js?v=0.9.3",
+ "./js/binds.js": "./js/binds.js?v=0.9.3",
  "./js/bot.js": "./js/bot.js?v=0.9.3",
  "./js/bot/decide.js": "./js/bot/decide.js?v=0.9.3",
  "./js/bot/maneuvers.js": "./js/bot/maneuvers.js?v=0.9.3",
@@ -258,25 +259,16 @@
 </div>
 
 <template id="tpKeys">
-  <p class="stSoon"><b>Kommt bald:</b> Tasten und Controller umbelegen.</p>
-  <div class="tlist"><b>Linker Daumen:</b> irgendwo links auflegen und ziehen. Nach oben, links oder rechts gibt Gas und lenkt, nach unten fährt das Auto rückwärts. In der Luft neigst du es damit.<br><b>Sprung:</b> einmal tippen springt, zweimal ist Doppelsprung, zweimal mit Stick in eine Richtung ist ein Flip.<br><b>Boost:</b> halten. <b>Drift:</b> halten, in der Luft ist das Air Roll. <b>Cam:</b> Ball-Cam an oder aus. <b>II</b> oben rechts pausiert. Am besten das iPad quer halten.</div>
-  <div class="ctrl">
-    <span class="h">Aktion</span><span class="h">Tastatur + Maus</span><span class="h pad">Controller</span>
-    <span>Gas / Rückwärts</span><span><kbd>W</kbd> <kbd>S</kbd></span><span class="pad"><kbd>RT</kbd> <kbd>LT</kbd></span>
-    <span>Lenken, in der Luft neigen</span><span><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd></span><span class="pad"><kbd>Linker Stick</kbd></span>
-    <span>Springen (2x = Doppelsprung)</span><span><kbd>Rechtsklick</kbd> oder <kbd>J</kbd></span><span class="pad"><kbd>A</kbd></span>
-    <span>Flip: 2x springen + Richtung</span><span><kbd>J</kbd> + <kbd>W</kbd>/<kbd>A</kbd>/<kbd>S</kbd>/<kbd>D</kbd></span><span class="pad"><kbd>A</kbd> + Stick</span>
-    <span>Boost (halten)</span><span><kbd>Linksklick</kbd> oder <kbd>K</kbd></span><span class="pad"><kbd>B</kbd></span>
-    <span>Drift / Air Roll</span><span><kbd>Shift</kbd></span><span class="pad"><kbd>X</kbd></span>
-    <span>Air Roll links / rechts</span><span><kbd>Q</kbd> <kbd>E</kbd></span><span class="pad"><kbd>LB</kbd> <kbd>RB</kbd></span>
-    <span>Ball-Cam an/aus</span><span><kbd>Leertaste</kbd></span><span class="pad"><kbd>Y</kbd></span>
-    <span>Quick Chat</span><span><kbd>1</kbd>-<kbd>4</kbd></span><span class="pad"><kbd>Steuerkreuz</kbd></span>
-    <span>Freeplay (statt Quick Chat): Reset · Ball zu mir · Ball aufs Dach · &#8734; Boost</span><span><kbd>1</kbd>-<kbd>4</kbd></span><span class="pad"><kbd>Steuerkreuz</kbd> hoch/rechts/runter/links</span>
-    <span>Freeplay: Ball zurücksetzen</span><span><kbd>R</kbd></span><span class="pad"><kbd>R3</kbd> (Stick drücken)</span>
-    <span>Scoreboard</span><span><kbd>Tab</kbd> halten</span><span class="pad"><kbd>Back</kbd> halten</span>
-    <span>FPS-Anzeige an/aus</span><span><kbd>F3</kbd></span><span class="pad">–</span>
-    <span>Pausenmenü (Einstellungen, Spielstand) · Ton</span><span><kbd>Esc</kbd> oder <kbd>P</kbd> · <kbd>M</kbd></span><span class="pad"><kbd>Start</kbd></span>
-    <span>Menüs</span><span>Pfeile, Enter, Esc</span><span class="pad"><kbd>A</kbd> OK · <kbd>B</kbd> zurück</span>
+  <div class="tlist"><b>Linker Daumen:</b> irgendwo links auflegen und ziehen. Nach oben, links oder rechts gibt Gas und lenkt, nach unten fährt das Auto rückwärts. In der Luft neigst du es damit.<br><b>Sprung:</b> einmal tippen springt, zweimal ist Doppelsprung, zweimal mit Stick in eine Richtung ist ein Flip.<br><b>Boost:</b> halten. <b>Drift:</b> halten, in der Luft ist das Air Roll. <b>Cam:</b> Ball-Cam an oder aus. <b>II</b> oben rechts pausiert. Am besten das iPad quer halten. Die Touch-Steuerung lässt sich nicht umbelegen.</div>
+  <div class="bindFixedInfo">
+    <h3 class="bindGroup">Feste Tasten</h3>
+    <p class="stHint">Diese Wege bleiben immer gleich, egal wie du belegst. So kommst du aus jeder Belegung wieder ins Menü.</p>
+    <dl class="bindFixed">
+      <dt>Pause / Menü</dt><dd><kbd>Esc</kbd> · Controller <kbd>Start</kbd></dd>
+      <dt>Menüs bedienen</dt><dd>Pfeile, <kbd>Enter</kbd>, <kbd>Esc</kbd> · Controller Steuerkreuz oder linker Stick, <kbd>A</kbd> OK, <kbd>B</kbd> zurück</dd>
+      <dt>Umsehen (Controller)</dt><dd>Rechter Stick</dd>
+      <dt>Ton aus / Hinweis / FPS</dt><dd><kbd>M</kbd> · <kbd>H</kbd> · <kbd>F3</kbd></dd>
+    </dl>
   </div>
 </template>
 

@@ -12,10 +12,11 @@ import {FP_ACTIONS} from './freeplay.js';
 import {PAD,pickPad,listPads,markPadUsed,forgetPad,readPad,rumble,radialDeadzone,applySensitivity} from './gamepad.js';
 import {menuUpdate,swallowed} from './menunav.js';
 import {getSetting,setSetting} from './settings.js';
+import {getBinds,lookup,actionsForKey,actionsForMouse,kbHeld,padAction,MOUSE_BIT,isCapturing} from './binds.js';
 
 /* ---------- Eingabe ---------- */
 export const touchEl=$('#touch');
-const keys={};let mouseIgn=0,mouseL=false,mouseR=false,jumpQueued=false,prevJump=false,prevCam=false,prevStart=false,prevR3=false;const prevPad=[false,false,false,false];
+const keys={};let mouseIgn=0,mouseMask=0,jumpQueued=false,prevJump=false,prevCam=false,prevStart=false,prevR3=false;const CHAT_ACTS=['chat1','chat2','chat3','chat4'];const prevPad=[false,false,false,false];
 export const touch={active:false,x:0,y:0,jump:false,boost:false,slide:false,cam:false};
 /* Stick-Einstellungen (Prozent -> Faktor); wird nur gelesen, keine Glättung: Werte gehen direkt vom Ereignis ins nächste pollInput */
 const dzNow=()=>(getSetting('deadzone')??10)/100,sensNow=()=>(getSetting('sensitivity')??100)/100,_r={x:0,y:0};
@@ -49,27 +50,36 @@ function openChatMenu(){
   chatMenu.querySelectorAll('button').forEach((b,i)=>{b.textContent=G.freeplay?FP_ACTIONS[i].label:(d.quickChats[i]?d.quickChats[i].text:'');});
   chatMenu.classList.remove('hidden');$('#chatBtn').setAttribute('aria-expanded','true');chatMenuT=performance.now()+6000;
 }
+/* Flanken-Aktionen (Sprung merken, Pause, Freeplay-Reset, Quick Chat), ausgelöst von Taste oder Maustaste; die Belegung kommt aus binds.js.
+   Esc (Pause/Menü) und Start sind fest und stehen nicht hier. */
+const gameBound=()=>CHAT_STATES.includes(G.state)&&!gameMenuOpen();
+function fireEdge(acts){
+  for(const a of acts){
+    if(a==='jump')jumpQueued=true; // Flanke merken, auch wenn die Taste vor dem nächsten Frame wieder losgelassen wird
+    else if(a==='pause'){if(!psetOpen()&&!exportOpen())togglePause();} // wie Esc: Pausenmenü auf/zu (bei offenem Dialog nichts)
+    else if(a==='reset'){if(G.freeplay&&!gameMenuOpen())resetFreeplay();} // Freeplay: Ball und Auto zurücksetzen
+    else{const qi=CHAT_ACTS.indexOf(a);if(qi>=0)sendQuick(qi);}
+  }
+}
 export function initInput(){
   const canvas=$('#c');
   addEventListener('keydown',e=>{
+    if(isCapturing())return; // Umbelegen läuft (settingsui.js): keine Spieleingabe
     /* In Textfeldern (Export-Dialog) soll normal getippt werden */
     if(e.target&&e.target.closest&&e.target.closest('textarea,input:not([type=range])')){if(e.code==='Escape'&&exportOpen())closeExport();return;}
     /* F3 schaltet die FPS-Anzeige um (gespeichert); der Browser-Standard (Suche) wird unterdrückt */
     if(e.code==='F3'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();if(!e.repeat)setSetting('fps',!getSetting('fps'));return;}
+    const acts=actionsForKey(lookup(),e.code);
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-    if(e.code==='Tab'&&CHAT_STATES.includes(G.state))e.preventDefault(); // Tab hält das Scoreboard, nicht den Fokus wechseln
+    if(acts.length&&CHAT_STATES.includes(G.state)&&!gameMenuOpen()&&!e.ctrlKey&&!e.altKey&&!e.metaKey)e.preventDefault(); // belegte Tasten (z. B. Tab = Scoreboard) gehören im Spiel dem Spiel, nicht dem Browser; bei offenem Menü/Dialog (Pause, Einstellungen) nie, dort gelten Tab/Enter/Leertaste normal
     if(e.repeat)return;keys[e.code]=true;
-    if(e.code==='KeyJ')jumpQueued=true; // Flanke merken, auch wenn die Taste vor dem nächsten Frame wieder losgelassen wird
     if(e.code==='Escape'){if(exportOpen())closeExport();else if(psetOpen())closePset();else if(G.state==='garage')toMenu();else togglePause();}
-    if(e.code==='KeyP'&&!psetOpen()&&!exportOpen())togglePause(); // P wie Esc: Pausenmenü auf/zu (bei offenem Dialog nichts)
     if(G.state==='garage'&&!exportOpen()){
       if(e.code==='ArrowLeft'||e.code==='KeyA')$('#gPrev').click();if(e.code==='ArrowRight'||e.code==='KeyD')$('#gNext').click();
       if(e.code==='ArrowUp'||e.code==='KeyW')$('#dPrev').click();if(e.code==='ArrowDown'||e.code==='KeyS')$('#dNext').click();}
-    if(e.code==='KeyR'&&G.freeplay&&!gameMenuOpen())resetFreeplay(); // Freeplay: Ball und Auto zurücksetzen
     if(e.code==='KeyM')toggleMute();
     if(e.code==='KeyH'){G.hintT=0;hintEl.style.opacity=hintEl.style.opacity==='0'?1:0;}
-    const qi=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);
-    if(qi>=0)sendQuick(qi);
+    fireEdge(acts);
   });
   addEventListener('keyup',e=>{keys[e.code]=false;});
   addEventListener('keydown',e=>{if(e.isTrusted!==false)setPadMode(false);},true);
@@ -79,16 +89,20 @@ export function initInput(){
     if(e.gamepad)forgetPad(e.gamepad.index);
     if(!listPads().length){padKnown=false;curPad=null;setPadMode(false);toast('Controller getrennt');}
   });
-  addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseL=mouseR=false;mouseIgn=0;jumpQueued=false;releaseTouchButtons();});
-  /* Maus: Zustand immer aus e.buttons (Bit 1 links, Bit 2 rechts) holen, damit Chords (links+rechts) nicht hängen bleiben.
+  addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseMask=0;mouseIgn=0;jumpQueued=false;releaseTouchButtons();});
+  /* Maus: Zustand immer aus e.buttons (Bit 1 links, 2 rechts, 4 Mitte, 8/16 Seitentasten) holen, damit Chords (links+rechts) nicht hängen bleiben.
      Klicks auf Knöpfe/Menüs/Textfelder zählen nicht als Boost/Sprung, auch nicht, wenn die Maus danach mit gedrückter Taste bewegt wird. */
   const istUI=t=>!!(t&&t.closest&&t.closest('button,a,input,textarea,select,label,.screen,#touch'));
-  const syncMouse=e=>{mouseIgn&=e.buttons;const b=e.buttons&~mouseIgn;mouseL=!!(b&1);mouseR=!!(b&2);};
+  const syncMouse=e=>{mouseIgn&=e.buttons;mouseMask=e.buttons&~mouseIgn;};
   addEventListener('mousedown',e=>{
-    if(istUI(e.target))mouseIgn|=(e.button===0?1:e.button===2?2:0);
-    else if(e.button===2)jumpQueued=true;
+    if(isCapturing()){mouseIgn|=(MOUSE_BIT[e.button]||0);return;} // Umbelegen: Klick gehört der Aufnahme
+    if(istUI(e.target))mouseIgn|=(MOUSE_BIT[e.button]||0);
+    else{const acts=actionsForMouse(lookup(),e.button);if(acts.length&&e.button!==0&&e.button!==2&&gameBound())e.preventDefault();fireEdge(acts);} // Mitte/Seitentasten: kein Autoscroll
     syncMouse(e);
   },true);
+  /* Belegte Mitte-/Seitentasten im Spiel: auch mouseup/auxclick unterdrücken (sonst Zurück/Vor im Browser), nicht auf Menüs und Knöpfen */
+  const noNav=e=>{if(e.button>=1&&e.button!==2&&!istUI(e.target)&&actionsForMouse(lookup(),e.button).length&&gameBound())e.preventDefault();};
+  addEventListener('mouseup',noNav,true);addEventListener('auxclick',noNav,true);
   addEventListener('mouseup',syncMouse,true);addEventListener('mousemove',syncMouse,true);
   addEventListener('contextmenu',e=>e.preventDefault());
   if(IS_TOUCH){
@@ -127,9 +141,10 @@ function initTouchButtons(){
   wrap.addEventListener('pointerup',ende);wrap.addEventListener('pointercancel',ende);wrap.addEventListener('lostpointercapture',ende);
 }
 export function pollInput(){
-  const k=keys,me=localCar(),inp=me.input;
-  let thr=(k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0),st=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0),pitch=thr;
-  let jump=mouseR||!!k.KeyJ||touch.jump,boost=mouseL||!!k.KeyK||touch.boost,slide=!!(k.ShiftLeft||k.ShiftRight)||touch.slide,roll=(k.KeyE?1:0)-(k.KeyQ?1:0),cam=!!k.Space||touch.cam;
+  const k=keys,me=localCar(),inp=me.input,L=(getBinds(),lookup()),H=a=>kbHeld(L,a,k,mouseMask);
+  /* Tastatur + Maus nach Belegung (binds.js). Gas/Bremse nicken in der Luft mit; Nicken hoch/runter kommt dazu. Powerslide und Air Roll teilen sich c.input.slide (Physik kennt nur eins): am Boden (me.onSurf) zählt nur die Powerslide-Belegung, in der Luft nur Air Roll; Touch unverändert. */
+  let thr=(H('gas')?1:0)-(H('brake')?1:0),st=(H('right')?1:0)-(H('left')?1:0),pitch=Math.max(-1,Math.min(1,thr+(H('pitchUp')?1:0)-(H('pitchDown')?1:0)));
+  let jump=H('jump')||touch.jump,boost=H('boost')||touch.boost,slide=(me.onSurf?H('slide'):H('airRoll'))||touch.slide,roll=(H('rollR')?1:0)-(H('rollL')?1:0),cam=H('cam')||touch.cam;
   if(touch.active){const r=radialDeadzone(touch.x,touch.y,dzNow(),_r);st=applySensitivity(r.x,sensNow());pitch=-r.y;thr=Math.hypot(touch.x,touch.y)<.2?0:(touch.y>.55?-1:1);}
   /* Controller (Standard-Mapping): defensiv lesen, Menüs zuerst (was ein Menü braucht, zählt nicht im Spiel) */
   const gp=pickPad(),c=gp?readPad(gp,dzNow()):null;curPad=gp;
@@ -137,16 +152,19 @@ export function pollInput(){
   const fresh=!!(c&&c.active&&!padMode);if(fresh)setPadMode(true);
   menuUpdate(c,performance.now(),padMode,fresh);
   /* Scoreboard: Tab / Back (Share) halten; auf Touch schaltet der kleine Knopf um */
-  const showBoard=CHAT_STATES.includes(G.state)&&(!!k.Tab||touchBoard||!!(c&&c.down[PAD.BACK]&&!swallowed[PAD.BACK]));
+  const showBoard=CHAT_STATES.includes(G.state)&&(H('board')||touchBoard||!!(c&&padAction(L,'board',c,swallowed)>.5));
   setBoard(showBoard);
-  if(c){const d=i=>c.down[i]&&!swallowed[i];
-    if(c.steer)st=applySensitivity(c.steer,sensNow());if(c.pitch)pitch=c.pitch;if(Math.abs(c.thr)>.05)thr=c.thr;
-    jump=jump||d(PAD.A);boost=boost||d(PAD.B);slide=slide||d(PAD.X);cam=cam||d(PAD.Y);if(d(PAD.LB))roll=-1;if(d(PAD.RB))roll=1;
-    /* Freeplay: rechten Stick drücken (R3) setzt Ball und Auto zurück; das Steuerkreuz löst im Freeplay die Übungen aus (sendQuick) */
-    const r3=d(PAD.R3);if(r3&&!prevR3&&G.freeplay)resetFreeplay();prevR3=r3;
-    const sp=c.down[PAD.START];if(sp&&!prevStart)togglePause();prevStart=sp;
-    /* Steuerkreuz: hoch/rechts/runter/links = Quick Chat 1/2/3/4 (nur bei neuem Druck). Back/Share (8) hält das Scoreboard. */
-    [PAD.UP,PAD.RIGHT,PAD.DOWN,PAD.LEFT].forEach((bi,i)=>{const p=d(bi);if(p&&!prevPad[i])sendQuick(i);prevPad[i]=p;});}
+  if(c){const A=a=>padAction(L,a,c,swallowed),D=a=>A(a)>.5;
+    /* Controller nach Belegung: Lenken/Nicken/Gas analog (Standard: linker Stick, RT/LT), Knöpfe 0/1; von Menüs verbrauchte Knöpfe zählen nicht (swallowed) */
+    const ps=A('right')-A('left');if(ps)st=applySensitivity(ps,sensNow());
+    const pp=A('pitchUp')-A('pitchDown');if(pp)pitch=pp;
+    const tt=A('gas')-A('brake');if(Math.abs(tt)>.05)thr=tt;
+    jump=jump||D('jump');boost=boost||D('boost');slide=slide||(me.onSurf?D('slide'):D('airRoll'));cam=cam||D('cam');if(D('rollL'))roll=-1;if(D('rollR'))roll=1;
+    /* Freeplay-Reset (Standard R3); Chat/Übungen: Standard Steuerkreuz hoch/rechts/runter/links (nur bei neuem Druck) */
+    const r3=D('reset');if(r3&&!prevR3&&G.freeplay)resetFreeplay();prevR3=r3;
+    /* Start ist fest (Pause/Menü, nicht umbelegbar); eine zweite Pause-Taste ist frei belegbar */
+    const sp=!!c.down[PAD.START]||D('pause');if(sp&&!prevStart)togglePause();prevStart=sp;
+    CHAT_ACTS.forEach((a,i)=>{const p=D(a);if(p&&!prevPad[i])sendQuick(i);prevPad[i]=p;});}
   else{prevPad.fill(false);prevStart=false;prevR3=false;}
   if(chatMenuT>0&&(performance.now()>chatMenuT||!CHAT_STATES.includes(G.state))){chatMenuT=0;closeChatMenu();}
   if(G.state==='menu'||G.state==='garage'){jumpQueued=false;return;}

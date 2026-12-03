@@ -562,3 +562,35 @@ body:has(:is(#xport,#account,#notice):not(.hidden)) #pause>*{visibility:hidden}
 .xsunset{margin:10px 0 2px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,200,90,.55);background:rgba(255,200,90,.13);font-size:15px;line-height:1.4}
 .xsunset b{display:block;margin-bottom:2px;color:#ffd98a}
 #xLock{margin-top:8px}
+
+/* Tastenbelegung (Einstellungen, Reiter "Tastenbelegung"; Logik js/binds.js, Oberfläche js/settingsui.js) */
+.bindWrap{display:flex;flex-direction:column;gap:10px;padding:12px 0 4px}
+.bindWrap .seg{align-self:flex-start}
+.bindWarnBar{margin:0;padding:9px 12px;border-radius:var(--rc);font-size:14px;font-weight:700;max-width:none;background:rgba(255,138,26,.16);border:1px solid rgba(255,138,26,.7)}
+.bindMsg{margin:0;min-height:1.4em;font-size:14px;font-weight:700;color:#9fd0ff;max-width:none}
+.bindGroup{margin:14px 0 2px;font:800 italic 17px "Exo 2",sans-serif;color:#9fd0ff}
+.bindRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 0;border-top:1px solid var(--line)}
+.bindGroup+.bindRow{border-top:0}
+.bindName{flex:1 1 170px}
+.bindLab{display:block;font-weight:800;font-size:16px;line-height:1.25}
+.bindSub{display:block;font-size:13px;line-height:1.3;color:var(--dim)}
+.bindWarn{display:block;margin-top:2px;font-size:13px;font-weight:700;color:#ffc27a}
+.bindSlots{display:flex;align-items:center;gap:6px;flex:none}
+.bindSlot,.bindClr{font:700 15px "Exo 2",sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:var(--rc);min-height:44px;cursor:pointer;touch-action:manipulation}
+.bindSlot{min-width:108px;max-width:150px;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bindSlot.empty{color:var(--dim);font-weight:600}
+.bindSlot.dup{border-color:var(--orange);background:rgba(255,138,26,.18)}
+.bindSlot.listen{border-color:#46a8ff;background:rgba(31,134,255,.3);animation:bindPulse 1s ease-in-out infinite}
+@keyframes bindPulse{50%{background:rgba(31,134,255,.12)}}
+.bindClr{width:44px;padding:0;font-size:22px;line-height:1;color:var(--dim)}
+.bindClr:disabled{opacity:.35;cursor:default}
+.bindFixedChip{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font:700 15px "Exo 2",sans-serif;color:var(--dim);border:1px dashed var(--line);border-radius:var(--rc)}
+.bindSlot:hover:not(.listen),.bindClr:hover:not(:disabled){filter:brightness(1.25)}
+.bindSlot:focus-visible,.bindClr:focus-visible,body.padmode .bindSlot:focus,body.padmode .bindClr:focus{outline:3px solid #fff;outline-offset:2px}
+.bindFoot{padding-top:6px}
+.bindFixedInfo{margin-top:8px;border-top:1px solid var(--line)}
+.bindFixed{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:6px 14px;margin:8px 0 0;font-size:14px}
+.bindFixed dt{font-weight:800}.bindFixed dd{margin:0}
+.bindFixed kbd{font:700 13px "Exo 2",sans-serif;background:rgba(255,255,255,.12);border-radius:5px;padding:1px 6px;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.bindSlot.listen{animation:none}}
+@media(max-width:520px){.bindSlots{flex:1 1 100%;min-width:0}.bindSlot{flex:1 1 0;min-width:0;max-width:none}.bindFixedChip{flex:1 1 0;min-width:0;justify-content:center}}
