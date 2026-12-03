@@ -21,7 +21,7 @@ const aF=V(),aU=V(),aR=V(),aW=V();
 function alignTo(c,n){upOf(c,tv3);if(tv3.dot(n)>.99999)return;c.q.premultiply(tq.setFromUnitVectors(tv3,n)).normalize();}
 /* Landung: Auto richtet sich an der Fläche aus (Dach-Landung kommt später) und sitzt danach CARH über ihr */
 function land(c,n){
-  const s0=sdf(c.pos.x,c.pos.y,c.pos.z),vn=c.vel.dot(n);lQ.copy(c.q);lW.copy(c.ang);
+  const s0=sdf(c.pos.x,c.pos.y,c.pos.z),vn=c.vel.dot(n);lQ.copy(c.q);lW.copy(c.ang);{const m=lW.length();if(m>H.MAX_ANG)lW.multiplyScalar(H.MAX_ANG/m);} // RS begrenzt am Tickende (Car.cpp _FinishPhysicsTick)
   c.onSurf=true;c.n.copy(n);alignTo(c,n);c.hasFlipped=false;c.flipT=0;c.jumping=false;c.didJump=0;c.autoFlipT=0;c.contact=0;
   springLand(c,n,s0,vn);c.yawW=lW.dot(n);c.ang.set(0,0,0); // Gierrate bleibt als Zustand erhalten (RS: Winkelgeschwindigkeit läuft weiter)
   c.pos.addScaledVector(n,CARH-s0);if(vn<0)c.vel.addScaledVector(n,-vn);}

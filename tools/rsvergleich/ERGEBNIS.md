@@ -93,3 +93,22 @@ Falls doch gewünscht, wäre ein vernünftiger Zwischenschritt: erst die drei ge
 - Szenario-Dauer 0,75 bis 3 s. Der Messzeitpunkt "Ende" ist daher bei kurzen Vorgängen (Aufsetzen) stark vom Takt der Landung abhängig; deshalb gibt es zusätzlich das Maximum.
 - Die Einstufungs-Schwellen sind eine Faustregel von mir. Ob 8 Grad Eindrehversatz im Spiel spürbar sind, muss jemand fahren und beurteilen.
 - Das Gefühl (Eingabe-Latenz, Kamera) wird mit diesem Werkzeug nicht erfasst.
+
+## Nach den Korrekturen (Version 0.9.4)
+Komplette Tabelle: `node tools/rsvergleich/vergleich.mjs`. Drehung = Lagefehler zu RocketSim (max), Gier = Gesamtgierwinkel unser/RocketSim.
+
+| Szenario | vorher | nachher |
+|---|---|---|
+| Powerslide 2 s | Gier −210/−387°, Lage 177°, Position 894 uu | Gier −381/−387°, Lage 6,2°, Position 22 uu |
+| Kurve 1200 uu/s | Lage 8,5°, Position 117 uu | Lage 3,9°, Position 35 uu |
+| Kurve 2000 uu/s | Lage 8,5°, Position 177 uu | Lage 6,2°, Position 78 uu |
+| Flip vor / seitlich / Stand | Lage 66 / 77 / 65° | 6,4 / 6,8 / 10,6° |
+| Dachlandung 300 uu (Rückprall) | 1 uu/s (RS 15) | 45 uu/s (RS 15) |
+| Wavedash | Lage 28,6° | 45,8° (schlechter, s. u.) |
+| Landung schräg | Lage 7,3° | 7,3° (unverändert) |
+
+Ursachen und Nachbau:
+- Rückprall: Bullet-Restitution 0,3 nur bei Annäherung > 10 uu/s, pro Tick ein neuer Kontaktpunkt → bei uns Restitution nur im ersten Berührtick, verteilt auf die tiefsten Punkte (eigene Näherung, Rückprall noch 2–3× größer als RS). Pfostenecke: `groundSide` schiebt das fahrende Auto aus Seitenflächen (>45°, >3 uu) – Näherung am Punkt-Fahrmodell.
+- Kurven/Powerslide: Gierrate ist ein Zustand aus Rad-Seitenimpulsen zweier Achsen (Faktoren aus RS hergeleitet, Lenkwinkel mit einem Tick Verzögerung). Rest: stationäre Gierrate ~1–1,5 % unter RS (Ursache unbekannt); Haftung/Gas ohne Tick Verzögerung, Achsen zusammengefasst, Auto als waagerecht für m_eff angenommen.
+- Flip: Lage dreht mit unbegrenzter Winkelgeschwindigkeit im Tick, Begrenzung 5,5 rad/s erst danach (RS `_FinishPhysicsTick`).
+- Wavedash: RS bremst die Flip-Drehung, solange 1–2 Räder Bodenkontakt haben (Feder-/Reibimpulse am Radpunkt, btVehicleRL.cpp:300/392); unser Punktmodell dreht dort frei. Vorher passte der Wavedash nur, weil der Flip zu langsam drehte. Offen, nicht bewiesen.
