@@ -196,6 +196,7 @@ export function updateCar(c,dt){
     if(jp){c.onSurf=false;c.vel.addScaledVector(n,H.JUMP_IMPULSE);c.jumping=true;c.didJump=1;c.jumpT=0;c.airT=0;c.canFlip=true;c.hasFlipped=false;c.flipT=0;c.stickCd=.2;c.ang.copy(n).multiplyScalar(c.yawW);springOff(c);inp.jumpPressed=false;jp=false;emit('jump',c);}
     else{
       const sp1=c.vel.length();c.pos.addScaledVector(c.vel,dt);
+      groundSide(c);   // erst herausschieben, dann die Fläche unter dem (neuen) Ursprung bestimmen
       const s2=sdf(c.pos.x,c.pos.y,c.pos.z);normalAt(c.pos,tN);
       if(tN.dot(n)>.6){c.pos.addScaledVector(tN,CARH-s2);n.copy(tN);alignTo(c,n);const vn=c.vel.dot(n);c.vel.addScaledVector(n,-vn);const l=c.vel.length();if(l>1e-4)c.vel.multiplyScalar(sp1/l);}
       /* Die nächste Fläche ist eine andere als die, auf der das Auto fährt (Normale springt um > 53°: Pfosten/Latte und Aussparung des Tors, wo sdf = max(Arena, Tor) eine Kante hat):
@@ -240,6 +241,26 @@ export function updateCar(c,dt){
   c.wheels=nw; // Radstrahlen am Boden in diesem Schritt: im nächsten gilt bei > 0 keine Spieler-Luftsteuerung (RS: nur bei 0 Rädern)
   c.contact=touch?CONTACT_HOLD:Math.max(0,c.contact-dt); // Restzeit: Berührung flackert, wenn das Auto sich dreht; RS nimmt ebenfalls den Kontakt des Vorticks
 }
+/* Seitenkontakt am Boden: Das Fahrmodell folgt nur der EINEN Fläche unter dem Ursprung (Punkt-Modell). Fährt das Auto seitlich/schräg an eine andere Fläche (Torpfosten, Seitenwand im Tor, Rückwand an der Torecke),
+   merkt der Ursprung davon erst, wenn er selbst nahe genug ist; bis dahin steckte die Hitbox bis zu 55 uu in der Wand (gemessen auch ohne Rückprall: Ausfahrt aus dem Tor im Winkel 30 Grad, tests/torecke.test.mjs).
+   Jetzt: Liegt eine untere Hitbox-Ecke tiefer als SIDE_TOL in einer Fläche, deren Normale deutlich von der Fahrfläche abweicht (Winkel > 45 Grad; die gleiche Fläche mit Wandrampe erzeugt bis 5,3 uu und zählt nicht),
+   wird das Auto in der Fahrebene (Normale ohne Anteil entlang n) um die Tiefe herausgeschoben und verliert das Tempo in die Fläche (rutscht an ihr entlang, keine Reibung, kein Rückprall). */
+const SIDE_TOL=3*UU,SIDE_COS=.7071;
+const gsX=V(),gsY=V(),gsZ=V(),gsP=V(),gsN=V(),gsB=V();
+function groundSide(c){
+  const n=c.n;gsX.set(1,0,0).applyQuaternion(c.q);gsY.set(0,1,0).applyQuaternion(c.q);gsZ.set(0,0,1).applyQuaternion(c.q);
+  gsB.copy(c.pos).addScaledVector(gsZ,CAR_HB.offF).addScaledVector(gsY,CAR_HB.offU);
+  let worst=-SIDE_TOL,found=false;
+  for(let m=0;m<8;m++){
+    gsP.copy(gsB).addScaledVector(gsX,m&1?CAR_HB.W/2:-CAR_HB.W/2).addScaledVector(gsY,m&2?CAR_HB.H/2:-CAR_HB.H/2).addScaledVector(gsZ,m&4?CAR_HB.L/2:-CAR_HB.L/2);
+    const s=sdf(gsP.x,gsP.y,gsP.z);if(s>=worst)continue;
+    normalAt(gsP,tN);if(tN.dot(n)>=SIDE_COS)continue;
+    worst=s;found=true;gsN.copy(tN);}
+  if(!found)return;
+  gsN.addScaledVector(n,-gsN.dot(n));const l=gsN.length();if(l<.3)return;gsN.divideScalar(l);   // in die Fahrebene projiziert
+  c.pos.addScaledVector(gsN,-worst/l);
+  const vn=c.vel.dot(gsN);if(vn<0)c.vel.addScaledVector(gsN,-vn);
+}
 const wX=V(),wU=V(),wF=V(),CONTACT_HOLD=.1,RAY_NEAR=Math.max(CAR_REACH,CAR_RAY_REACH);
 /* Wie viele der vier Radstrahlen (RS rayCast: Anbindung + Strahllänge) die Fläche mit Normale n treffen, wenn der Ursprung s über ihr liegt */
 function wheelsDown(c,n,s){
@@ -252,7 +273,7 @@ function wheelsDown(c,n,s){
    liegt die Auflagefläche von Seite/Nase/Heck NICHT unter dem Schwerpunkt und das Auto kippt von selbst über die Kante auf die Räder; auf dem Dach liegt es stabil).
    Kontaktpunkte: die 8 Box-Ecken und (bei nicht seitlicher/umgedrehter Lage) die 4 Rad-Unterpunkte, soweit sie höchstens CONTACT_TOL über dem tiefsten liegen. Das Herausschieben
    (reach) hat den tiefsten Punkt schon auf die Fläche gesetzt. Trägheit: Box (L,W,H) um die Boxmitte je Masse (RS btBoxShape::calculateLocalInertia), keine Winkeldämpfung.
-   Normalimpuls mit akkumuliertem Clamping, Reibung CARWORLD_FRICTION (Coulomb-Kreis), Restitution H.BODY_E nur über BALL_REST_SPD. */
+   Normalimpuls mit akkumuliertem Clamping, Reibung CARWORLD_FRICTION (Coulomb-Kreis), Restitution H.BODY_E nur im ersten Berührtick (auf die tiefsten Punkte verteilt, siehe unten) und nur über BALL_REST_SPD. */
 const IX=(CAR_HB.L*CAR_HB.L+CAR_HB.H*CAR_HB.H)/12,IY=(CAR_HB.L*CAR_HB.L+CAR_HB.W*CAR_HB.W)/12,IZ=(CAR_HB.W*CAR_HB.W+CAR_HB.H*CAR_HB.H)/12;
 const CONTACT_TOL=1.5*UU,SOLVE_ITERS=8;
 const kP=Array.from({length:12},()=>({r:V(),h:0,kn:1,jn:0,jt:V(),bias:0}));
@@ -272,10 +293,16 @@ function worldContact(c,n,dt){
   if(useW)for(const w of CAR_WHEELS){kA.set(0,0,0).addScaledVector(kX,w.s).addScaledVector(kY,w.y).addScaledVector(kZ,w.f).addScaledVector(n,-w.r);cand(kA.x,kA.y,kA.z);}
   let k=0;for(let i=0;i<cnt;i++)if(kP[i].h<=lo+CONTACT_TOL){const t=kP[k];if(t!==kP[i]){t.r.copy(kP[i].r);t.h=kP[i].h;}k++;}
   if(!k)return;
-  const e=H.BODY_E,mu=CARWORLD_FRICTION,v=c.vel,w=c.ang;
+  /* Rückprall: Bullet legt für Box gegen Fläche je Tick nur EINEN neuen Kontaktpunkt an (die tiefste Ecke), die anderen Ecken kommen erst in den Folgeticks dazu. Im ersten Berührtick bekommt daher nur diese Ecke die Restitution (0,3);
+     der Schwerpunkt erhält davon nur einen Teil, der Rest geht in Drehung, und in den Folgeticks (jetzt mit mehreren Punkten) ist der Rückprall weg. Gemessen mit RocketSim (tools/rsvergleich, Szenarien dach150/300/600):
+     Rückprall nur 13-20 uu/s, Hub 2,6-5,3 uu; mit Restitution an allen Ecken zugleich wären es 115-259 uu/s und 10-50 uu Hub.
+     EIGENE Näherung: Restitution nur im ersten Berührtick, und zwar auf die k tiefsten Punkte (innerhalb CONTACT_TOL) zu je 1/k verteilt (flach fallendes Auto: 4 Ecken zu je 1/4; schräg: eine Ecke voll). Eine einzelne willkürlich gewählte Ecke
+     wäre RS-näher beim Drehen, macht die Physik aber seitenabhängig (links/rechts): Bot-Tests zeigten dann Orange-Vorteil. Ergebnis gegen RS: Rückprall 29-66 uu/s, Hub 0,5-3 uu (RS 13-20 uu/s, 2,6-5,3 uu). */
+  const eK=c.contact<CONTACT_HOLD?H.BODY_E/k:0;   // c.contact = Berührung im Vortick (CONTACT_HOLD): dann kein erster Berührtick
+  const mu=CARWORLD_FRICTION,v=c.vel,w=c.ang;
   for(let i=0;i<k;i++){const p=kP[i];
     kC.crossVectors(p.r,n);invI(kC,kD);kA.crossVectors(kD,p.r);p.kn=1+n.dot(kA);p.jn=0;p.jt.set(0,0,0);
-    kA.crossVectors(w,p.r).add(v);const vn=kA.dot(n);p.bias=(e>0&&-vn>BALL_REST_SPD)?-e*vn:0;}
+    kA.crossVectors(w,p.r).add(v);const vn=kA.dot(n);p.bias=(eK>0&&-vn>BALL_REST_SPD)?-eK*vn:0;}
   for(let it=0;it<SOLVE_ITERS;it++)for(let i=0;i<k;i++){const p=kP[i];
     kA.crossVectors(w,p.r).add(v);let vn=kA.dot(n);
     let nj=Math.max(0,p.jn+(p.bias-vn)/p.kn),dj=nj-p.jn;p.jn=nj;

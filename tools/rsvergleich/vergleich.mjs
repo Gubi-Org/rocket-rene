@@ -50,6 +50,16 @@ add({name:'flip_seite',txt:'Flip seitlich (rechts) aus 1000 uu/s',boost:0,pos:[0
 add({name:'flip_steht',txt:'Flip vorwaerts aus dem Stand',boost:0,pos:[0,0],ticks:150,
   in:t=>({jump:hold(t,0,3)||hold(t,20,23),pitch:hold(t,20,23)?1:0})});
 
+/* Aufsetzen mit der Karosserie (Dach/Seite/Nase), Fall ohne Eingaben; y = Hoehe des Ursprungs, roll 180 = auf dem Dach, 90 = auf der rechten Seite, pitch 80 = Nase fast senkrecht nach unten */
+for(const h of [150,300,600])add({name:'dach'+h,txt:'Dachlandung: flach (Roll 180 Grad) aus '+h+' uu Hoehe, Fall ohne Eingaben (2 s)',boost:0,air:true,pos:[0,-1500],y:h,roll:180,ticks:240,in:()=>({})});
+add({name:'dach300_schraeg',txt:'Dachlandung: schraeg (Roll 165, Nase 10 Grad runter) aus 300 uu Hoehe (2 s)',boost:0,air:true,pos:[0,-1500],y:300,roll:165,pitch:10,ticks:240,in:()=>({})});
+add({name:'dach300_vor',txt:'Dachlandung: flach aus 300 uu Hoehe mit 800 uu/s vorwaerts (2 s)',boost:0,air:true,pos:[0,-1500],y:300,speed:800,roll:180,ticks:240,in:()=>({})});
+add({name:'seite300',txt:'Seitenlandung: Roll 90 Grad aus 300 uu Hoehe (2 s)',boost:0,air:true,pos:[0,-1500],y:300,roll:90,ticks:240,in:()=>({})});
+add({name:'seite300_vor',txt:'Seitenlandung: Roll 90 Grad aus 300 uu Hoehe mit 800 uu/s vorwaerts (2 s)',boost:0,air:true,pos:[0,-1500],y:300,speed:800,roll:90,ticks:240,in:()=>({})});
+add({name:'nase300',txt:'Nasenlandung: Nase 80 Grad nach unten aus 300 uu Hoehe (2 s)',boost:0,air:true,pos:[0,-1500],y:300,pitch:80,ticks:240,in:()=>({})});
+add({name:'nase300_vor',txt:'Nasenlandung: Nase 60 Grad nach unten aus 300 uu Hoehe mit 800 uu/s vorwaerts (2 s)',boost:0,air:true,pos:[0,-1500],y:300,speed:800,pitch:60,ticks:240,in:()=>({})});
+add({name:'wand_fall',txt:'Wandkontakt: Seite 90 Grad zur Wand, 600 uu/s gegen die Wand in 500 uu Hoehe, Fall (2 s)',geom:'wall',boost:0,air:true,pos:[3900,-1500],y:500,yaw:90,roll:-90,speed:600,ticks:240,in:()=>({})});
+
 /* ---------- Startzustand (uu, unsere Achsen) ---------- */
 function startState(s){
   const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),s.yaw*RAD);

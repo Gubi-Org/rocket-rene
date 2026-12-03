@@ -31,6 +31,20 @@
 
 using namespace RocketSim;
 
+// Diagnose: Umgebungsvariable RS_TRACE=1 gibt je Kontaktpunkt (Auto/Welt) Tick, Abstand, Normale, Restitution und Annaeherung auf stderr aus
+static ContactAddedCallback g_origCb = nullptr;
+static int g_tick = 0;
+static bool traceCb(btManifoldPoint& cp, const btCollisionObjectWrapper* a, int pa, int ia, const btCollisionObjectWrapper* b, int pb, int ib) {
+	bool r = g_origCb(cp, a, pa, ia, b, pb, ib);
+	const btRigidBody* rb = btRigidBody::upcast(a->getCollisionObject()); if (!rb || rb->getInvMass() == 0) rb = btRigidBody::upcast(b->getCollisionObject());
+	if (rb) {
+		btVector3 v = rb->getLinearVelocity(), w = rb->getAngularVelocity();
+		fprintf(stderr, "tick %d dist %.4f nrm %.2f %.2f %.2f rest %.2f fric %.2f life %d appl %.3f vN %.3f pB %.3f %.3f %.3f\n", g_tick, cp.getDistance() * BT_TO_UU, cp.m_normalWorldOnB.x(), cp.m_normalWorldOnB.y(), cp.m_normalWorldOnB.z(),
+			cp.m_combinedRestitution, cp.m_combinedFriction, cp.getLifeTime(), cp.m_appliedImpulse, cp.m_normalWorldOnB.dot(v) * BT_TO_UU, cp.m_positionWorldOnB.x() * BT_TO_UU, cp.m_positionWorldOnB.y() * BT_TO_UU, cp.m_positionWorldOnB.z() * BT_TO_UU);
+	}
+	return r;
+}
+
 struct Tick { float throttle, steer, pitch, roll; bool boost, slide, jump; };
 
 static Vec toRS(float x, float y, float z) { return Vec(x, z, y); }   // unser (x, y hoch, z) -> RS (x, y, z hoch)
@@ -107,6 +121,7 @@ int main(int argc, char** argv) {
 		rb->setRollingFriction(0.f);
 	}
 
+	if (getenv("RS_TRACE")) { g_origCb = gContactAddedCallback; gContactAddedCallback = &traceCb; }
 	// Ball weit weg parken (Arena legt immer einen an)
 	{ BallState bs; bs.pos = Vec(-40000, -40000, 40000); arena->ball->SetState(bs); }
 
@@ -145,6 +160,7 @@ int main(int argc, char** argv) {
 		cc.roll = t.roll;
 		cc.boost = t.boost; cc.handbrake = t.slide; cc.jump = t.jump;
 		car->controls = cc;
+		g_tick = i + 1;
 		arena->Step(1);
 		dump(i + 1);
 	}

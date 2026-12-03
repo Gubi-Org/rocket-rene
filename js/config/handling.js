@@ -86,10 +86,10 @@ export const H={
 
   /* ---- Dach/Seite/Körperkontakt ---- */
   /* Hitbox gegen Arena ist ein Starrkörper-Kontakt (physics.js worldContact): Reibung CARWORLD_FRICTION 0,3, Trägheit der Box, keine Winkeldämpfung, Luftsteuerung voll.
-     Aufprall der Karosserie ohne Rückprall: RS setzt Restitution 0,3 (RLConst CARWORLD_COLLISION_RESTITUTION, Arena.cpp _BtCallback_OnCarWorldCollision; rl.js CARWORLD_RESTITUTION), bei uns 0 · EIGENE Näherung.
-     Gemessen mit 0,3 (0.9.3): Dach-Fall 300 uu springt mit 174 uu/s zurück (0 -> 0,8 uu/s), 55 statt 0 Abpraller in 288 Flips, und die Auto-Einschläge am Torpfosten
-     (tests/torecke.test.mjs, 340 Läufe) sacken bis 38 uu in die Pfostenecke (0 -> 5,3 uu Eindringen); darum bleibt 0, bis die sdf-Näherung der Tor-Ecke das aushält. */
-  BODY_E:0,
+     Aufprall der Karosserie: RS setzt Restitution 0,3 (RLConst CARWORLD_COLLISION_RESTITUTION, Arena.cpp _BulletContactAddedCallback -> _BtCallback_OnCarWorldCollision; rl.js CARWORLD_RESTITUTION). Bullet wendet sie je Kontaktpunkt an,
+     nur bei Annäherung über 0,2 BT/s = 10 uu/s (BALL_REST_SPD), und legt je Tick nur einen neuen Punkt an (Box gegen Fläche: die tiefste Ecke); darum prallt ein flach fallendes Auto in RS kaum zurück (Dach-Fall 150-600 uu: Rückprall 13-20 uu/s,
+     Hub 2,6-5,3 uu). physics.js worldContact bildet das nach (Restitution nur im ersten Berührtick, auf die tiefsten Punkte verteilt, danach ohne; EIGENE Näherung); Messung gegen RS: tools/rsvergleich, Szenarien dach*, seite*, nase*. */
+  BODY_E:RL.CARWORLD_RESTITUTION,
   /* AutoRoll (RS CAR_AUTOROLL_FORCE/TORQUE): mit Gas und 1-3 Radstrahlen oder Körperkontakt Kraft in die Fläche (100 uu/s²) und Drehung zu den Rädern (80 rad/s²) */
   AUTOROLL_FORCE:RL.CAR_AUTOROLL_FORCE*UU,AUTOROLL_TORQUE:RL.CAR_AUTOROLL_TORQUE,
   /* Boden = mindestens 3 Radstrahlen treffen (RS isOnGround), keine Schräglagen-Abkürzung: mit 1-2 Rädern/Karosserie bleibt das Auto in der Luft-Logik (kein Bodensprung, Flip/Doppelsprung bleibt) und kippt als Starrkörper selbst auf die Räder */

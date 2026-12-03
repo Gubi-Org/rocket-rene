@@ -47,8 +47,10 @@ for(const [name,w] of [['Dach',Math.PI],['Dach schräg',2.95]]){
 {const c=fallen(Math.PI/2);const t=bisAuf(c,3);assert.ok(t<2,`Seite: kippt von selbst auf die Räder (${t.toFixed(2)} s)`);}
 /* Auto-Flip nur unter RS-Bedingungen: Seitenlage (Roll 90°) -> Sprung löst keinen Auto-Flip aus; Dach auf einer Wand (Normale z <= 0,707) ebenfalls nicht */
 {const c=fallen(Math.PI/2);let af=0;for(let i=0;i<Math.round(.6/DT);i++){if(c.contact>0&&!c.onSurf)c.input.jumpPressed=true;P.step(DT);if(c.autoFlipT>0)af++;}assert.equal(af,0,'Seite: kein Auto-Flip');}
-{const c=fallen(Math.PI);for(let i=0;i<Math.round(1/DT);i++)P.step(DT);c.input.jumpPressed=true;P.step(DT);assert.ok(c.autoFlipT>0,'Dach: Sprung löst den Auto-Flip aus');}
-{const c=fallen(Math.PI);for(let i=0;i<Math.round(1/DT);i++)P.step(DT);c.n.set(1,0,0);c.input.jumpPressed=true;P.step(DT);assert.ok(!(c.autoFlipT>0),'Wand-Normale: kein Auto-Flip');}
+/* nach 1 s warten, dann den nächsten Tick mit Körperkontakt abpassen (mit Restitution 0,3 hüpft das Dach 1-3 uu hoch, in der kurzen Schwebe gibt es keinen Kontakt und keinen Auto-Flip, wie in RS) */
+const bisKontakt=c=>{for(let i=0;i<Math.round(1/DT);i++)P.step(DT);for(let i=0;i<Math.round(1/DT)&&!(c.contact>=.1-1e-9);i++)P.step(DT);};
+{const c=fallen(Math.PI);bisKontakt(c);c.input.jumpPressed=true;P.step(DT);assert.ok(c.autoFlipT>0,'Dach: Sprung löst den Auto-Flip aus');}
+{const c=fallen(Math.PI);bisKontakt(c);c.n.set(1,0,0);c.input.jumpPressed=true;P.step(DT);assert.ok(!(c.autoFlipT>0),'Wand-Normale: kein Auto-Flip');}
 /* keine automatische Aufrichtung mehr: Felder und Einstellung sind weg */
 assert.ok(!P.CAR_SIM_FIELDS.includes('uprightT')&&!P.CAR_SIM_FIELDS.includes('uprightP'),'kein uprightT/uprightP in CAR_SIM_FIELDS');
 

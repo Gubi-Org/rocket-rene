@@ -2,6 +2,7 @@
    Fehlerbild: Fährt man vorn am Tor (Pfosten/Rückwand, Wandrampe) die Wand herunter, sackt das Auto ein Stück in den Boden.
    Ursache: sdf = max(Arena, Tor-Aussparung) hat an Pfosten/Latte eine Kante (die Flächen-Normale springt bis 90°). Die Boden-Fahrlogik (physics.js updateCar) hielt das Auto dann mit der
    ALTEN Normale "am Boden" (Phantomwand), obwohl die nächste Fläche eine andere war; es lief durch die Aussparung bis in den Boden, die Hitbox steckte bis zu 59 uu darin.
+   Zusätzlich (0.9.4, Seitenkontakt am Boden, physics.js groundSide): Das Fahrmodell folgt nur der Fläche unter dem Ursprung; bei Ausfahrt aus dem Tor im Winkel steckte die Hitbox bis zu 55 uu in Pfosten/Torwand (auch ohne Rückprall). Mit Rückprall (Restitution 0,3) landet das Auto öfter im Tor und fährt schräg heraus: dort zeigte sich das als "Einsacken bis 38 uu" (5-s-Fenster).
    Test: Das Auto rollt (Gas, verschiedene Tempi) mit der Nase nach unten die Rückwand neben beiden Pfosten beider Tore herunter, an vielen seitlichen Abständen d (d < 0: Mitte innerhalb der Torbreite,
    d > 0: außerhalb). Gemessen je Lauf, solange das Auto am Boden/an der Wand fährt (onSurf, mindestens 10 Ticks am Stück, also ohne Landestoß, und vor der Torlinie |z| < B; im Tor selbst gilt die gleiche Punkt-Näherung auf der kleineren Torrundung): tiefstes Eindringen der 8 Hitbox-Ecken und der
    4 Radpunkte (sdf < 0), Abweichung der gespeicherten Normale c.n von der Flächen-Normale an der Position; am Ende muss das Auto auf den Rädern am Boden stehen.
@@ -27,6 +28,7 @@ function punkte(c){ // Weltpunkte der Hitbox-Ecken (s = sdf) und der Radmitten (
   for(const w of CAR_WHEELS){const p=c.pos.clone().addScaledVector(X,w.s).addScaledVector(Y,w.y).addScaledVector(Zv,w.f);out.push(sdf(p.x,p.y,p.z)-w.r);}
   return out;
 }
+const WINDOW=5; // s je Lauf: mit Karosserie-Rückprall (BODY_E 0,3) rollt/hüpft das Auto im Tor länger (bis ca. 4 s), bis es zur Ruhe oder auf den Rädern ist
 /* Auto an der Rückwand des Tors bei sz (+1: Tor bei +z), Seitenabstand x, Starthöhe y, Nase nach unten */
 function lauf(sz,x,speed,y0,gas=1){
   G.ballActive=false;G.kickoff=false;G.state='play';ball.pos.set(0,5,0);ball.vel.set(0,0,0);for(const p of pads)p.t=1e9;
@@ -36,7 +38,7 @@ function lauf(sz,x,speed,y0,gas=1){
   c.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(left,up,fw));c.vq.copy(c.q);
   c.pos.set(x,y0,sz*(B-CARH));c.n.copy(up);c.onSurf=true;c.vel.copy(fw).multiplyScalar(u(speed));
   let minS=Infinity,maxJump=0,maxTurn=0,lost=0,tMin=0,prev=c.pos.clone(),prevN=c.n.clone(),minY=Infinity,mis=0,fest=0;
-  for(let i=0;i<Math.round(3/DT);i++){
+  for(let i=0;i<Math.round(WINDOW/DT);i++){
     P.step(DT);
     if(!c.onSurf)lost++;
     const s=Math.min(...punkte(c));if(c.onSurf&&++fest>=10&&Math.abs(c.pos.z)<B&&s<minS){minS=s;tMin=i*DT;}if(!c.onSurf)fest=0;
@@ -57,7 +59,8 @@ const rows=new Map();let bad=0,runs=0,worst={minS:0};
 for(const sz of [1,-1])for(const side of [1,-1])for(const d of dists)for(const sp of speeds){
   const r=lauf(sz,side*(GW+d),sp,GH+u(900));runs++;
   const tag=`Tor ${sz>0?'+z':'-z'} Pfosten ${side>0?'+x':'-x'} d=${(d/UU).toFixed(0)} uu v=${sp} uu/s`;
-  const ok=r.minS>=-TOL&&r.mis<=15&&r.fin>.9&&r.finSurf;
+  /* Ende: auf den Rädern am Boden, oder (nur bei Rückprall im Tor möglich) auf dem Dach liegend; seitlich/auf der Nase kippt es von selbst. Eindringen und Normale sind die eigentlichen Prüfungen. */
+  const ok=r.minS>=-TOL&&r.mis<=15&&((r.fin>.9&&r.finSurf)||r.fin<-.5);
   if(!ok){bad++;if(!rows.has(d))rows.set(d,tag);}
   if(r.minS<worst.minS)worst={...r,tag};
   rows.set('max'+d,Math.max(rows.get('max'+d)||0,-r.minS));
