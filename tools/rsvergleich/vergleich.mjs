@@ -49,6 +49,14 @@ add({name:'flip_seite',txt:'Flip seitlich (rechts) aus 1000 uu/s',boost:0,pos:[0
   in:t=>({jump:hold(t,0,3)||hold(t,20,23),steer:hold(t,20,23)?1:0})});
 add({name:'flip_steht',txt:'Flip vorwaerts aus dem Stand',boost:0,pos:[0,0],ticks:150,
   in:t=>({jump:hold(t,0,3)||hold(t,20,23),pitch:hold(t,20,23)?1:0})});
+/* Weitere Flips und Luftsteuerung (Drehrate im Flip, Punkt 3): nicht abgestimmte Szenarien */
+const flipIn=(pi,st)=>t=>({jump:hold(t,0,3)||hold(t,20,23),pitch:hold(t,20,23)?pi:0,steer:hold(t,20,23)?st:0});
+add({name:'flip_diag',txt:'Flip diagonal (vor + rechts) aus 1000 uu/s',boost:0,pos:[0,-3000],speed:1000,ticks:150,in:flipIn(1,1)});
+add({name:'flip_rueck',txt:'Flip rueckwaerts aus 1000 uu/s',boost:0,pos:[0,-3000],speed:1000,ticks:150,in:flipIn(-1,0)});
+add({name:'flip_1500',txt:'Flip vorwaerts aus 1500 uu/s',boost:0,pos:[0,-4000],speed:1500,ticks:150,in:flipIn(1,0)});
+add({name:'flip_2300',txt:'Flip vorwaerts aus 2300 uu/s',boost:0,pos:[0,-4400],speed:2300,ticks:150,in:flipIn(1,0)});
+add({name:'luft_roll',txt:'Air Roll voll (rechts) 1 s in der Luft aus 1500 uu Hoehe',boost:0,air:true,pos:[0,-1500],y:1500,speed:500,ticks:120,in:()=>({roll:1})});
+add({name:'luft_nicken',txt:'Nicken voll (Nase runter) 1 s in der Luft aus 1500 uu Hoehe',boost:0,air:true,pos:[0,-1500],y:1500,speed:500,ticks:120,in:()=>({pitch:1})});
 
 /* Aufsetzen mit der Karosserie (Dach/Seite/Nase), Fall ohne Eingaben; y = Hoehe des Ursprungs, roll 180 = auf dem Dach, 90 = auf der rechten Seite, pitch 80 = Nase fast senkrecht nach unten */
 for(const h of [150,300,600])add({name:'dach'+h,txt:'Dachlandung: flach (Roll 180 Grad) aus '+h+' uu Hoehe, Fall ohne Eingaben (2 s)',boost:0,air:true,pos:[0,-1500],y:h,roll:180,ticks:240,in:()=>({})});
