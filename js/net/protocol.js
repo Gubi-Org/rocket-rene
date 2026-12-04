@@ -56,7 +56,7 @@ const a0=a=>a100(a[0])&&a100(a[1])&&a100(a[2])&&a100(a[3])&&Number.isInteger(a[4
 /* Spezifikation: required = Pflichtfelder, optional = erlaubte Zusatzfelder, max = größte JSON-Länge */
 const SPEC={
   client:{
-    hello:  {max:512, req:{version:str(24,1),protocol:int(0,9999),name:str(20),driver:id,skin:id}},
+    hello:  {max:512, req:{version:str(24,1),protocol:int(0,9999),name:str(20),driver:id,skin:id},opt:{model:oneOf(['alt','rs4'])}},
     input:  {max:1500, req:{seq:int(0,2**31),t:num(0,1e9),e:int(0,2**32),list:inputList,jumpSeq:int(0,2**31)}},
     profile:{max:512, req:{name:str(20),driver:id,skin:id}},
     team:   {max:128, req:{team:int(0,1)}},

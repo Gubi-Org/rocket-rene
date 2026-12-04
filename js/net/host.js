@@ -82,7 +82,7 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
     const v=validateFromClient(raw);
     if(!v.ok){reject(entry,'invalid','Ungültige Anmeldung');return;}
     const m=v.msg,pid='p'+(nextId++);
-    const res=room.join(pid,{version:m.version,protocol:m.protocol,name:m.name,driver:cleanDriver(m.driver),skin:cleanSkin(m.skin)});
+    const res=room.join(pid,{version:m.version,protocol:m.protocol,model:m.model,name:m.name,driver:cleanDriver(m.driver),skin:cleanSkin(m.skin)});
     if(!res.ok){reject(entry,res.reject.reason,res.reject.msg);return;}
     pending.delete(entry);entry.pid=pid;resetInputState(entry);peers.set(pid,entry);
     entry.link.send({type:'welcome',pid,room:room.lobbyState()});

@@ -193,4 +193,19 @@ const enc=()=>JSON.parse(JSON.stringify(encodeSnapshot(world())));
   if(api.leave)api.leave();
 }
 
+/* ---------- Fahrmodell im hello (0.9.5): Host und Client müssen dasselbe Modell rechnen, das Feld muss bis zu room.join durchkommen ---------- */
+{
+  const {H}=await import('../js/config/handling.js');const old=H.MODEL;H.MODEL='rs4';
+  try{
+    const host=createHost({tickEvery:0,now,profile:{name:'Host'},ui:{toast(){}}});
+    const ok=mkLink();host.addLink(ok);ok.recv({...hello('Gleich'),model:'rs4'});
+    assert.ok(ok.sent.some(m=>m.type==='welcome'),'gleiches Modell rs4: Beitritt klappt');
+    const bad=mkLink();host.addLink(bad);bad.recv({...hello('Alt'),model:'alt'});
+    assert.ok(bad.sent.some(m=>m.type==='reject'&&m.reason==='version'),'anderes Modell: abgelehnt');
+    const none=mkLink();host.addLink(none);none.recv(hello('Ohne'));
+    assert.ok(none.sent.some(m=>m.type==='reject'&&m.reason==='version'),'ohne Modell (alte Seite) = alt: abgelehnt');
+    if(host.net&&host.net.leave)host.net.leave();
+  }finally{H.MODEL=old;}
+}
+
 console.log('host-schutz.test.mjs: alles ok');
