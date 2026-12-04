@@ -1,5 +1,5 @@
 /* Vergleich unserer Fahrphysik (js/physics.js updateCar) mit RocketSim (btVehicleRL, vier Rad-Strahlen) bei gleichen Eingaben.
-   Aufruf aus dem Projektordner:  node tools/rsvergleich/vergleich.mjs [szenario ...]      (ohne Namen: alle)
+   Aufruf aus dem Projektordner:  node tools/rsvergleich/vergleich.mjs [--model=alt|rs4] [szenario ...]      (ohne Namen: alle; Standard-Modell 'alt' = Punkt-Modell, 'rs4' = Vier-Rad-Modell js/vehicle.js)
    Voraussetzung: tools\rsvergleich\build.cmd ist gelaufen (build\bin\rs_main.exe). Ausgabe: Tabelle auf der Konsole und in
    tools/rsvergleich/out/tabelle.md, Zeitreihen je Szenario als out/<name>.ours.csv und out/<name>.rs.csv (beide in unseren Achsen, uu).
    Einheiten im ganzen Skript: uu (Rocket-League-Einheiten), Tempo uu/s, Winkel Grad. Unsere Spiel-Einheiten sind uu * UU.
@@ -13,15 +13,21 @@ import {UU,DT,CARH,A,RT} from '../../js/config/constants.js';
 import {sdf} from '../../js/sdf.js';
 import {makeState} from '../../js/car.js';
 import * as P from '../../js/physics.js';
+import {H} from '../../js/config/handling.js';
 
 const HERE=dirname(fileURLToPath(import.meta.url));
 const EXE=join(HERE,'build','bin','rs_main.exe');
 const OUT=join(HERE,'out');
+/* Fahrmodell: --model=alt (Standard) oder --model=rs4; Ausgabedateien des rs4-Laufs tragen die Endung -rs4 (die RocketSim-Seite ist bei beiden gleich) */
+const MODEL=((process.argv.find(a=>a.startsWith('--model='))||'--model=alt').slice(8)==='rs4')?'rs4':'alt';
+H.MODEL=MODEL;
+const SUF=MODEL==='rs4'?'-rs4':'';
 mkdirSync(OUT,{recursive:true});
 const RAD=Math.PI/180;
 
 /* ---------- Szenarien ----------
    Start: pos [x,z] uu, yaw Grad (0 = +z, 90 = +x), speed = Vorwaertstempo uu/s, y = Hoehe des Ursprungs (Standard 17 = am Boden).
+   vdir: Richtung des Tempo-Vektors in Grad (0 = +z, 90 = +x), Standard = yaw (Tempo in Fahrtrichtung); ein anderer Wert = Auto rutscht seitlich.
    air: true = Start in der Luft (canFlip, noch nicht gesprungen). pitch/roll Grad: Lage beim Start (Nase runter / nach rechts).
    in(t): Eingaben im Tick t (0-basiert): throttle, steer, pitch (> 0 = Nase runter), roll, boost, slide, jump (gehalten). */
 const hold=(t,a,b)=>t>=a&&t<b;
@@ -46,9 +52,12 @@ add({name:'powerslide_1s_boost',txt:'Powerslide rechts aus 1400 uu/s mit Boost (
 add({name:'powerslide_3s_boost',txt:'Powerslide rechts aus 1400 uu/s mit Boost (3 s)',boost:100,pos:[0,0],speed:1400,ticks:360,in:()=>({throttle:1,steer:1,slide:true,boost:true})});
 add({name:'powerslide_halb',txt:'Powerslide rechts, halbe Lenkung, aus 1400 uu/s, Vollgas (2 s)',boost:0,pos:[0,0],speed:1400,ticks:240,in:()=>({throttle:1,steer:.5,slide:true})});
 add({name:'kurve_boost',txt:'Kurve rechts, volle Lenkung, 1400 uu/s mit Boost (3 s)',boost:100,pos:[0,0],speed:1400,ticks:360,in:()=>({throttle:1,steer:1,boost:true})});
+add({name:'kurve2000_boost',txt:'Kurve rechts, volle Lenkung, 2000 uu/s mit Boost (3 s)',boost:100,pos:[0,0],speed:2000,ticks:360,in:()=>({throttle:1,steer:1,boost:true})});
 add({name:'kurve_rueck',txt:'Rückwärts-Kurve rechts, volle Lenkung, -600 uu/s, Gas rückwärts (2 s)',boost:0,pos:[0,0],speed:-600,ticks:240,in:()=>({throttle:-1,steer:1})});
 add({name:'wand',txt:'Wandauffahrt: 1400 uu/s im Winkel 65 Grad auf die Seitenwand mit Rampe (2,2 s)',geom:'wall',boost:0,pos:[2400,-1500],yaw:65,speed:1400,ticks:264,in:()=>({throttle:1})});
 add({name:'wand_steil',txt:'Wandauffahrt: 1400 uu/s fast senkrecht (85 Grad) auf die Seitenwand (1,9 s)',geom:'wall',boost:0,pos:[2400,-1000],yaw:85,speed:1400,ticks:228,in:()=>({throttle:1})});
+/* Auto rutscht seitlich: Blick +z, Tempo 800 uu/s im Winkel 45 Grad dazu (Richtung +x/+z, auf die Wand zu), ohne Eingaben, ueber die Rampenkante Boden -> Wand (Rampe beginnt bei x = 3840) */
+add({name:'rampenkante_seitlich',txt:'Rampenkante: Auto rutscht seitlich (45 Grad zur Blickrichtung) mit 800 uu/s diagonal ueber die Kante Boden -> Wand (2 s)',geom:'wall',boost:0,pos:[3650,-1500],yaw:0,vdir:45,speed:800,ticks:240,in:()=>({})});
 add({name:'landung',txt:'Landung: schraeg (20 Grad Nase runter, 10 Grad Roll) aus 400 uu Hoehe, 800 uu/s vorwaerts',boost:0,air:true,pos:[0,-1500],y:400,speed:800,pitch:20,roll:10,ticks:180,in:()=>({})});
 add({name:'landung_gerade',txt:'Landung: gerade aus 400 uu Hoehe, 800 uu/s vorwaerts',boost:0,air:true,pos:[0,-1500],y:400,speed:800,ticks:180,in:()=>({})});
 add({name:'wavedash',txt:'Wavedash: Tippsprung aus 1000 uu/s, 0,1 s nach unten nicken, Vorwaerts-Flip kurz vor der Landung',boost:0,pos:[0,-3000],speed:1000,ticks:150,
@@ -86,7 +95,7 @@ function startState(s){
   q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),s.pitch*RAD));
   q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-s.roll*RAD)); // roll > 0 = nach rechts: Drehung um lokal +z mit negativem Winkel (links = +x)
   const f=new THREE.Vector3(0,0,1).applyQuaternion(q),u=new THREE.Vector3(0,1,0).applyQuaternion(q);
-  const yawF=new THREE.Vector3(Math.sin(s.yaw*RAD),0,Math.cos(s.yaw*RAD));
+  const vd=(s.vdir===undefined?s.yaw:s.vdir)*RAD,yawF=new THREE.Vector3(Math.sin(vd),0,Math.cos(vd));
   const v=yawF.clone().multiplyScalar(s.speed);
   return {q,f,u,v,pos:[s.pos[0],s.y,s.pos[1]]};
 }
@@ -109,7 +118,7 @@ const bp=new THREE.Vector3(),bq=new THREE.Quaternion();
 function snapOurs(c){
   P.bodyPose(c,bp,bq); // gefederte Pose (wie RS-Koerper mit Federung)
   const f=new THREE.Vector3(0,0,1).applyQuaternion(bq),u=new THREE.Vector3(0,1,0).applyQuaternion(bq);
-  return {p:[bp.x/UU,bp.y/UU,bp.z/UU],v:[c.vel.x/UU,c.vel.y/UU,c.vel.z/UU],w:c.onSurf?[0,0,0]:[c.ang.x,c.ang.y,c.ang.z],f:f.toArray(),u:u.toArray(),boost:c.boost,ground:c.onSurf?1:0,wheels:c.wheels|0};
+  return {p:[bp.x/UU,bp.y/UU,bp.z/UU],v:[c.vel.x/UU,c.vel.y/UU,c.vel.z/UU],w:c.onSurf&&MODEL==='alt'?[0,0,0]:[c.ang.x,c.ang.y,c.ang.z],f:f.toArray(),u:u.toArray(),boost:c.boost,ground:c.onSurf?1:0,wheels:c.wheels|0};
 }
 function runOurs(s,st){
   const c=makeState(0,null,'rene');c.pid='cmp';
@@ -215,7 +224,7 @@ if(kc)console.log(`Konstanten gegen RocketSim RLConst.h: ${kc.ok} von ${kc.total
 const rows=[];
 for(const s of list){
   const st=startState(s),o=runOurs(s,st),r=runRS(s,st);
-  csv(join(OUT,s.name+'.ours.csv'),o);csv(join(OUT,s.name+'.rs.csv'),r);
+  csv(join(OUT,s.name+'.ours'+SUF+'.csv'),o);csv(join(OUT,s.name+'.rs.csv'),r);
   const m=compare(o,r);rows.push({s,m});
   if(m.start0.p>.01||m.start0.r>.05)console.warn(`  WARNUNG ${s.name}: Startzustand beider Seiten weicht ab (Position ${m.start0.p} uu, Lage ${m.start0.r} Grad): Achsen-Umrechnung pruefen`);
   console.log(`${s.name.padEnd(16)} Weg ${m.path.toFixed(0).padStart(5)} uu | Pos max ${m.pMax.toFixed(1).padStart(6)} Ende ${m.pEnd.toFixed(1).padStart(6)} (${(100*m.pEnd/Math.max(m.path,1)).toFixed(1)} %) | Tempo max ${m.vMax.toFixed(0).padStart(3)} Ende ${m.vEnd.toFixed(0).padStart(3)} Vektor p95 ${m.vv95.toFixed(0).padStart(3)} | Drehung max ${m.rMax.toFixed(1).padStart(5)} p95 ${m.rr95.toFixed(1).padStart(5)} Ende ${m.rEnd.toFixed(1).padStart(5)} | Gier ${m.yawO.toFixed(0)}/${m.yawR.toFixed(0)} Grad | Drehrate max ${m.rateO.toFixed(1)}/${m.rateR.toFixed(1)} rad/s | Hoehe max ${m.yO.toFixed(0)}/${m.yR.toFixed(0)} | ${rating(m)}`);
@@ -223,5 +232,5 @@ for(const s of list){
 const f1=x=>x.toFixed(1),f0=x=>x.toFixed(0);
 const md=['| Szenario | Weg (uu) | Position max / Ende (uu) | Ende in % des Wegs | Tempo max / Ende (uu/s) | Drehung max / Ende (Grad) | Einstufung |','|---|---:|---:|---:|---:|---:|---|',
   ...rows.map(({s,m})=>`| ${s.txt} | ${f0(m.path)} | ${f1(m.pMax)} / ${f1(m.pEnd)} | ${(100*m.pEnd/Math.max(m.path,1)).toFixed(1)} | ${f0(m.vMax)} / ${f0(m.vEnd)} | ${f1(m.rMax)} / ${f1(m.rEnd)} | ${rating(m)} |`)];
-writeFileSync(join(OUT,'tabelle.md'),md.join(String.fromCharCode(10))+String.fromCharCode(10));
+writeFileSync(join(OUT,'tabelle'+SUF+'.md'),md.join(String.fromCharCode(10))+String.fromCharCode(10));
 console.log(String.fromCharCode(10)+md.join(String.fromCharCode(10)));

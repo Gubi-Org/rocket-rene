@@ -112,3 +112,76 @@ Ursachen und Nachbau:
 - Kurven/Powerslide: Gierrate ist ein Zustand aus Rad-Seitenimpulsen zweier Achsen (Faktoren aus RS hergeleitet, Lenkwinkel mit einem Tick Verzögerung). Rest: stationäre Gierrate ~1–1,5 % unter RS (Ursache unbekannt); Haftung/Gas ohne Tick Verzögerung, Achsen zusammengefasst, Auto als waagerecht für m_eff angenommen.
 - Flip: Lage dreht mit unbegrenzter Winkelgeschwindigkeit im Tick, Begrenzung 5,5 rad/s erst danach (RS `_FinishPhysicsTick`).
 - Wavedash: RS bremst die Flip-Drehung, solange 1–2 Räder Bodenkontakt haben (Feder-/Reibimpulse am Radpunkt, btVehicleRL.cpp:300/392); unser Punktmodell dreht dort frei. Vorher passte der Wavedash nur, weil der Flip zu langsam drehte. Offen, nicht bewiesen.
+
+## Vier-Rad-Modell (rs4), Phase 1 (2026-12-04)
+Neues Fahrmodell `js/vehicle.js` hinter `H.MODEL` (`'alt'` Standard | `'rs4'`, Browser `?model=rs4`): Das Auto ist immer ein Starrkörper (pos, vel, q, ang; Masse 180, Box-Trägheit) auf vier Radstrahlen (Sphere-Tracing gegen `sdf`),
+Federn und Dämpfer, Rad-Reibung als Impulse am Kontaktpunkt, Reihenfolge und Formeln wie `btVehicleRL.cpp` / `Car.cpp` (Stand `c2baacb`). Die Hitbox gegen die Arena nutzt weiter `worldContact` aus `physics.js` (Näherung, siehe unten).
+Messung: `node tools/rsvergleich/vergleich.mjs` (alt) und `... --model=rs4` (Ausgabedateien `out/*.ours-rs4.csv`, `out/tabelle-rs4.md`). Stand der Messung: gleiche Einstufungs-Schwellen wie oben; Ausgangswerte alt = `basis/tabelle-alt-7fdb4cd.md`
+(unverändert reproduziert). Neu in `vergleich.mjs`: Argument `--model=`, Szenarien "Kurve 2000 uu/s mit Boost" und "Rampenkante seitlich" (Auto rutscht mit 800 uu/s im Winkel 45 Grad zur Blickrichtung diagonal über die Kante Boden -> Wand); Wavedash war schon da.
+
+Zusammenfassung (51 Szenarien): alt 20 kaum / 18 leicht / 13 merklich, rs4 36 kaum / 8 leicht / 7 merklich. **Kein Szenario ist mit rs4 schlechter eingestuft als mit alt.**
+
+| Szenario | alt: Position max (uu) | alt: Drehung max (Grad) | alt: Einstufung | rs4: Position max (uu) | rs4: Drehung max (Grad) | rs4: Einstufung |
+|---|---:|---:|---|---:|---:|---|
+| Beschleunigen ohne Boost (3 s Vollgas) | 4.8 | 0.5 | kaum spürbar | 0.0 | 0.0 | kaum spürbar |
+| Beschleunigen mit Boost (3 s) | 10.4 | 0.5 | kaum spürbar | 0.0 | 0.0 | kaum spürbar |
+| Bremsen aus 1800 uu/s (Gas rueckwaerts, 2 s) | 14.9 | 0.6 | kaum spürbar | 0.0 | 0.0 | kaum spürbar |
+| Ausrollen aus 1800 uu/s ohne Gas (2 s) | 8.8 | 0.6 | kaum spürbar | 0.0 | 0.0 | kaum spürbar |
+| Kurve rechts, volle Lenkung, 500 uu/s, Vollgas (3 s) | 21.5 | 2.3 | leicht spürbar | 0.3 | 0.0 | kaum spürbar |
+| Kurve rechts, volle Lenkung, 1200 uu/s, Vollgas (3 s) | 35.0 | 3.9 | leicht spürbar | 0.4 | 0.0 | kaum spürbar |
+| Kurve rechts, volle Lenkung, 2000 uu/s, Vollgas (3 s) | 78.1 | 6.2 | merklich | 1.0 | 0.0 | kaum spürbar |
+| Powerslide-Kurve rechts aus 1400 uu/s (2 s) | 22.4 | 6.2 | leicht spürbar | 1.5 | 0.2 | kaum spürbar |
+| Powerslide-Kurve rechts aus 1400 uu/s, nur 0,75 s (Anfangsphase) | 3.4 | 0.9 | kaum spürbar | 0.3 | 0.0 | kaum spürbar |
+| Kurve rechts, volle Lenkung, 300 uu/s, Vollgas (3 s) | 18.2 | 1.8 | kaum spürbar | 0.3 | 0.0 | kaum spürbar |
+| Kurve rechts, volle Lenkung, 900 uu/s, Vollgas (3 s) | 28.7 | 3.3 | leicht spürbar | 0.3 | 0.0 | kaum spürbar |
+| Kurve rechts, volle Lenkung, 1700 uu/s, Vollgas (3 s) | 52.8 | 5.0 | leicht spürbar | 0.6 | 0.0 | kaum spürbar |
+| Kurve rechts, 0.5 Lenkung, 1200 uu/s, Vollgas (3 s) | 64.7 | 2.5 | leicht spürbar | 0.3 | 0.0 | kaum spürbar |
+| Kurve rechts, 0.3 Lenkung, 1200 uu/s, Vollgas (3 s) | 45.4 | 1.5 | kaum spürbar | 0.3 | 0.0 | kaum spürbar |
+| Lenkwechsel: 1 s rechts, dann 1,5 s links, 1200 uu/s, Vollgas | 29.8 | 1.3 | kaum spürbar | 0.4 | 0.0 | kaum spürbar |
+| Lenkwechsel: 0,5 s rechts, dann 1,5 s links, 500 uu/s, Vollgas | 15.7 | 1.5 | kaum spürbar | 0.3 | 0.0 | kaum spürbar |
+| Powerslide rechts aus 1400 uu/s ohne Gas (1 s) | 5.0 | 1.1 | kaum spürbar | 0.5 | 0.0 | kaum spürbar |
+| Powerslide rechts aus 1400 uu/s ohne Gas (3 s) | 13.7 | 1.6 | kaum spürbar | 1.7 | 0.2 | kaum spürbar |
+| Powerslide rechts aus 1400 uu/s mit Boost (1 s) | 6.1 | 1.8 | kaum spürbar | 0.5 | 0.1 | kaum spürbar |
+| Powerslide rechts aus 1400 uu/s mit Boost (3 s) | 84.9 | 5.1 | leicht spürbar | 2.3 | 0.3 | kaum spürbar |
+| Powerslide rechts, halbe Lenkung, aus 1400 uu/s, Vollgas (2 s) | 16.9 | 4.3 | kaum spürbar | 1.5 | 0.1 | kaum spürbar |
+| Kurve rechts, volle Lenkung, 1400 uu/s mit Boost (3 s) | 177.3 | 7.3 | merklich | 0.9 | 0.0 | kaum spürbar |
+| Kurve rechts, volle Lenkung, 2000 uu/s mit Boost (3 s) | 180.2 | 7.9 | merklich | 1.2 | 0.1 | kaum spürbar |
+| Rückwärts-Kurve rechts, volle Lenkung, -600 uu/s, Gas rückwärts (2 s) | 5.5 | 0.8 | kaum spürbar | 0.6 | 0.1 | kaum spürbar |
+| Wandauffahrt: 1400 uu/s im Winkel 65 Grad auf die Seitenwand mit Rampe (2,2 s) | 16.0 | 2.5 | leicht spürbar | 1.0 | 0.1 | kaum spürbar |
+| Wandauffahrt: 1400 uu/s fast senkrecht (85 Grad) auf die Seitenwand (1,9 s) | 27.2 | 2.1 | leicht spürbar | 1.1 | 0.3 | kaum spürbar |
+| Rampenkante: Auto rutscht seitlich (45 Grad zur Blickrichtung) mit 800 uu/s diagonal ueber die Kante Boden -> Wand (2 s) | 6.8 | 0.6 | kaum spürbar | 0.1 | 0.0 | kaum spürbar |
+| Landung: schraeg (20 Grad Nase runter, 10 Grad Roll) aus 400 uu Hoehe, 800 uu/s vorwaerts | 50.1 | 7.3 | merklich | 0.0 | 0.0 | kaum spürbar |
+| Landung: gerade aus 400 uu Hoehe, 800 uu/s vorwaerts | 6.1 | 0.6 | kaum spürbar | 0.0 | 0.0 | kaum spürbar |
+| Wavedash: Tippsprung aus 1000 uu/s, 0,1 s nach unten nicken, Vorwaerts-Flip kurz vor der Landung | 26.8 | 45.8 | merklich | 10.5 | 15.1 | merklich |
+| Sprung kurz (3 Ticks gehalten), steht | 5.6 | 1.0 | kaum spürbar | 0.0 | 0.0 | kaum spürbar |
+| Sprung lang (0,2 s und laenger gehalten), steht | 7.1 | 1.1 | kaum spürbar | 0.0 | 0.0 | kaum spürbar |
+| Flip vorwaerts aus 1000 uu/s (Sprung, nach 0,17 s Flip) | 35.8 | 6.4 | leicht spürbar | 16.2 | 3.8 | leicht spürbar |
+| Flip seitlich (rechts) aus 1000 uu/s | 30.1 | 6.8 | merklich | 4.9 | 3.0 | kaum spürbar |
+| Flip vorwaerts aus dem Stand | 28.2 | 10.6 | leicht spürbar | 18.3 | 6.2 | leicht spürbar |
+| Flip diagonal (vor + rechts) aus 1000 uu/s | 30.0 | 3.9 | leicht spürbar | 17.7 | 2.1 | kaum spürbar |
+| Flip rueckwaerts aus 1000 uu/s | 26.5 | 8.5 | leicht spürbar | 5.2 | 4.4 | leicht spürbar |
+| Flip vorwaerts aus 1500 uu/s | 36.4 | 6.4 | leicht spürbar | 16.7 | 3.9 | leicht spürbar |
+| Flip vorwaerts aus 2300 uu/s | 15.4 | 4.6 | leicht spürbar | 21.0 | 2.1 | kaum spürbar |
+| Air Roll voll (rechts) 1 s in der Luft aus 1500 uu Hoehe | 0.0 | 0.0 | kaum spürbar | 0.0 | 0.0 | kaum spürbar |
+| Nicken voll (Nase runter) 1 s in der Luft aus 1500 uu Hoehe | 0.0 | 0.0 | kaum spürbar | 0.0 | 0.0 | kaum spürbar |
+| Dachlandung: flach (Roll 180 Grad) aus 150 uu Hoehe, Fall ohne Eingaben (2 s) | 16.2 | 4.6 | leicht spürbar | 16.2 | 4.6 | leicht spürbar |
+| Dachlandung: flach (Roll 180 Grad) aus 300 uu Hoehe, Fall ohne Eingaben (2 s) | 18.8 | 9.9 | leicht spürbar | 18.9 | 9.8 | leicht spürbar |
+| Dachlandung: flach (Roll 180 Grad) aus 600 uu Hoehe, Fall ohne Eingaben (2 s) | 46.8 | 5.7 | merklich | 46.8 | 5.7 | merklich |
+| Dachlandung: schraeg (Roll 165, Nase 10 Grad runter) aus 300 uu Hoehe (2 s) | 19.8 | 18.2 | merklich | 21.0 | 18.4 | merklich |
+| Dachlandung: flach aus 300 uu Hoehe mit 800 uu/s vorwaerts (2 s) | 7.6 | 11.7 | leicht spürbar | 7.6 | 11.7 | leicht spürbar |
+| Seitenlandung: Roll 90 Grad aus 300 uu Hoehe (2 s) | 29.8 | 66.6 | merklich | 21.5 | 58.0 | merklich |
+| Seitenlandung: Roll 90 Grad aus 300 uu Hoehe mit 800 uu/s vorwaerts (2 s) | 84.6 | 54.5 | merklich | 28.7 | 36.2 | merklich |
+| Nasenlandung: Nase 80 Grad nach unten aus 300 uu Hoehe (2 s) | 51.6 | 31.1 | merklich | 49.6 | 29.5 | merklich |
+| Nasenlandung: Nase 60 Grad nach unten aus 300 uu Hoehe mit 800 uu/s vorwaerts (2 s) | 49.7 | 5.2 | merklich | 28.4 | 5.0 | leicht spürbar |
+| Wandkontakt: Seite 90 Grad zur Wand, 600 uu/s gegen die Wand in 500 uu Hoehe, Fall (2 s) | 102.0 | 128.4 | merklich | 100.2 | 40.2 | merklich |
+
+Ursachen und Reste:
+- **Boden, Wand, Kurven, Powerslide, Sprünge, Landungen auf den Rädern:** rs4 liegt bei 0 bis 2 uu Abweichung (RocketSim rechnet in float32, wir in float64; mehr Unterschied ist nicht zu erwarten). Alle früheren Fahr-Reste (Eindrehen, stationäre Gierrate −1 %, Kurve mit Boost 177 uu, Landung schräg 50 uu, Wandauffahrt 16-27 uu, Sprung-Spitzen) sind weg, weil sie Folgen des Punkt-Modells waren.
+  Entscheidend waren die genauen Details aus dem Quelltext: Reibungsimpulse mit Gas/Haftung/Lenkwinkel vom VORtick (`updateVehicleFirst` vor `_UpdateWheels`), `m_eff` je Rad aus dem echten Kontaktpunkt (mit Höhe), Angriff der Reibung in der Fahrzeugebene,
+  Rollreibung `113,74/3`, Antrieb/4 je Rad mit Antriebskurve /4 bei < 3 Rädern, `m_extraPushback` (bleibt in RS bis zum nächsten Strahl ohne Treffer stehen, bewusst so nachgebaut), Flip-Drehmoment auch bei 1-2 Rädern.
+- **Flips (Position 5-21 uu, Lage ≤ 6 Grad):** gut, aber nicht exakt. Bei Vorwärts-Flips schlägt die Nase mitten im Flip auf den Boden (Hitbox gegen Boden); der Stoß fällt bei uns etwas anders aus (Kontakt-Näherung, s. u.).
+- **Wavedash (Lage 15 Grad, Position 10 uu, vorher 46 Grad / 27 uu):** der Radkontakt bremst die Flip-Drehung jetzt wie in RS (1-2 Räder + Flip-Drehmoment). Rest: Aufsetzen der Hitbox-Nase im Moment des Landens, siehe unten.
+- **Hitbox gegen Boden/Wand (Dach-, Seiten-, Nasenlandung, Wandkontakt in der Luft; weiterhin "merklich" bei Dach 600 uu, Dach schräg, Seite, Nase 80 Grad, Wand-Fall):** unverändert die Näherung `worldContact` (Sequential Impulses, Restitution nur im ersten Berührtick, Rückprall 2-3x zu groß, Ruhelage 0,6 uu höher, RS "zittert" mit ±10 uu/s und rutscht mit ~25 uu/s).
+  Neu für rs4: Räder zählen nicht als Körper, Kontakt schon unter 2 uu Abstand (Bullet-Kontaktabstand, Annäherung bis gap/dt erlaubt). Das verbesserte Seitenlandung (Lage 67 -> 58 Grad, mit Tempo 85 -> 29 uu), Wand-Fall (Lage 128 -> 40 Grad) und Nase 60 Grad (50 -> 28 uu).
+  Ursache der Reste: Bullet legt Box-gegen-Dreiecksnetz-Kontakte als einzelne, über mehrere Ticks gesammelte Punkte mit Aufwärmen der Impulse (Warmstart) an und löst Reibung als zwei Pyramiden-Richtungen; unser Solver nimmt alle tiefen Ecken gleichzeitig mit Reibungskreis. Das exakt nachzubauen war nicht Teil von Phase 1.
+- **Nicht gemessen / bewusst offen:** Strahlen nur gegen die Arena (kein Flip-Reset am Ball, nicht auf Ball/Auto fahren), Ball-Auto, Auto-Auto und Bots/Netz/Darstellung laufen noch mit den alten Annahmen (Phase 2/3). Rechenzeit rs4 ~3,6 µs je Auto und Tick (alt ~1,3 µs).

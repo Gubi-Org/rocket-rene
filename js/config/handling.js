@@ -21,7 +21,13 @@ function suspension(){
   wheels.forEach((w,i)=>{w.x0=i<2?xF:xR;});
   return{wheels,dc:RL.SUSP_DAMP_COMPRESS,dr:RL.SUSP_DAMP_REBOUND,xmax:RL.SUSP_TRAVEL*UU,lift:(RL.SUSP_TRAVEL-RL.SUSP_RAY_SUBTRACT)*UU,load0:L0};
 }
+/* Fahrmodell: 'alt' = Punkt am Boden mit starrer Basis-Pose (physics.js updateCar), 'rs4' = Starrkörper auf vier Radstrahlen wie RocketSim btVehicleRL (vehicle.js).
+   Im Browser ist 'rs4' Standard (ab 0.9.5, auch online), Notlösung per URL ?model=alt. Node/Tests: location fehlt, bleibt 'alt' (Tests dürfen H.MODEL setzen).
+   Online müssen Host und Client dasselbe Modell rechnen: client.js schickt es im hello mit, host.js/room.js lehnen ein anderes ab. */
+const urlModel=typeof location!=='undefined'&&location&&typeof location.search==='string'?new URLSearchParams(location.search).get('model'):null;
+export const MODEL=urlModel==='alt'||urlModel==='rs4'?urlModel:(typeof location!=='undefined'&&location?'rs4':'alt');
 export const H={
+  MODEL,
   /* ---- Gas, Bremse, Boost ---- */
   /* Beschleunigung bei v=0 · 1600 uu/s² · RS THROTTLE_TORQUE_AMOUNT/Masse; wirkt mit DRIVE */
   ACCEL:RL.THROTTLE_ACCEL*UU,

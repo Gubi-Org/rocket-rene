@@ -32,6 +32,7 @@ Ordner `build/` und `out/` stehen in `.gitignore`.
 ```
 node tools/rsvergleich/vergleich.mjs              # alle Szenarien
 node tools/rsvergleich/vergleich.mjs flip_vor wand   # nur bestimmte (Namen stehen in vergleich.mjs, Liste S)
+node tools/rsvergleich/vergleich.mjs --model=rs4     # neues Vier-Rad-Modell (js/vehicle.js), Dateien mit Endung -rs4
 ```
 
 Ausgabe: Tabelle auf der Konsole, `out/tabelle.md`, je Szenario `out/<name>.szenario.txt` (Eingaben und Startzustand), `out/<name>.ours.csv` und `out/<name>.rs.csv`
