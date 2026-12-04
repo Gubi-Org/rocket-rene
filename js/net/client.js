@@ -24,6 +24,7 @@ import {V} from '../util.js';
 import {NET} from '../config/net.js';
 import {DT} from '../config/constants.js';
 import {GAME_VERSION,PROTOCOL} from '../config/version.js';
+import {H} from '../config/handling.js';
 import {validateFromHost,makeInput,cleanLobby} from './protocol.js';
 import {decodeSnapshot,SnapBuffer} from './snapshot.js';
 import {createPredictor} from './predict.js';
@@ -285,7 +286,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     if(!v.ok)return;
     handle(v.msg);
   });
-  send({type:'hello',version:GAME_VERSION,protocol:PROTOCOL,name:profile.name||'Spieler',driver:cleanDriver(profile.driver),skin:cleanSkin(profile.skin)});
+  send({type:'hello',version:GAME_VERSION,protocol:PROTOCOL,model:H.MODEL,name:profile.name||'Spieler',driver:cleanDriver(profile.driver),skin:cleanSkin(profile.skin)});
 
   const api={
     source,ready,frame,tick:tickWatch,leave,pred,

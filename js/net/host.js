@@ -21,6 +21,7 @@ import {validateFromClient,unpackInput,F_JUMP} from './protocol.js';
 import {worldFromGame,encodeSnapshot,encodeOwn} from './snapshot.js';
 import {carKey,applySlot,neutralInput,cleanSkin,cleanDriver} from './slots.js';
 import {GAME_VERSION,PROTOCOL} from '../config/version.js';
+import {H} from '../config/handling.js';
 
 export const HOST_PID='host';
 /* nachzuholende Sprünge je Client höchstens so viele (ein riesiger jumpSeq darf keine Sprung-Salve auslösen) */
@@ -77,7 +78,7 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
   }
   function onHello(entry,raw){
     if(!raw||typeof raw!=='object'||raw.type!=='hello')return;
-    if(raw.version!==GAME_VERSION||raw.protocol!==PROTOCOL){reject(entry,'version',MSG_VERSION);return;}
+    if(raw.version!==GAME_VERSION||raw.protocol!==PROTOCOL||(raw.model||'alt')!==H.MODEL){reject(entry,'version',MSG_VERSION);return;}
     const v=validateFromClient(raw);
     if(!v.ok){reject(entry,'invalid','Ungültige Anmeldung');return;}
     const m=v.msg,pid='p'+(nextId++);

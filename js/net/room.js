@@ -16,6 +16,7 @@
    slot = {team, idx, kind, pid, name, driver, skin} (wie in teams.js). */
 import {PER_TEAM,defaultConfig,buildRoster,canStart,botBaseName,BOT_DRIVER,BOT_SKIN} from '../teams.js';
 import {GAME_VERSION,PROTOCOL} from '../config/version.js';
+import {H} from '../config/handling.js';
 import {cleanName,uniqueName} from './protocol.js';
 
 export const MAX_HUMANS=6;
@@ -68,7 +69,7 @@ export function createRoom({hostProfile={},cfg}={}){
 
     join(pid,hello){
       if(find(pid))return{ok:false,reject:{reason:'invalid',msg:'Schon im Raum'},events:[]};
-      if(!hello||hello.version!==GAME_VERSION||hello.protocol!==PROTOCOL)return{ok:false,reject:{reason:'version',msg:MSG_VERSION},events:[]};
+      if(!hello||hello.version!==GAME_VERSION||hello.protocol!==PROTOCOL||(hello.model||'alt')!==H.MODEL)return{ok:false,reject:{reason:'version',msg:MSG_VERSION},events:[]};
       if(players.length>=MAX_HUMANS)return{ok:false,reject:{reason:'full',msg:MSG_FULL},events:[]};
       const p={pid,name:freeName(cleanName(hello.name),pid),driver:hello.driver||'rene',skin:hello.skin||'standard',team:fewerHumansTeam(),ready:false,connected:true,isHost:false};
       players.push(p);
