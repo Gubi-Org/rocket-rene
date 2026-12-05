@@ -8,7 +8,7 @@ import {driverById} from './config/drivers.js';
 import {codeFromLocal,decodeCode,applySaved,buildLink,parseSaveHash,summaryText,takeExportHint,markExported} from './spielstand.js';
 import {copyText,shareLink} from './teilen.js';
 import {SCHEMA,SETTINGS,setSetting,getSetting} from './settings.js';
-import {createNav,askLeave,askRestart} from './lobby/logic.js';
+import {createNav,askLeave} from './lobby/logic.js';
 import {mountSettings,unmountSettings} from './settingsui.js';
 import {storedName} from './lobby/garage.js';
 import {account} from './account/index.js';
@@ -134,7 +134,7 @@ export function bindUI({rematch,toMenu,togglePause,skipReplay}){
   G.cfg=Object.assign(defaultConfig(),{team:0});
   const on=(sel,fn)=>{const e=$(sel);if(e)e.onclick=fn;};
   bindExport();
-  on('#again',rematch);on('#restart',()=>{if(G.net||G.freeplay){rematch();return;}askRestart(showNotice,rematch);});on('#resume',togglePause);on('#toMenu2',toMenu);
+  on('#again',rematch);on('#restart',rematch);on('#resume',togglePause);on('#toMenu2',toMenu);
   /* Pausenmenü: Spiel verlassen erst nach Rückfrage; Einstellungen und Spielstand öffnen dieselben Seiten/Dialoge wie im Hauptmenü */
   on('#toMenu',()=>askLeave(!!G.net,showNotice,toMenu));
   on('#pSet',openPset);on('#pAccount',openAccount);on('#psBack',closePset);on('#pSave',openExport);
