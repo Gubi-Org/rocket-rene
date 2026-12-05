@@ -92,7 +92,7 @@ export function canVsBot(state){
 }
 /* Beschriftung des Wechsel-Knopfs in der Spielerzeile: zeigt auf das andere Team */
 export const moveLabel=team=>team===0?'Orange ›':'‹ Blau';
-export const moveTip=(team,ok)=>ok?('In Team '+(team===0?'Orange':'Blau')+' wechseln'):('Team '+(team===0?'Orange':'Blau')+' ist voll – der Host kann den Modus ändern (z. B. 2v2)');
+export const moveTip=(team,ok)=>ok?('In Team '+(team===0?'Blau':'Orange')+' wechseln'):('Team '+(team===0?'Blau':'Orange')+' ist voll – der Host kann den Modus ändern (z. B. 2v2)');
 /* Kurzer Hinweis unter den Teams; leer, wenn nichts zu sagen ist */
 export function teamHint(state,{isHost=false}={}){
   if(!state||state.phase==='game')return '';

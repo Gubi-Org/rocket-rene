@@ -4,7 +4,7 @@ import {createHost} from '../js/net/host.js';
 import {createRoom} from '../js/net/room.js';
 import {validateFromClient,cleanLobby} from '../js/net/protocol.js';
 import {emit} from '../js/events.js';
-import {canSwitchTeam,canVsBot,teamHint,moveLabel} from '../js/lobby/logic.js';
+import {canSwitchTeam,canVsBot,teamHint,moveLabel,moveTip} from '../js/lobby/logic.js';
 import {GAME_VERSION,PROTOCOL} from '../js/config/version.js';
 import {H} from '../js/config/handling.js';
 
@@ -165,6 +165,7 @@ const humansIn=(st,t)=>st.slots.filter(s=>s.team===t&&s.kind==='human').length;
   host.source.setConfig({mode:'2v2'});
   assert.deepEqual(room.lobbyState().players.map(p=>p.team),[0,1],'Teams bleiben beim Modus-Wechsel');
   assert.equal(moveLabel(0),'Orange ›');assert.equal(moveLabel(1),'‹ Blau');
+  assert.equal(moveTip(1,true),'In Team Orange wechseln');assert.ok(moveTip(0,false).startsWith('Team Blau ist voll'),'moveTip nennt das Zielteam');
   host.close();
 }
 console.log('teamwechsel.test.mjs OK');
