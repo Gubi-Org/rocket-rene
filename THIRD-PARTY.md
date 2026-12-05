@@ -22,3 +22,9 @@ Hinweis: Die Zählung selbst geht an GoatCounter (rocketrene.goatcounter.com). D
 
 Die Spiellogik ist gemeinfrei (Unlicense); die Nennung ist freiwillig und dient der Nachvollziehbarkeit.
 
+
+## KI-Bot Nexto (eigener Ordner, eigene Lizenz)
+
+| Name | Lizenz | Quelle | Verwendung |
+|---|---|---|---|
+| Nexto (Necto/Nexto-Bot, Autoren Rolv-Arild u. a.): Netz, Beobachtung, Aktionstabelle und Anstoß-Folge | **CC BY-NC-SA 4.0** (nur nicht kommerziell, Namensnennung, Weitergabe unter gleichen Bedingungen) | https://github.com/Rolv-Arild/Necto, Ordner `rlbot-support/Nexto/` (`nexto-model.pt` usw.), Stand 2026-12-05 | Bot-Stufe „Schwer“. `js/nexto/*`: JavaScript-Übertragung und `nexto-weights.bin` (aus dem TorchScript-Modell umgewandelt von KartoffelJM, Werkzeug `tools/nexto/`). Lizenztext: `js/nexto/LICENSE`. **Der Ordner `js/nexto/` (und `tools/nexto/`) steht unter CC BY-NC-SA 4.0, der Rest des Spiels unter MIT.** |
