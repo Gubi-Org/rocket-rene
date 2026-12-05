@@ -53,8 +53,23 @@ export function createPredictor(opt={}){
   }
   /* Tick der fremden Autos und der Paar-Stöße in Host-Reihenfolge (physics.step): updateCar aller Autos, carCar je Paar i<j, dann Ball + carBall */
   const COAST=()=>H.BRAKE*H.COAST_FACTOR;
+  /* Die anderen Autos für die Radstrahlen von car (rs4, wie Host: alle lebenden, hier alle gerechneten) in Snapshot-Reihenfolge; Puffer wird wiederverwendet */
+  const oth=[];
+  function othersFor(car){
+    oth.length=0;
+    for(const f of order){const o=f===null?pc:f.sim?f.c:null;if(o&&o!==car)oth.push(o);}
+    return oth;
+  }
+  /* Alle Autos in der Reihenfolge des Host-step(): updateCar je Auto (das eigene Auto mit der Eingabe e, schon in pc.input), dann carCar je Paar, dann Ball */
   function stepAll(first){
-    for(const f of order)if(f&&f.sim){updateCar(f.c,DT,ballOn?pb:null);f.c.input.jumpPressed=false;f.c.hitCd-=DT;}
+    for(const f of order){
+      if(f===null){ // eigenes Auto
+        if(first&&opt.onJump)hook={car:pc,fn:opt.onJump};
+        updateCar(pc,DT,ballOn?pb:null,othersFor(pc));
+        hook=null;
+        pc.input.jumpPressed=false;pc.hitCd-=DT; // wie physics.step()
+      }else if(f.sim){updateCar(f.c,DT,ballOn?pb:null,othersFor(f.c));f.c.input.jumpPressed=false;f.c.hitCd-=DT;}
+    }
     for(let i=0;i<order.length;i++){
       const a=order[i]?order[i].sim?order[i].c:null:pc;if(!a)continue;
       for(let j=i+1;j<order.length;j++){
@@ -74,10 +89,6 @@ export function createPredictor(opt={}){
   /* ein Tick des Vorhersage-Autos mit Eintrag e */
   function run(e,first){
     unpackInput(e.a,pc.input);
-    if(first&&opt.onJump)hook={car:pc,fn:opt.onJump};
-    updateCar(pc,DT,ballOn?pb:null);
-    hook=null;
-    pc.input.jumpPressed=false;pc.hitCd-=DT; // wie physics.step()
     stepAll(first);
     if(first&&trace)trace.set(e.s,{a:e.a.slice(),pos:[pc.pos.x,pc.pos.y,pc.pos.z],q:[pc.q.x,pc.q.y,pc.q.z,pc.q.w],b:ballOn?[pb.pos.x,pb.pos.y,pb.pos.z]:null});
   }

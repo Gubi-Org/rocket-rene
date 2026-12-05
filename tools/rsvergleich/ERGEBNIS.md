@@ -185,3 +185,26 @@ Ursachen und Reste:
   Neu für rs4: Räder zählen nicht als Körper, Kontakt schon unter 2 uu Abstand (Bullet-Kontaktabstand, Annäherung bis gap/dt erlaubt). Das verbesserte Seitenlandung (Lage 67 -> 58 Grad, mit Tempo 85 -> 29 uu), Wand-Fall (Lage 128 -> 40 Grad) und Nase 60 Grad (50 -> 28 uu).
   Ursache der Reste: Bullet legt Box-gegen-Dreiecksnetz-Kontakte als einzelne, über mehrere Ticks gesammelte Punkte mit Aufwärmen der Impulse (Warmstart) an und löst Reibung als zwei Pyramiden-Richtungen; unser Solver nimmt alle tiefen Ecken gleichzeitig mit Reibungskreis. Das exakt nachzubauen war nicht Teil von Phase 1.
 - **Nicht gemessen / bewusst offen:** Strahlen nur gegen die Arena (kein Flip-Reset am Ball, nicht auf Ball/Auto fahren), Ball-Auto, Auto-Auto und Bots/Netz/Darstellung laufen noch mit den alten Annahmen (Phase 2/3). Rechenzeit rs4 ~3,6 µs je Auto und Tick (alt ~1,3 µs).
+
+## Auto-Kontakte (rs4, Phase 2, 2026-12-05)
+Neu in `js/carbox.js` / `js/physics.js` / `js/vehicle.js` (nur Modell rs4, das alte Modell ist unverändert):
+- **Ball gegen Auto:** der Gegenimpuls aus `carBall` wirkt voll auf `vel` und `ang` (Box-Trägheit inkl. Gieren), am Boden und in der Luft (Bullet-Starrkörper). Der Ball-Extra-Impuls (`_OnHit`) bleibt.
+- **Auto gegen Auto:** zwei Box-Starrkörper, Masse 180/180, Trägheit der Box. Kontaktpunkte per SAT mit Flächen-Clipping (bis 8 Punkte) bzw. ein Punkt bei Kante-Kante (wie `btBoxBoxDetector`). Löser wie Bullet: Normalimpulse mit Akkumulation (10 Durchgänge, erst alle Normal-, dann alle Reibungsimpulse), Restitution 0,1 nur über 0,2 BT/s Annäherung, Reibung 0,09 (`CARCAR_COLLISION_FRICTION`, neu in `rl.js`), **eine** Reibungsrichtung je Punkt wie Bullet ohne `SOLVER_USE_2_FRICTION_DIRECTIONS` (Richtung = tangentiale Relativgeschwindigkeit am Punkt vor dem Lösen, sonst `btPlaneSpace1`). Bump/Demo: gleiche Bedingungen wie `_BtCallback_OnCarCarCollision` (Front-Kontakt an irgendeinem Punkt > 64,5 uu, schneller auf das Opfer zu, Pause 0,25 s, Schub nach dem Stoß mit dem Tempo davor), `still` (Online-Vorhersage) unverändert.
+- **Radstrahlen gegen andere Autos:** Strahl gegen orientierte Box, nächster Treffer aller Körper zählt. Wie beim Ball: Normale = Boxfläche, kein `m_extraPushback`, kein Weltkontakt (Sticky nur bei Arena), Federgeschwindigkeit nur vom eigenen Chassis, Seitenreibung mit Relativgeschwindigkeit zum anderen Auto und dessen Masse/Trägheit im Nenner (`resolveSingleBilateral`); alle Impulse (Feder, Reibung) wirken nur auf das eigene Chassis (`btVehicleRL.cpp`: `m_chassisBody->applyImpulse`), das getroffene Auto bekommt nichts. Bodenkontakt zählt ab 3 Radstrahlen auch auf einem Auto.
+
+Messung (`node tools/rsvergleich/vergleich.mjs --model=rs4 rempler_frontal rempler_mittig rempler_seitlich rempler_fahrend rempler_gleiten auf_auto auf_auto_versetzt`; `rs_main.cpp` kann jetzt ein zweites Auto `car2 ...`, Team Orange, ohne Eingaben; jede Zeile gibt es für Auto 1 und `_b` = Auto 2):
+
+| Szenario | Auto 1: Position max (uu) / Drehrate (uns/RS rad/s) / Einstufung | Auto 2: Position max (uu) / Drehrate (uns/RS) / Einstufung |
+|---|---|---|
+| Rempler frontal, 30 uu versetzt, 1000 uu/s | 2,9 / 2,4 / 3,0 / kaum spürbar | 48,9 / 2,4 / 3,0 / merklich |
+| Rempler frontal mittig | 2,0 / 0,1 / 0,3 / kaum | 12,4 / 0,7 / 0,8 / kaum |
+| Rempler seitlich (T-Stoß) | 1,8 / 0,3 / 0,5 / kaum | 15,1 / 2,1 / 2,2 / leicht |
+| Rempler Heck (1400 auf 600 uu/s) | 0,3 / 0,3 / 0,5 / kaum | 10,1 / 2,4 / 2,6 / kaum |
+| Rempler schräg 40 Grad in die Flanke | 3,0 / 1,9 / 2,3 / kaum | 59,9 / 2,5 / 3,1 / merklich |
+| Auto fällt auf das Dach eines anderen Autos | 0,1 / – / kaum | 0,0 / – / kaum |
+| ... schräg (Nase 15 Grad) auf das Dach | 0,5 / 3,9 / 4,0 / kaum | 0,0 / – / kaum |
+
+Die 51 früheren Szenarien sind unverändert (36 kaum / 8 leicht / 7 merklich); mit den neuen: 47 kaum / 9 leicht / 9 merklich.
+- **Auf dem Auto stehen/fahren:** Landung auf einem Auto stimmt auf 0,1-0,5 uu mit RS (die Feder trägt, die Hitbox berührt nicht).
+- **Rempler:** Auto 1 (Angreifer) passt gut. Beim Opfer dreht RS stärker (Gier z. B. 13 statt 8 Grad, Position bis 60 uu nach 2 s). Erste Ursache gefunden: In Bullet läuft pro Schritt `Kontakte lösen -> Lage integrieren -> Fahrzeug-Impulse (updateActions)`, bei uns `Fahrzeug-Impulse -> Lage integrieren -> Kontakte lösen`; die Radreibung dämpft die Drehung nach dem Stoß bei uns also schon, bevor sie in die Lage eingeht (RS: erst danach), und die Antwort erscheint bei uns einen Tick früher in der Geschwindigkeit (Tempo-Spitze 900 uu/s für 1 Tick). Ein exakter Nachbau bräuchte einen geteilten Schritt (erst Strahlen/Impulse und Kräfte aller Autos, dann Kontakte, dann Integration) und ist nicht umgesetzt. Ohne eigene Reibungsrichtung wie in Bullet (Reibung als Coulomb-Kreis) wäre es deutlich schlechter gewesen (Gier 5 statt 8 Grad).
+- Ohne Messung gegen RS: Ball gegen Auto am Boden mit Gieren (nur Test `autokontakt.test.mjs`, RS-Szenario mit bewegtem Ball fehlt in `rs_main.cpp`).

@@ -13,8 +13,12 @@
    resolveSingleBilateral (Seitenreibung) nimmt die Relativgeschwindigkeit zum Ball (v + ω×r) und den Nenner jacDiagAB = Auto- plus Ball-Anteil (Masse 30, Trägheit 2/5·m·r²); Rollreibung (Bremse) bildet v2 = Ball.v + Ball.ω × (Kontaktpunkt − Auto-Schwerpunkt)
    (RS-Eigenheit: getVelocityInLocalPoint des Bodens mit dem Auto-Hebel). Alle Impulse (Feder, Reibung) gehen NUR auf das Auto (applyImpulse(chassis)); der Ball bekommt von den Rädern nichts, seinen Stoß gibt allein die Hitbox (physics.js carBall).
    Bodenkontakt (Car.cpp isOnGround) = mindestens 3 Radstrahlen in Kontakt, gleich mit welchem Körper: darüber setzt _UpdateJump den Sprung, _UpdateDoubleJumpOrFlip hasFlipped/hasDoubleJumped/airTime zurück (= Flip-Reset, "vier Räder am Ball" ist der Sonderfall, RS genügen drei).
+   Andere Autos (Phase 2): Die Radstrahlen treffen auch die Hitbox-Boxen der anderen Autos (Strahl gegen orientierte Box, nächster Treffer aller Körper zählt). Ein Auto-Treffer ist wie ein Ball-Treffer:
+   Kontaktnormale = Flächennormale der Box, kein m_extraPushback, kein Weltkontakt (Sticky-Kraft nur bei Arena-Kontakt), die Federgeschwindigkeit ist die des eigenen Chassis allein, die Seitenreibung
+   (resolveSingleBilateral) nimmt die Relativgeschwindigkeit zum anderen Auto (v + ω × r) und den Nenner mit dessen Masse 180 und Box-Trägheit; Feder und Reibung wirken NUR auf das eigene Chassis
+   (applyImpulse(m_chassisBody)), das getroffene Auto bekommt von den Rädern nichts. Bodenkontakt zählt ab 3 Radstrahlen auch auf einem Auto (Car.cpp isOnGround).
    Lokale Achsen: +x links, +y oben, +z vorwärts (Rechtssystem); Lenken > 0 = rechts = Drehung der Vorderräder um +y mit negativem Winkel. */
-import {UU,R,CAR_HB,CAR_RAYS,CAR_WHEELS,CAR_REACH,GRAV,DT} from './config/constants.js';
+import {UU,R,CAR_HB,CAR_RAYS,CAR_WHEELS,CAR_REACH,CAR_RAY_REACH,GRAV,DT} from './config/constants.js';
 import {CAR_MASS,BALL_MASS,SUSP_TRAVEL,SUSP_RAY_SUBTRACT,SUSP_SCALE_FRONT,SUSP_SCALE_BACK,SUSP_SPRING,SUSP_DAMP_COMPRESS,SUSP_DAMP_REBOUND,BT_CONTACT_DAMPING,
   CAR_AUTOFLIP_IMPULSE,CAR_AUTOFLIP_TORQUE,CAR_AUTOFLIP_TIME,CAR_AUTOFLIP_NORMZ_THRESH,CAR_AUTOFLIP_ROLL_THRESH} from './config/rl.js';
 import {V,clamp} from './util.js';
@@ -23,6 +27,7 @@ import {tq,tv} from './scratch.js';
 import {emit} from './events.js';
 import {H,curve,steerAngle} from './config/handling.js';
 import {worldContact,reach,startFlip,autoRoll,carRoll,CONTACT_HOLD} from './physics.js';
+import {newBox,setBox,rayBox,RAYN,inertiaTerm} from './carbox.js';
 
 /* ---------- Konstanten ---------- */
 const TRAVEL=SUSP_TRAVEL*UU,SUB=SUSP_RAY_SUBTRACT*UU,ERP=.2;                       // RS MAX_SUSPENSION_TRAVEL, SUSPENSION_SUBTRACTION, Bullet m_erp
@@ -47,7 +52,8 @@ export function vehicleReset(c){
 /* ---------- Hilfsvektoren ---------- */
 const X=V(),Y=V(),Z=V(),A=V(),T1=V(),T2=V(),T3=V(),MEAN=V(),ACC=V(),CNV=V(),RP=V(),DV=V();
 const BV=V();
-const WR=WH.map(()=>({hp:V(),axle:V(),fwd:V(),pt:V(),n:V(),rel:V(),dv:V(),hit:false,onBall:false,x:0,vrel:0,inv:1,extra:0,sus:0}));
+const WR=WH.map(()=>({hp:V(),axle:V(),fwd:V(),pt:V(),n:V(),rel:V(),dv:V(),hit:false,onBall:false,onCar:false,oc:null,ob:null,x:0,vrel:0,inv:1,extra:0,sus:0}));
+const OBOX=[newBox(),newBox(),newBox(),newBox(),newBox(),newBox(),newBox(),newBox()],OCAR=[],RAYREACH=CAR_RAY_REACH+CAR_REACH,RO=V();   // Boxen der nahen anderen Autos (Strahlen), Liste ihrer Autos
 const trT={t:0};
 /* I⁻¹ · v (je Masse) in Weltkoordinaten, Achsen X/Y/Z des Tickanfangs */
 function iInv(v,out){const a=v.dot(X)/IX,b=v.dot(Y)/IY,d=v.dot(Z)/IZ;return out.set(0,0,0).addScaledVector(X,a).addScaledVector(Y,b).addScaledVector(Z,d);}
@@ -89,6 +95,12 @@ function meffBall(rel,pt,a,ball){
   return 1/(1+x*x/IX+y*y/IY+z*z/IZ+CAR_MASS/BALL_MASS*(1+T3.lengthSq()/(.4*R*R)));
 }
 
+/* meffOf mit einem anderen Auto als zweitem Körper (Masse 180 = gleiche Masse, Box-Trägheit des anderen: Achsen box.u): rel = Hebel am eigenen Auto, rO = Hebel am anderen Auto */
+function meffCar(rel,rO,a,box){
+  T3.crossVectors(rel,a);const x=T3.dot(X),y=T3.dot(Y),z=T3.dot(Z);
+  return 1/(2+x*x/IX+y*y/IY+z*z/IZ+inertiaTerm(box,rO,a));
+}
+
 /* ---------- Luftdrehmoment (RS _UpdateAirTorque) ----------
    Lokale Achsen: x = Nick (+ = Nase runter), y = Gier (+ = links), z = Roll (+ = nach rechts). Δω = (Eingabe·Drehmoment − ω·Dämpfung·(1−|Eingabe|)) · 0,0958738 je Achse.
    Flip: isFlip solange hasFlipped && flipT < 0,65 s; das Flip-Drehmoment wirkt bei < 3 Rädern (auch bei 1-2 Rädern: Wavedash), die Spieler-Steuerung (updateAir) nur bei 0 Rädern. */
@@ -116,7 +128,7 @@ function airTorque(c,dt,updateAir){
 }
 
 /* ---------- ein Tick ---------- */
-export function updateVehicle(c,dt,ball=null){
+export function updateVehicle(c,dt,ball=null,others=null){
   if(c.eF===undefined)vehicleReset(c);
   if(c.contact===undefined){c.contact=0;c.autoFlipT=0;c.autoFlipS=1;c.didJump=0;}  // wie updateCar (alt): lazy initialisierte Felder
   if(c.wheels===undefined)c.wheels=0;
@@ -133,7 +145,14 @@ export function updateVehicle(c,dt,ball=null){
   ACC.set(0,-GRAV,0);
 
   /* ---- 1) updateVehicleFirst: Radstrahlen, Reibungsimpulse (aus Gas/Bremse/Haftung/Lenkwinkel des Vorticks) ---- */
-  let nW=0,nB=0;MEAN.set(0,0,0);                                                      // nW = Räder mit Kontakt (Arena oder Ball), nB = davon am Ball
+  /* nahe andere Autos: nur deren Boxen kommen als Strahlenziel in Frage */
+  let nO=0;
+  if(others)for(const o of others){
+    if(o===c||o.dead>0||nO>=OBOX.length)continue;
+    if(!(RO.subVectors(o.pos,c.pos).length()<=RAYREACH))continue;                  // weit weg (oder ungültiger Zustand): kein Strahlenziel
+    setBox(o,OBOX[nO]);OCAR[nO]=o;nO++;
+  }
+  let nW=0,nB=0,nN=0;MEAN.set(0,0,0);                                                 // nW = Räder mit Kontakt (Arena, Ball oder Auto), nB = davon am Ball, nN = davon an Ball oder Auto (kein Weltkontakt)
   for(let i=0;i<4;i++){
     const w=WH[i],r=WR[i];
     r.hp.copy(c.pos).addScaledVector(X,w.s).addScaledVector(Y,w.y).addScaledVector(Z,w.f);
@@ -141,25 +160,31 @@ export function updateVehicle(c,dt,ball=null){
     r.axle.copy(X).multiplyScalar(cs).addScaledVector(Z,-sn);                         // Radachse nach links, um die Karosserie-Oben gedreht (Lenkwinkel des Vorticks)
     r.fwd.copy(Z).multiplyScalar(cs).addScaledVector(X,sn);
     A.copy(Y).negate();
-    r.extra=c[KP[i]];r.dv.set(0,0,0);r.onBall=false;
+    r.extra=c[KP[i]];r.dv.set(0,0,0);r.onBall=false;r.onCar=false;
     const tA=trace(r.hp,A,w.len)?trT.t:-1;                                             // Arena
     const tB=ball?traceBall(r.hp,A,w.len,ball):-1;                                     // Ball (nächster Treffer gewinnt, wie btCollisionWorld::rayTest)
-    if(tA>=0||tB>=0){
-      r.onBall=tB>=0&&(tA<0||tB<tA);
-      const t=r.onBall?tB:tA;
+    let tK=-1,kk=-1;                                                                   // andere Autos: nächster Treffer
+    for(let k=0;k<nO;k++){const t=rayBox(r.hp,A,w.len,OBOX[k]);if(t>=0&&(tK<0||t<tK)){tK=t;kk=k;CNV.copy(RAYN);}}
+    let best=tA,kind=0;                                                                // nächster Treffer aller Körper: Arena 0, Ball 1, Auto 2
+    if(tB>=0&&(best<0||tB<best)){best=tB;kind=1;}
+    if(tK>=0&&(best<0||tK<best)){best=tK;kind=2;}
+    if(best>=0){
+      r.onBall=kind===1;r.onCar=kind===2;
+      const t=best;
       r.hit=true;r.pt.copy(r.hp).addScaledVector(A,t);
-      if(r.onBall)r.n.copy(r.pt).sub(ball.pos).divideScalar(R);else normalAt(r.pt,r.n); // Ball: Normale vom Ballmittelpunkt zum Trefferpunkt
+      if(r.onCar){r.oc=OCAR[kk];r.ob=OBOX[kk];r.n.copy(CNV);}                          // Auto: Flächennormale der Box
+      else if(r.onBall)r.n.copy(r.pt).sub(ball.pos).divideScalar(R);else normalAt(r.pt,r.n); // Ball: Normale vom Ballmittelpunkt zum Trefferpunkt
       r.sus=clamp(t-w.rad,w.rest-TRAVEL,w.rest+TRAVEL);r.x=w.rest-r.sus;
       r.rel.copy(r.pt).sub(c.pos);
       T1.crossVectors(c.ang,r.rel).add(c.vel);                                         // Geschwindigkeit des Karosserie-Punkts am Kontakt (RS m_velAtContactPoint: nur das Chassis, auch beim Ball)
       const den=r.n.dot(Y),pv=r.n.dot(T1);
       if(den>.1){r.inv=1/den;r.vrel=pv*r.inv;}else{r.vrel=0;r.inv=10;}
       const thr=w.rest+w.rad-SUB;                                                      // Nachschub bei starkem Einfedern (RS m_extraPushback, nur bei statischem Gegenstück = Arena, nicht beim Ball; bleibt bis zum nächsten Treffer-freien Tick stehen)
-      if(!r.onBall&&t<thr){
+      if(kind===0&&t<thr){
         const me=meffOf(r.rel,r.n),err=ERP*(thr-t)/dt-pv;
         r.extra=Math.max(0,err*me)/4;c[KP[i]]=r.extra;
       }
-      nW++;if(r.onBall)nB++;MEAN.add(r.n);
+      nW++;if(r.onBall)nB++;if(kind!==0)nN++;MEAN.add(r.n);
     }else{
       r.hit=false;r.sus=w.rest+TRAVEL;r.x=-TRAVEL;r.vrel=0;r.inv=1;r.extra=0;c[KP[i]]=0;
     }
@@ -180,6 +205,10 @@ export function updateVehicle(c,dt,ball=null){
       if(c.eF===0&&c.brk){                                                                                          // Rollreibung: v2 mit dem Auto-Hebel (RS-Eigenheit)
         ballPointVel(ball,r.rel,BV);T1.crossVectors(c.ang,r.rel).add(c.vel).sub(BV);
       }
+    }else if(r.onCar){                                                                                              // anderes Auto als zweiter Körper: Relativgeschwindigkeit, Nenner mit dessen Masse und Trägheit
+      const o=r.oc;RP.copy(r.pt).sub(o.pos);BV.crossVectors(o.ang,RP).add(o.vel);
+      side=-FRIC_SCALE*meffCar(r.rel,RP,A,r.ob)*A.dot(T1.sub(BV))*c[KL[i]]*dt;
+      if(c.eF===0&&c.brk){BV.crossVectors(o.ang,r.rel).add(o.vel);T1.crossVectors(c.ang,r.rel).add(c.vel).sub(BV);} // Rollreibung: v2 mit dem Hebel des eigenen Autos (RS-Eigenheit)
     }else side=-FRIC_SCALE*meffOf(r.rel,A)*A.dot(T1)*c[KL[i]]*dt;
     if(c.eF===0){
       if(c.brk){const lim=c.brk*H.BRAKE/4;lon=-clamp(T2.dot(T1)*ROLL_FRIC_MAGIC,-lim,lim)*c[KG[i]]*dt;}
@@ -210,7 +239,7 @@ export function updateVehicle(c,dt,ball=null){
     if(rt===0){const sf=curve(H.NON_STICKY,r.n.y);lat*=sf;lng*=sf;}
     c[KL[i]]=lat;c[KG[i]]=lng;
   }
-  if(nW>nB){ // Sticky-Kraft (RS _UpdateWheels: ab einem Rad mit Weltkontakt = m_isInContactWithWorld, Ball zählt nicht), Richtung = mittlere Normale aller Räder mit Kontakt
+  if(nW>nN){ // Sticky-Kraft (RS _UpdateWheels: ab einem Rad mit Weltkontakt = m_isInContactWithWorld, Ball und andere Autos zählen nicht), Richtung = mittlere Normale aller Räder mit Kontakt
     const full=rt!==0||fsAbs>H.STOP_SPD,sc=H.STICKY_BASE+(full?1-Math.abs(MEAN.y):0);
     ACC.addScaledVector(MEAN,-sc*GRAV);
   }

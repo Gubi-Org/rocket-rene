@@ -14,10 +14,12 @@
 //   wallx <uu>                 Lage der Wand (Standard 4096)
 //   boost <0..100>
 //   state px py pz vx vy vz wx wy wz fx fy fz ux uy uz hasJumped    (unsere Konvention, uu)
+//   car2 px py pz vx vy vz wx wy wz fx fy fz ux uy uz hasJumped   zweites Auto (Team ORANGE, ohne Eingaben, gleiche Konvention wie state); fuer Auto-Auto-Kontakte
 //   ticks N
 //   danach N Zeilen: throttle steer pitch roll boost slide jump      (je Tick, Eingaben in unserer Konvention)
 // Ausgabe (stdout): je Zeile  tick px py pz vx vy vz wx wy wz fx fy fz ux uy uz boost onGround wheels
 //   Zeile 0 = Startzustand, danach der Zustand nach jedem Tick (120 Hz).
+//   Mit car2: danach eine Zeile "CAR2" und dieselben Zeilen fuer das zweite Auto.
 #include "RocketSim.h"
 #include "Sim/Arena/Arena.h"
 #include "../../libsrc/bullet3-3.24/BulletCollision/CollisionDispatch/btInternalEdgeUtility.h"
@@ -56,9 +58,9 @@ int main(int argc, char** argv) {
 
 	std::string geom = "floor";
 	float rampR = 256, wallX = 4096, boost = 100;
-	int rampSeg = 64, nTicks = 0, hasJumped = 0, hasFlipped = 0, hasBall = 0;
+	int rampSeg = 64, nTicks = 0, hasJumped = 0, hasFlipped = 0, hasBall = 0, hasCar2 = 0, hasJumped2 = 0;
 	float ballP[3] = {};
-	float s[15] = {};
+	float s[15] = {}, s2[15] = {};
 	std::vector<Tick> ticks;
 	std::string line;
 	while (std::getline(in, line)) {
@@ -72,6 +74,7 @@ int main(int argc, char** argv) {
 		else if (key == "ball") { ls >> ballP[0] >> ballP[1] >> ballP[2]; hasBall = 1; }   // Ball ruhig festgehalten (unsere Koordinaten, uu), Flip-Reset-Pruefung
 		else if (key == "hasflipped") ls >> hasFlipped;
 		else if (key == "state") { for (int i = 0; i < 15; i++) ls >> s[i]; ls >> hasJumped; }
+		else if (key == "car2") { for (int i = 0; i < 15; i++) ls >> s2[i]; ls >> hasJumped2; hasCar2 = 1; }
 		else if (key == "ticks") {
 			ls >> nTicks;
 			for (int i = 0; i < nTicks; i++) {
@@ -128,32 +131,41 @@ int main(int argc, char** argv) {
 	// Ball weit weg parken (Arena legt immer einen an)
 	{ BallState bs; bs.pos = Vec(-40000, -40000, 40000); arena->ball->SetState(bs); }
 
+	auto setCar = [&](Car* c, const float* q, int jumped, int flipped) {
+		CarState st;
+		st.pos = toRS(q[0], q[1], q[2]);
+		st.vel = toRS(q[3], q[4], q[5]);
+		st.angVel = toRS(-q[6], -q[7], -q[8]);                  // unser w = -(wx, wz, wy) -> RS w = -(w_x, w_z, w_y) (Abbildung ist eine Selbstumkehr)
+		Vec f = toRS(q[9], q[10], q[11]), u = toRS(q[12], q[13], q[14]);
+		// links = Oben x Vorwaerts (unser lokales +x); rechts(RS) = abgebildetes "rechts" = -links
+		float lx = q[13] * q[11] - q[14] * q[10], ly = q[14] * q[9] - q[12] * q[11], lz = q[12] * q[10] - q[13] * q[9];
+		Vec r = toRS(-lx, -ly, -lz);
+		st.rotMat = RotMat(f, r, u);
+		st.boost = boost;
+		st.hasJumped = jumped != 0;
+		st.hasFlipped = flipped != 0;
+		c->SetState(st);
+	};
 	Car* car = arena->AddCar(Team::BLUE);
-	CarState st;
-	st.pos = toRS(s[0], s[1], s[2]);
-	st.vel = toRS(s[3], s[4], s[5]);
-	st.angVel = toRS(-s[6], -s[7], -s[8]);                      // unser w = -(wx, wz, wy) -> RS w = -(w_x, w_z, w_y) (Abbildung ist eine Selbstumkehr)
-	Vec f = toRS(s[9], s[10], s[11]), u = toRS(s[12], s[13], s[14]);
-	// links = Oben x Vorwaerts (unser lokales +x); rechts(RS) = abgebildetes "rechts" = -links
-	float lx = s[13] * s[11] - s[14] * s[10], ly = s[14] * s[9] - s[12] * s[11], lz = s[12] * s[10] - s[13] * s[9];
-	Vec r = toRS(-lx, -ly, -lz);
-	st.rotMat = RotMat(f, r, u);
-	st.boost = boost;
-	st.hasJumped = hasJumped != 0;
-	st.hasFlipped = hasFlipped != 0;
-	car->SetState(st);
+	setCar(car, s, hasJumped, hasFlipped);
+	Car* car2 = nullptr;
+	if (hasCar2) { car2 = arena->AddCar(Team::ORANGE); setCar(car2, s2, hasJumped2, 0); }
 
-	auto dump = [&](int tick) {
-		CarState c = car->GetState();
+	std::string out2;                                           // Zeilen des zweiten Autos (nach "CAR2")
+	auto dump = [&](int tick, Car* who = nullptr) {
+		CarState c = (who ? who : car)->GetState();
 		// RS (x, y, z hoch) -> unser (x, hoch, z)
 		auto o = [](const Vec& v) { return Vec(v.x, v.z, v.y); };
 		Vec p = o(c.pos), v = o(c.vel), w = o(c.angVel), fw = o(c.rotMat.forward), up = o(c.rotMat.up);
-		printf("%d %.5f %.5f %.5f %.4f %.4f %.4f %.6f %.6f %.6f %.7f %.7f %.7f %.7f %.7f %.7f %.3f %d %d\n", tick,
+		char buf[512];
+		snprintf(buf, sizeof(buf), "%d %.5f %.5f %.5f %.4f %.4f %.4f %.6f %.6f %.6f %.7f %.7f %.7f %.7f %.7f %.7f %.3f %d %d\n", tick,
 			p.x, p.y, p.z, v.x, v.y, v.z, -w.x, -w.y, -w.z, fw.x, fw.y, fw.z, up.x, up.y, up.z,
 			c.boost, c.isOnGround ? 1 : 0,
 			(int)c.wheelsWithContact[0] + c.wheelsWithContact[1] + c.wheelsWithContact[2] + c.wheelsWithContact[3]);
+		if (who) out2 += buf; else fputs(buf, stdout);
 	};
 	dump(0);
+	if (car2) dump(0, car2);
 	for (int i = 0; i < nTicks; i++) {
 		const Tick& t = ticks[i];
 		CarControls cc;
@@ -168,8 +180,10 @@ int main(int argc, char** argv) {
 		if (hasBall) { BallState bs; bs.pos = toRS(ballP[0], ballP[1], ballP[2]); arena->ball->SetState(bs); }   // jeden Tick zurueck auf den Platz, ohne Geschwindigkeit
 		arena->Step(1);
 		dump(i + 1);
+		if (car2) dump(i + 1, car2);
 		if (hasBall) { CarState c = car->GetState(); fprintf(stderr, "BALLTICK %d wheels %d onGround %d hasFlipped %d hasDoubleJumped %d airTime %.4f\n", i + 1, (int)c.wheelsWithContact[0] + c.wheelsWithContact[1] + c.wheelsWithContact[2] + c.wheelsWithContact[3], c.isOnGround ? 1 : 0, c.hasFlipped ? 1 : 0, c.hasDoubleJumped ? 1 : 0, c.airTime); }
 	}
+	if (car2) { fputs("CAR2\n", stdout); fputs(out2.c_str(), stdout); }
 	fflush(stdout);
 	return 0;
 }

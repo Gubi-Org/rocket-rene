@@ -15,6 +15,7 @@ import {cars} from './car.js';
 import {ball as ballMain} from './ball.js';
 import {pads} from './pads.js';
 import {H,AX,curve,steerAngle} from './config/handling.js';
+import {boxContacts,solveBoxes,CT} from './carbox.js'; // Box-Kontakte Auto gegen Auto (rs4)
 import {updateVehicle,vehicleReset} from './vehicle.js'; // Vier-Rad-Modell (H.MODEL 'rs4'); Zyklus mit vehicle.js ist ok: beide Module nutzen die Importe nur innerhalb von Funktionen
 
 /* ---------- Auto ---------- */
@@ -156,8 +157,12 @@ function axleGrip(hb,hasGas,ny,vlat,vlong,out){
 }
 const GF={lat:0,lng:1},GR={lat:0,lng:1};
 /* ball = Ball-Objekt, gegen das im Modell rs4 die Radstrahlen prüfen (Flip-Reset, auf dem Ball fahren); null = Ball ignorieren (Anstoß-Pause, Menü). Das alte Modell ignoriert den Ball. */
-export function updateCar(c,dt,ball=ballMain){
-  if(H.MODEL==='rs4'){updateVehicle(c,dt,ball);return;}
+/* Die anderen lebenden Autos (für die Radstrahlen in rs4): Standard-Liste aller Autos in cars ohne c und ohne Zerstörte, in der Reihenfolge von cars. Wiederverwendeter Puffer, nur bis zum nächsten Aufruf gültig. */
+const OTH=[];
+export function othersOf(c,list=cars){OTH.length=0;for(const o of list)if(o!==c&&!(o.dead>0))OTH.push(o);return OTH;}
+/* others: Liste der anderen Autos, die die Radstrahlen treffen können (nur rs4, Standard: othersOf(c)); das alte Modell ignoriert sie */
+export function updateCar(c,dt,ball=ballMain,others){
+  if(H.MODEL==='rs4'){updateVehicle(c,dt,ball,others===undefined?othersOf(c):others);return;}
   if(c.contact===undefined){c.contact=0;c.autoFlipT=0;c.autoFlipS=1;c.didJump=0;}
   if(c.wheels===undefined)c.wheels=0;
   if(c.xCd===undefined)c.xCd=0; // Sperre des Extra-Impulses (carBall), steht in CAR_SIM_FIELDS
@@ -430,7 +435,7 @@ const cn=V(),cp=V(),cr=V(),cj=V(),cd=V(),ct=V();
 const bP=V(),bQ=tq.clone(),bW=V(),bRc=V(),bVc=V(),bVp=V(),bTq=V(),bIw=V(),bJ=V(),bT=V(),bDv=V(),bIq=tq.clone(),bAx=V(),bAz=V();
 /* Drehgeschwindigkeit des Autos (Welt): am Boden Gieren um die Normale + Federung Nick/Roll, in der Luft c.ang */
 function carOmega(c,out){
-  if(!c.onSurf)return out.copy(c.ang);
+  if(!c.onSurf||H.MODEL==='rs4')return out.copy(c.ang);   // rs4: Starrkörper, immer volle Drehgeschwindigkeit
   out.copy(c.n).multiplyScalar(c.yawW||0);
   if(c.sprPw)out.addScaledVector(bAx.set(1,0,0).applyQuaternion(c.q),c.sprPw);
   if(c.sprRw)out.addScaledVector(bAz.set(0,0,1).applyQuaternion(c.q),c.sprRw);
@@ -444,7 +449,7 @@ function invICar(v,out,q,ground){
 }
 /* Stoß (Linear dv, Dreh dw als Tempoänderung) auf das Auto: am Boden geht der Normalanteil in die Federung, Nick/Roll in die Federdrehung, in der Luft in c.vel/c.ang */
 function applyToCar(c,dv,dw){
-  if(c.onSurf){
+  if(c.onSurf&&H.MODEL!=='rs4'){   // rs4: Gegenimpuls voll auf vel und ang (RS: Bullet-Starrkörper), keine Federfelder
     const n=c.n,dn=dv.dot(n);c.sprV=(c.sprV||0)-dn;c.vel.add(dv).addScaledVector(n,-dn);
     bAx.set(1,0,0).applyQuaternion(c.q);bAz.set(0,0,1).applyQuaternion(c.q);
     c.sprPw=clamp((c.sprPw||0)+dw.dot(bAx),-SPR_MAX_RATE,SPR_MAX_RATE);c.sprRw=clamp((c.sprRw||0)+dw.dot(bAz),-SPR_MAX_RATE,SPR_MAX_RATE);
@@ -467,7 +472,7 @@ export function carBall(c,ball=ballMain,still=false){
   cj.copy(ball.pos).sub(bP);cj.y*=BALL_HIT_Z_SCALE;const hl=cj.length();
   if(hl>1e-6){cj.divideScalar(hl);cd.set(0,0,1).applyQuaternion(bQ);cj.addScaledVector(cd,-cj.dot(cd)*(1-BALL_HIT_FWD_SCALE));cj.normalize();}else cj.set(0,0,0);
   ball.pos.copy(tB).addScaledVector(cn,R);
-  const v=ball.vel,w=ball.angVel,grd=c.onSurf;
+  const v=ball.vel,w=ball.angVel,grd=c.onSurf&&H.MODEL!=='rs4';   // grd: altes Federmodell am Boden; rs4 rechnet immer mit voller Box-Trägheit (inkl. Gieren)
   /* Tempo des Auto-Mittelpunkts (mit Federhub) und des Kontaktpunkts (plus ω × Hebel; am Boden Gieren + Federdrehung, in der Luft c.ang) */
   bVc.copy(c.vel);if(grd)bVc.addScaledVector(c.n,-(c.sprV||0));
   carOmega(c,bW);bRc.copy(cp).sub(bP);bVp.crossVectors(bW,bRc).add(bVc);
@@ -555,9 +560,33 @@ function bumpDv(a,b,out){ // Schub für Opfer b: Fahrtrichtung von a · Kurve(Te
 const dvAB=V(),dvBA=V();
 function addBump(c,dv){c.vel.add(dv);const sv=c.vel.length();if(sv>H.MAX_SPEED)c.vel.multiplyScalar(H.MAX_SPEED/sv);}
 /* still = Vorhersage-Lauf (Client): keine Demo (kein Ereignis, kein Demo-Zähler), sonst gleiche Stoß-Rechnung; ein Demo-Treffer macht dort nichts, der Host entscheidet */
+/* rs4: Kontakt zweier Box-Starrkörper (carbox.js), Bump und Demo nach denselben RS-Bedingungen (Arena.cpp _BtCallback_OnCarCarCollision läuft je Kontaktpunkt VOR dem Lösen:
+   Zustand = Tempo vor dem Stoß; der erste Punkt, der die Bedingungen erfüllt, löst Bump/Demo aus und setzt die Pause, weitere Punkte sind dann in der Pause) */
+function bumperPts(a,b,mine){ // mine: 'pa' (Punkte auf A) oder 'pb'; true = a rammt b mit der Front an irgendeinem Kontaktpunkt
+  if(a.bumpCd>0&&a.bumpWho===b)return false;
+  const sp=a.vel.length();if(sp<1e-3)return false;
+  bd.subVectors(b.pos,a.pos);bv.copy(a.vel).divideScalar(sp);
+  if(bv.dot(bd)<=0||sp<=b.vel.dot(bv))return false;
+  fwd(a,bf);
+  for(let k=0;k<nCt;k++)if(bu.subVectors(CT[k][mine],a.pos).dot(bf)>H.BUMP_FRONT)return true;
+  return false;
+}
+let nCt=0;
+function carCarRs4(a,b,still){
+  nCt=boxContacts(a,b);if(!nCt)return;
+  const ab=bumperPts(a,b,'pa'),ba=bumperPts(b,a,'pb');let dem=false;
+  if(ab&&a.sup&&a.team!==b.team){if(!still)demo(b,a);dem=true;}
+  if(ba&&b.sup&&a.team!==b.team){if(!still)demo(a,b);dem=true;}
+  if(dem)return;
+  if(ab)bumpDv(a,b,dvAB);if(ba)bumpDv(b,a,dvBA);
+  solveBoxes(a,b);
+  if(ab)addBump(b,dvAB);if(ba)addBump(a,dvBA);
+}
 export function carCar(a,b,still=false){
   if(a.dead>0||b.dead>0)return;
-  if(tD.subVectors(b.pos,a.pos).length()>2*CAR_REACH||!sat(a,b))return;
+  if(tD.subVectors(b.pos,a.pos).length()>2*CAR_REACH)return;
+  if(H.MODEL==='rs4'){carCarRs4(a,b,still);return;}
+  if(!sat(a,b))return;
   const depth=satD,n=tC.copy(satN),cp=contactPoint(tB);
   /* Demo: Angreifer ist supersonic, trifft mit der Front, anderes Team. Beide können sich gegenseitig zerstören */
   const ab=bumper(a,b,cp),ba=bumper(b,a,cp);let dem=false;
@@ -597,7 +626,7 @@ const PAD_H=PAD_CYL_HEIGHT*UU;
 export function step(dt){
   for(const c of cars){
     if(c.dead>0){c.dead-=dt;c.input.jumpPressed=false;if(c.dead<=0)respawn(c);continue;}
-    updateCar(c,dt,G.ballActive?ballMain:null);c.hitCd-=dt;c.input.jumpPressed=false;
+    updateCar(c,dt,G.ballActive?ballMain:null,othersOf(c));c.hitCd-=dt;c.input.jumpPressed=false;
     for(const p of pads){if(p.t>0||c.boost>=100)continue;if(Math.abs(c.pos.y-p.y)<PAD_H&&Math.hypot(c.pos.x-p.x,c.pos.z-p.z)<p.r){c.boost=Math.min(100,c.boost+p.amount);p.t=p.cooldown;emit('pad',c,p);}} // Zylinder um das Pad wie RocketSim (Radius/Höhe in rl.js)
   }
   for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++)carCar(cars[i],cars[j]);

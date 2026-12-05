@@ -79,6 +79,23 @@ add({name:'flip_2300',txt:'Flip vorwaerts aus 2300 uu/s',boost:0,pos:[0,-4400],s
 add({name:'luft_roll',txt:'Air Roll voll (rechts) 1 s in der Luft aus 1500 uu Hoehe',boost:0,air:true,pos:[0,-1500],y:1500,speed:500,ticks:120,in:()=>({roll:1})});
 add({name:'luft_nicken',txt:'Nicken voll (Nase runter) 1 s in der Luft aus 1500 uu Hoehe',boost:0,air:true,pos:[0,-1500],y:1500,speed:500,ticks:120,in:()=>({pitch:1})});
 
+/* Zwei Autos (Phase 2, Auto-Auto-Kontakt): car2 = Startzustand des zweiten Autos (Team Orange, ohne Eingaben, gleiche Felder wie oben: pos, yaw, speed, y, pitch, roll, air), Ausgabe als zusaetzliche Zeile
+   "<name>_b". Bump und Demo laufen auf beiden Seiten mit (Auto 1 nie supersonic -> keine Demo). */
+add({name:'rempler_frontal',txt:'Rempler frontal: Auto 1 mit 1000 uu/s ins stehende Auto 2 (blickt entgegen, 30 uu seitlich versetzt), Rollen ohne Gas (2 s)',boost:0,pos:[0,-600],speed:1000,
+  car2:{pos:[30,0],yaw:180},ticks:240,in:()=>({})});
+add({name:'rempler_mittig',txt:'Rempler frontal mittig: Auto 1 mit 1000 uu/s ins stehende Auto 2 (blickt entgegen), Rollen ohne Gas (2 s)',boost:0,pos:[0,-600],speed:1000,
+  car2:{pos:[0,0],yaw:180},ticks:240,in:()=>({})});
+add({name:'rempler_seitlich',txt:'Rempler seitlich: Auto 1 mit 1000 uu/s in die Flanke des stehenden Autos 2 (quer), Rollen ohne Gas (2 s)',boost:0,pos:[0,-600],speed:1000,
+  car2:{pos:[0,0],yaw:90},ticks:240,in:()=>({})});
+add({name:'rempler_gleiten',txt:'Rempler schraeg (Reibung): Auto 1 faehrt mit 1000 uu/s unter 40 Grad schraeg in die Flanke des stehenden Autos 2 (quer), ohne Gas (2 s)',boost:0,pos:[-250,-300],yaw:40,speed:1000,
+  car2:{pos:[0,0],yaw:90},ticks:240,in:()=>({})});
+add({name:'rempler_fahrend',txt:'Rempler Heck: Auto 1 mit 1400 uu/s in das mit 600 uu/s vorausfahrende Auto 2, beide rollen aus (2 s)',boost:0,pos:[0,-700],speed:1400,
+  car2:{pos:[0,0],yaw:0,speed:600},ticks:240,in:()=>({})});
+add({name:'auf_auto',txt:'Auto 1 faellt aus 250 uu Hoehe (Ursprung) auf das Dach des stehenden Autos 2, gerade, ohne Eingaben (2 s)',boost:0,air:true,pos:[0,0],y:250,
+  car2:{pos:[0,0],yaw:0},ticks:240,in:()=>({})});
+add({name:'auf_auto_versetzt',txt:'Auto 1 faellt aus 250 uu Hoehe schraeg (Nase 15 Grad runter) mit 100 uu/s vorwaerts auf das Dach des stehenden Autos 2 (2 s)',boost:0,air:true,pos:[0,-60],y:250,speed:100,pitch:15,
+  car2:{pos:[0,0],yaw:0},ticks:240,in:()=>({})});
+
 /* Aufsetzen mit der Karosserie (Dach/Seite/Nase), Fall ohne Eingaben; y = Hoehe des Ursprungs, roll 180 = auf dem Dach, 90 = auf der rechten Seite, pitch 80 = Nase fast senkrecht nach unten */
 for(const h of [150,300,600])add({name:'dach'+h,txt:'Dachlandung: flach (Roll 180 Grad) aus '+h+' uu Hoehe, Fall ohne Eingaben (2 s)',boost:0,air:true,pos:[0,-1500],y:h,roll:180,ticks:240,in:()=>({})});
 add({name:'dach300_schraeg',txt:'Dachlandung: schraeg (Roll 165, Nase 10 Grad runter) aus 300 uu Hoehe (2 s)',boost:0,air:true,pos:[0,-1500],y:300,roll:165,pitch:10,ticks:240,in:()=>({})});
@@ -102,16 +119,22 @@ function startState(s){
 const inp0={throttle:0,steer:0,pitch:0,roll:0,boost:false,slide:false,jump:false};
 const inputOf=(s,t)=>({...inp0,...s.in(t)});
 
+/* Startspezifikation des zweiten Autos (gleiche Vorgaben wie add(), ohne Eingaben) */
+const spec2=s=>s.car2?{yaw:0,speed:0,y:17,pos:[0,0],air:false,pitch:0,roll:0,...s.car2}:null;
 /* ---------- RocketSim ---------- */
 function runRS(s,st){
   const lines=['geom '+s.geom,'boost '+s.boost,
-    `state ${st.pos.join(' ')} ${st.v.toArray().join(' ')} 0 0 0 ${st.f.toArray().join(' ')} ${st.u.toArray().join(' ')} 0`,
-    'ticks '+s.ticks];
+    `state ${st.pos.join(' ')} ${st.v.toArray().join(' ')} 0 0 0 ${st.f.toArray().join(' ')} ${st.u.toArray().join(' ')} 0`];
+  const c2=spec2(s),st2=c2&&startState(c2);
+  if(c2)lines.push(`car2 ${st2.pos.join(' ')} ${st2.v.toArray().join(' ')} 0 0 0 ${st2.f.toArray().join(' ')} ${st2.u.toArray().join(' ')} 0`);
+  lines.push('ticks '+s.ticks);
   for(let t=0;t<s.ticks;t++){const i=inputOf(s,t);lines.push([i.throttle,i.steer,i.pitch,i.roll,+i.boost,+i.slide,+i.jump].join(' '));}
   const file=join(OUT,s.name+'.szenario.txt');writeFileSync(file,lines.join('\n')+'\n');
   const txt=execFileSync(EXE,[file],{encoding:'utf8',maxBuffer:64<<20,cwd:OUT});
-  return txt.trim().split('\n').map(l=>{const a=l.trim().split(/\s+/).map(Number);
+  const parse=t=>t.trim().split('\n').map(l=>{const a=l.trim().split(/\s+/).map(Number);
     return {p:a.slice(1,4),v:a.slice(4,7),w:a.slice(7,10),f:a.slice(10,13),u:a.slice(13,16),boost:a[16],ground:a[17],wheels:a[18]};});
+  const parts=txt.split(/^CAR2\r?$/m);
+  return {a:parse(parts[0]),b:parts[1]?parse(parts[1]):null};
 }
 /* ---------- unsere Physik ---------- */
 const bp=new THREE.Vector3(),bq=new THREE.Quaternion();
@@ -120,21 +143,26 @@ function snapOurs(c){
   const f=new THREE.Vector3(0,0,1).applyQuaternion(bq),u=new THREE.Vector3(0,1,0).applyQuaternion(bq);
   return {p:[bp.x/UU,bp.y/UU,bp.z/UU],v:[c.vel.x/UU,c.vel.y/UU,c.vel.z/UU],w:c.onSurf&&MODEL==='alt'?[0,0,0]:[c.ang.x,c.ang.y,c.ang.z],f:f.toArray(),u:u.toArray(),boost:c.boost,ground:c.onSurf?1:0,wheels:c.wheels|0};
 }
-function runOurs(s,st){
-  const c=makeState(0,null,'rene');c.pid='cmp';
+function carOurs(s,st,team){
+  const c=makeState(team,null,'rene');c.pid='cmp'+team;
   P.place(c,0,0,s.yaw*RAD);
   c.boost=s.boost;c.pos.set(st.pos[0]*UU,st.pos[1]*UU,st.pos[2]*UU);c.vel.copy(st.v).multiplyScalar(UU);
   c.q.copy(st.q);c.vq.copy(st.q);
   if(s.air){c.onSurf=false;c.canFlip=true;c.airT=0;c.jumping=false;c.hasFlipped=false;c.didJump=0;c.stickCd=0;c.ang.set(0,0,0);c.contact=0;c.wheels=0;}
-  const out=[snapOurs(c)];let prev=false;
+  return c;
+}
+function runOurs(s,st){
+  const c=carOurs(s,st,0),c2s=spec2(s),d=c2s?carOurs({boost:s.boost,...c2s},startState(c2s),1):null;
+  const out=[snapOurs(c)],out2=d?[snapOurs(d)]:null;let prev=false;
   for(let t=0;t<s.ticks;t++){
     const i=inputOf(s,t),k=c.input;
     k.throttle=i.throttle;k.steer=i.steer;k.pitch=i.pitch;k.roll=i.roll;k.boost=i.boost;k.slide=i.slide;
     k.jumpHeld=i.jump;k.jumpPressed=i.jump&&!prev;prev=i.jump;
-    P.updateCar(c,DT);c.hitCd-=DT;k.jumpPressed=false; // wie physics.js step()
-    out.push(snapOurs(c));
+    P.updateCar(c,DT,null,d?[d]:[]);c.hitCd-=DT;k.jumpPressed=false; // wie physics.js step()
+    if(d){P.updateCar(d,DT,null,[c]);d.hitCd-=DT;d.input.jumpPressed=false;P.carCar(c,d);}
+    out.push(snapOurs(c));if(d)out2.push(snapOurs(d));
   }
-  return out;
+  return {a:out,b:out2};
 }
 /* ---------- Vergleich ---------- */
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],len=a=>Math.hypot(a[0],a[1],a[2]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -223,11 +251,15 @@ const kc=konstanten();
 if(kc)console.log(`Konstanten gegen RocketSim RLConst.h: ${kc.ok} von ${kc.total} gleich${kc.bad.length?'; Abweichungen: '+kc.bad.join('; '):''}`);
 const rows=[];
 for(const s of list){
-  const st=startState(s),o=runOurs(s,st),r=runRS(s,st);
+  const st=startState(s),oo=runOurs(s,st),rr=runRS(s,st);
+  const pairs=[[s,oo.a,rr.a]];
+  if(oo.b&&rr.b)pairs.push([{...s,name:s.name+'_b',txt:s.txt+' [Auto 2]'},oo.b,rr.b]);
+  for(const [s,o,r] of pairs){
   csv(join(OUT,s.name+'.ours'+SUF+'.csv'),o);csv(join(OUT,s.name+'.rs.csv'),r);
   const m=compare(o,r);rows.push({s,m});
   if(m.start0.p>.01||m.start0.r>.05)console.warn(`  WARNUNG ${s.name}: Startzustand beider Seiten weicht ab (Position ${m.start0.p} uu, Lage ${m.start0.r} Grad): Achsen-Umrechnung pruefen`);
   console.log(`${s.name.padEnd(16)} Weg ${m.path.toFixed(0).padStart(5)} uu | Pos max ${m.pMax.toFixed(1).padStart(6)} Ende ${m.pEnd.toFixed(1).padStart(6)} (${(100*m.pEnd/Math.max(m.path,1)).toFixed(1)} %) | Tempo max ${m.vMax.toFixed(0).padStart(3)} Ende ${m.vEnd.toFixed(0).padStart(3)} Vektor p95 ${m.vv95.toFixed(0).padStart(3)} | Drehung max ${m.rMax.toFixed(1).padStart(5)} p95 ${m.rr95.toFixed(1).padStart(5)} Ende ${m.rEnd.toFixed(1).padStart(5)} | Gier ${m.yawO.toFixed(0)}/${m.yawR.toFixed(0)} Grad | Drehrate max ${m.rateO.toFixed(1)}/${m.rateR.toFixed(1)} rad/s | Hoehe max ${m.yO.toFixed(0)}/${m.yR.toFixed(0)} | ${rating(m)}`);
+  }
 }
 const f1=x=>x.toFixed(1),f0=x=>x.toFixed(0);
 const md=['| Szenario | Weg (uu) | Position max / Ende (uu) | Ende in % des Wegs | Tempo max / Ende (uu/s) | Drehung max / Ende (Grad) | Einstufung |','|---|---:|---:|---:|---:|---:|---|',

@@ -134,7 +134,8 @@ export const BUMP_MIN_FORWARD_DIST=64.5;   // uu: Kontaktpunkt am Angreifer weit
 export const BUMP_GROUND_CURVE=[[0,0.833],[1400,1100],[2200,1530]];   // uu/s Schub je Tempo zum anderen Auto, Opfer am Boden
 export const BUMP_AIR_CURVE=[[0,0.833],[1400,1390],[2200,1945]];      // Opfer in der Luft
 export const BUMP_UP_CURVE=[[0,0.333],[1400,278],[2200,417]];         // Hoch-Anteil
-export const CARCAR_RESTITUTION=0.1;       // RS CARCAR_COLLISION_RESTITUTION (Reibung 0,09 wird nicht gebraucht)
+export const CARCAR_RESTITUTION=0.1;       // RS CARCAR_COLLISION_RESTITUTION
+export const CARCAR_FRICTION=0.09;         // RS CARCAR_COLLISION_FRICTION (RLConst.h; Arena.cpp _BtCallback_OnCarCarCollision überschreibt Reibung und Restitution des Kontakts); nur Modell rs4 (carbox.js)
 
 /* ---------- Arena (Soccar) ---------- */
 export const ARENA_HALF_X=4096;            // Seitenwände, RS ARENA_EXTENT_X; RLG SIDE_WALL_X
