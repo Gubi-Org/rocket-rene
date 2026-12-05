@@ -17,7 +17,7 @@ import {createOfflineSource} from './source.js';
 import {initGarage,enterGarage,renderGarage,previewSkin,storedName} from './garage.js';
 import {enterSettings} from '../settingsui.js';
 import {focusMain} from '../menunav.js';
-import {normalizeCode,codeValid,evaluateConnTest,roomLink,stageEntries,stageEntriesFor,stageViewFor,slotKindOf,nextSlotKind,SLOT_LABEL,slotText,canSwitchTeam,canEdit,startHint,perTeam} from './logic.js';
+import {normalizeCode,codeValid,evaluateConnTest,roomLink,stageEntries,stageEntriesFor,stageViewFor,slotKindOf,SLOT_LABEL,slotText,canSwitchTeam,canEdit,startHint,perTeam,canVsBot,moveLabel,moveTip,teamHint} from './logic.js';
 export {createOfflineSource,showNotice};
 
 /* Profil des lokalen Spielers: Name (gespeichert, sonst der Fahrername), Fahrer und Auto aus dem Fortschritt */
@@ -115,6 +115,7 @@ function init(){
   initGarage({onProfile:pushProfile,onPreview:()=>render(),onExport:openExport});
   /* Lobby */
   $('#lbStart').onclick=()=>{if(src&&src.start()===false)toast('Start nicht möglich');};
+  $('#lbVsBot').onclick=()=>{if(src&&src.humansVsBot&&src.humansVsBot()===false)toast('Das geht gerade nicht');};
   $('#lbReady').onclick=()=>{const st=src&&src.state();const me=st&&st.players.find(p=>p.pid===src.myPid);if(src)src.setReady(!(me&&me.ready));};
   $('#lbGarage').onclick=()=>goPage('garage');
   $('#lbMoreBtn').onclick=()=>{const b=$('#lbMoreBtn'),p=$('#lbMore'),hid=p.classList.toggle('hidden');b.setAttribute('aria-expanded',hid?'false':'true');b.textContent=hid?'Mehr':'Weniger';};
@@ -151,8 +152,14 @@ function buildSlots(n){
     const ul=$('#lbSlots'+t);ul.textContent='';
     for(let i=0;i<n;i++){
       const li=document.createElement('li');li.className='slot';li.dataset.t=t;li.dataset.i=i;
-      li.innerHTML='<span class="sTxt"><span class="sName"></span><span class="sSub"></span></span><button class="btn sKind" type="button"></button>';
-      li.querySelector('.sKind').onclick=()=>{if(!src)return;const st=src.state(),s=st.slots.find(x=>x.team===t&&x.idx===i);if(s&&s.kind!=='human')src.setSlot(t,i,nextSlotKind(s));};
+      li.innerHTML='<span class="sTxt"><span class="sName"></span><span class="sSub"></span></span><span class="sAct"><button class="btn sMove" type="button"></button><span class="seg sKind" role="group" aria-label="Platz belegen mit"><button type="button" data-k="bot">Bot</button><button type="button" data-k="empty">Leer</button></span></span>';
+      /* Spielerzeile: Pfeil verschiebt in das andere Team (eigene Zeile: ich selbst; Host: jeden) */
+      li.querySelector('.sMove').onclick=()=>{
+        if(!src)return;const st=src.state(),s=st.slots.find(x=>x.team===t&&x.idx===i);
+        if(s&&s.kind==='human'&&s.pid!=null){if(s.pid===src.myPid)src.setTeam(1-t);else if(src.movePlayer)src.movePlayer(s.pid,1-t);}
+      };
+      /* freier Platz: Umschalter Bot | Leer (nur Host) */
+      li.querySelector('.sKind').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled&&src)src.setSlot(t,i,b.dataset.k);});
       ul.append(li);
     }
   }
@@ -171,9 +178,12 @@ function renderSlots(st,host){
     let sub=tx.sub;
     if(p){if(p.isHost)sub+=' · Host';else if(p.ready)sub+=' · ✓ bereit';else sub+=' · nicht bereit';if(p.connected===false)sub+=' · getrennt';}
     li.querySelector('.sSub').textContent=sub;
-    const b=li.querySelector('.sKind'),show=host&&lobby&&s.kind!=='human';
-    b.classList.toggle('hidden',!show);
-    if(show){const k=slotKindOf(s);b.textContent=SLOT_LABEL[k]+' ↻';b.setAttribute('aria-label','Platz '+(t?'Orange ':'Blau ')+(i+1)+': '+SLOT_LABEL[k]+'. Umschalten auf '+SLOT_LABEL[nextSlotKind(s)]);}
+    const sk=li.querySelector('.sKind'),showK=host&&lobby&&s.kind!=='human';
+    sk.classList.toggle('hidden',!showK);
+    if(showK){const k=slotKindOf(s)==='bot'?'bot':'empty';for(const b of sk.children){const on=b.dataset.k===k;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');b.setAttribute('aria-label','Platz '+(t?'Orange ':'Blau ')+(i+1)+': '+SLOT_LABEL[b.dataset.k]);}}
+    const mv=li.querySelector('.sMove'),showM=lobby&&s.kind==='human'&&s.pid!=null&&(host||s.pid===src.myPid);
+    mv.classList.toggle('hidden',!showM);
+    if(showM){const ok=canSwitchTeam(st,s.pid,1-t);mv.textContent=moveLabel(t);mv.disabled=!ok;mv.title=moveTip(1-t,ok);mv.setAttribute('aria-label',(s.pid===src.myPid?'Ich wechsle':'Spieler '+(s.name||'')+' verschieben')+': '+moveTip(1-t,ok));}
   }
   const sp=st.spectators||[],names=sp.map(pid=>{const p=st.players.find(x=>x.pid===pid);return p?p.name:null;}).filter(Boolean);
   const e=$('#lbSpec');e.textContent=names.length?'Zuschauer: '+names.join(', '):'';e.classList.toggle('hidden',!names.length);
@@ -210,6 +220,8 @@ function renderLobby(st,p){
     for(const b of s.children){const t=+b.dataset.v,on=me.team===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');b.disabled=!canSwitchTeam(st,src.myPid,t);}
   }
   renderSlots(st,host);
+  { const vb=$('#lbVsBot'),th=$('#lbTeamHint'),tt=teamHint(st,{isHost:canEdit(src)});
+    vb.classList.toggle('hidden',!(host&&canVsBot(st)));th.textContent=tt;th.classList.toggle('hidden',!tt); }
   $('#startHint').textContent=startHint(st,{isHost:canEdit(src)});
   /* Hauptknopf: Host startet, alle anderen sagen "bereit" */
   const start=$('#lbStart'),ready=$('#lbReady'),isHost=canEdit(src);

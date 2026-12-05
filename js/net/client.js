@@ -288,7 +288,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     setProfile(p){return send({type:'profile',name:cleanText(p.name,20)||'Spieler',driver:cleanDriver(p.driver||profile.driver),skin:cleanSkin(p.skin||profile.skin)});},
     setTeam:t=>send({type:'team',team:t===1?1:0}),
     setReady:b=>send({type:'ready',ready:!!b}),
-    setConfig:()=>false,setSlot:()=>false,start:()=>false,
+    setConfig:()=>false,setSlot:()=>false,movePlayer:()=>false,humansVsBot:()=>false,start:()=>false,
     rematch:requestRematch,
     leave
   };

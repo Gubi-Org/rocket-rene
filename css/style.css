@@ -355,7 +355,12 @@ h3.tb,label.tb{color:#5fb0ff}h3.to,label.to{color:#ffa040}
 .sTxt{min-width:0;line-height:1.25}
 .sName{display:block;font-weight:800;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sSub{display:block;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sKind{min-height:44px;min-width:78px;padding:0 10px;font-size:14px}
+.sAct{display:flex;align-items:center}
+.sMove{min-height:44px;min-width:78px;padding:0 12px;font-size:14px;background:rgba(255,255,255,.1)}
+.sMove:disabled{opacity:.4;cursor:default}
+.sKind{flex-wrap:nowrap}
+.sKind button{min-height:36px;min-width:50px;padding:0 10px;font-size:14px}
+.lbTeams #lbVsBot{width:100%;margin:2px 0 8px}
 .lbSpec{font-size:14px;color:var(--dim);margin:0}
 .rules{display:flex;flex-direction:column}
 .rule{display:flex;flex-direction:column;gap:6px;margin:0 0 16px}

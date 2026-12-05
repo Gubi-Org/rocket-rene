@@ -6,7 +6,7 @@
      ping()                                 ms oder null
      onChange(fn) -> abmelden               fn wird bei jeder Änderung gerufen
      setProfile({name,driver,skin}), setTeam(team), setReady(bool)
-     setConfig(partial), setSlot(team,idx,kind)   nur Host
+     setConfig(partial), setSlot(team,idx,kind), movePlayer(pid,team), humansVsBot()   nur Host (Clients: false)
      start() -> bool [nur Host], rematch(), leave()
      backToLobby()  (optional) nach einem Spiel wieder in den Lobby-Zustand
    Dieses Modul lädt match.js erst bei Bedarf (match.js hängt am DOM); Tests geben stattdessen opts.startMatch mit. */
@@ -45,6 +45,8 @@ export function createOfflineSource(profile={},opts={}){
     setReady:()=>true,
     setConfig:c=>run(room.setConfig(c)),
     setSlot:(team,idx,kind)=>run(room.setSlot(team,idx,kind)),
+    movePlayer:(pid,t)=>run(room.movePlayer(pid,t)),
+    humansVsBot:()=>run(room.humansVsBot()),
     start:()=>begin(),
     rematch:()=>begin(),
     backToLobby(){if(room.phase==='game')room.endGame({reason:'menu'});if(room.phase==='end')room.rematch();emit();},

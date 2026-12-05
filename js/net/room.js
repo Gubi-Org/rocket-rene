@@ -1,7 +1,7 @@
 /* ---------- Raumlogik des Hosts (rein, ereignisgetrieben, ohne DOM und ohne PeerJS) ----------
    createRoom({hostProfile, cfg}) -> Raum-Objekt. Die Methoden senden nichts, sondern ändern den Zustand und
    geben Ergebnisse zurück; die Integration verschickt sie. Ergebnisform: {ok:bool, events:[...], ...}.
-   Rechte-Prüfung (nur der Host darf setConfig/setSlot/startGame/endGame/rematch) macht der Aufrufer mit room.isHost(pid).
+   Rechte-Prüfung (nur der Host darf setConfig/setSlot/movePlayer/humansVsBot/startGame/endGame/rematch) macht der Aufrufer mit room.isHost(pid).
    Verlässt der Host den Raum, entscheidet die Integration: 'hostLeft' (bye) an alle, Raum schließen – im Raum selbst gibt es keine Host-Übergabe.
 
    Ereignisse (events[i].type):
@@ -119,13 +119,24 @@ export function createRoom({hostProfile={},cfg}={}){
       if(prof.skin)p.skin=String(prof.skin);
       return{ok:true,events:[{type:'lobby'}]};
     },
-    /* Team wechseln: nur in der Lobby und nur, wenn im Zielteam Platz ist */
+    /* Team wechseln (Lobby und nach dem Match, nie im laufenden Spiel). Nur Menschen im Zielteam blockieren den Platz, Bots machen Platz.
+       Der Host verschiebt andere mit movePlayer (die Rechte prüft der Aufrufer) */
     setTeam(pid,team){
       const p=find(pid);
       if(!p||phase==='game'||(team!==0&&team!==1))return{ok:false,why:'phase',events:[]};
       if(p.team===team)return{ok:true,events:[]};
       if(players.filter(x=>x.team===team).length>=perTeam())return{ok:false,why:'full',events:[]};
       p.team=team;p.ready=p.isHost;
+      return{ok:true,events:[{type:'lobby'}]};
+    },
+    movePlayer(pid,team){return room.setTeam(pid,team);},
+    /* Alle Menschen (2 oder 3) gegen genau einen Bot: Modus nach Anzahl, alle ins Team Blau, Orange = 1 Bot, übrige Plätze leer */
+    humansVsBot(){
+      if(phase==='game'||players.length<1||players.length>3)return{ok:false,why:'phase',events:[]};
+      config.mode=players.length>=3?'3v3':players.length===2?'2v2':'1v1';
+      for(const p of players){if(p.team!==0)p.ready=p.isHost;p.team=0;}
+      manual={};
+      for(let i=0;i<perTeam();i++)manual['1:'+i]=i===0?'bot':'empty';
       return{ok:true,events:[{type:'lobby'}]};
     },
     setReady(pid,ready){
@@ -144,6 +155,13 @@ export function createRoom({hostProfile={},cfg}={}){
       if(Array.isArray(c.fill))config.fill=[!!c.fill[0],!!c.fill[1]];
       /* manuelle Slots außerhalb der neuen Teamgröße entfernen */
       for(const k of Object.keys(manual))if(+k.split(':')[1]>=perTeam())delete manual[k];
+      /* Spieler bleiben in ihren Teams; nur wer nicht mehr hineinpasst, rückt ins andere Team (falls dort Platz ist) */
+      for(const t of [0,1]){
+        const mine=players.filter(p=>p.team===t);
+        for(let i=mine.length-1;i>=perTeam();i--){
+          if(players.filter(p=>p.team===1-t).length<perTeam()){mine[i].team=1-t;mine[i].ready=mine[i].isHost;}
+        }
+      }
       return{ok:true,events:[{type:'lobby'}]};
     },
     /* kind: 'human' | 'bot' | 'empty' | null/'auto' (Überschreibung entfernen) */

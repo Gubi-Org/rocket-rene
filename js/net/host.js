@@ -308,6 +308,8 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
     onChange(fn){listeners.add(fn);return()=>listeners.delete(fn);},
     setProfile(p){return upd(room.setProfile(HOST_PID,{name:p.name,driver:p.driver&&cleanDriver(p.driver),skin:p.skin&&cleanSkin(p.skin)}));},
     setTeam:t=>upd(room.setTeam(HOST_PID,t)),
+    movePlayer:(pid,t)=>upd(room.movePlayer(pid,t)),   // nur der Host verschiebt (lokal, Clients bekommen den Lobby-Zustand)
+    humansVsBot:()=>upd(room.humansVsBot()),
     setReady:b=>upd(room.setReady(HOST_PID,b)),
     setConfig:c=>upd(room.setConfig(c)),
     setSlot:(team,idx,kind)=>upd(room.setSlot(team,idx,kind)),

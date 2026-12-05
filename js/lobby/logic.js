@@ -79,6 +79,27 @@ export function canSwitchTeam(state,pid,team){
   if(me.team===team)return true;
   return teamCount(state,team)<perTeam(state);
 }
+/* Menschen im Spiel/in der Lobby (ohne Zuschauer) */
+export const humansOf=state=>(state.players||[]).filter(p=>!p.spectator);
+/* Sinnvoll, den Knopf "Alle gegen 1 Bot" anzubieten? 2 oder 3 Menschen, und es ist nicht schon so aufgestellt */
+export function canVsBot(state){
+  if(!state||state.phase==='game')return false;
+  const h=humansOf(state);
+  if(h.length<2||h.length>3)return false;
+  const o=(state.slots||[]).filter(s=>s.team===1);
+  const done=h.every(p=>p.team===0)&&o.filter(s=>s.kind==='bot').length===1&&o.every(s=>s.kind!=='human');
+  return !done;
+}
+/* Beschriftung des Wechsel-Knopfs in der Spielerzeile: zeigt auf das andere Team */
+export const moveLabel=team=>team===0?'Orange ›':'‹ Blau';
+export const moveTip=(team,ok)=>ok?('In Team '+(team===0?'Orange':'Blau')+' wechseln'):('Team '+(team===0?'Orange':'Blau')+' ist voll – der Host kann den Modus ändern (z. B. 2v2)');
+/* Kurzer Hinweis unter den Teams; leer, wenn nichts zu sagen ist */
+export function teamHint(state,{isHost=false}={}){
+  if(!state||state.phase==='game')return '';
+  if(isHost&&canVsBot(state))return 'Mehrere Spieler gegen einen Bot: "Alle gegen 1 Bot". Sonst Spieler mit dem Pfeil verschieben und freie Plätze auf Bot oder Leer stellen.';
+  if(!isHost&&humansOf(state).length>1)return 'Team wechseln: Pfeil an deinem Namen.';
+  return '';
+}
 /* Darf diese Quelle Einstellungen ändern? Nur der Host */
 export const canEdit=src=>!!(src&&src.isHost);
 
