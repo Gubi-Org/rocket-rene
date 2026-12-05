@@ -12,10 +12,10 @@ const kbOf=a=>B.slotsOf(def,'kb',a).filter(Boolean),padOf=a=>B.slotsOf(def,'pad'
 /* ---- Standard = bisherige Werte (input.js / gamepad.js vor der Umstellung) ---- */
 const OLD_KB={gas:['k:KeyW','k:ArrowUp'],brake:['k:KeyS','k:ArrowDown'],left:['k:KeyA','k:ArrowLeft'],right:['k:KeyD','k:ArrowRight'],boost:['m:0','k:KeyK'],
   slide:['k:ShiftLeft','k:ShiftRight'],jump:['m:2','k:KeyJ'],airRoll:['k:ShiftLeft','k:ShiftRight'],rollL:['k:KeyQ'],rollR:['k:KeyE'],cam:['k:Space'],board:['k:Tab'],
-  chat1:['k:Digit1'],chat2:['k:Digit2'],chat3:['k:Digit3'],chat4:['k:Digit4'],reset:['k:KeyR'],pause:['k:KeyP'],pitchUp:[],pitchDown:[]};
+  chat1:['k:Digit1'],chat2:['k:Digit2'],chat3:['k:Digit3'],chat4:['k:Digit4'],reset:['k:KeyR'],pause:['k:KeyP'],pitchUp:[],pitchDown:[],airYawL:[],airYawR:[]};
 const OLD_PAD={jump:[`b:${PAD.A}`],boost:[`b:${PAD.B}`],slide:[`b:${PAD.X}`],airRoll:[`b:${PAD.X}`],cam:[`b:${PAD.Y}`],rollL:[`b:${PAD.LB}`],rollR:[`b:${PAD.RB}`],
   gas:[`b:${PAD.RT}`],brake:[`b:${PAD.LT}`],left:['a:0-'],right:['a:0+'],pitchUp:['a:1-'],pitchDown:['a:1+'],board:[`b:${PAD.BACK}`],reset:[`b:${PAD.R3}`],
-  chat1:[`b:${PAD.UP}`],chat2:[`b:${PAD.RIGHT}`],chat3:[`b:${PAD.DOWN}`],chat4:[`b:${PAD.LEFT}`],pause:[]};
+  chat1:[`b:${PAD.UP}`],chat2:[`b:${PAD.RIGHT}`],chat3:[`b:${PAD.DOWN}`],chat4:[`b:${PAD.LEFT}`],pause:[],airYawL:[],airYawR:[]};
 for(const a of B.ACTION_IDS){assert.deepEqual(kbOf(a),OLD_KB[a],'kb '+a);assert.deepEqual(padOf(a),OLD_PAD[a],'pad '+a);}
 assert.equal(Object.keys(OLD_KB).length,B.ACTION_IDS.length);
 assert.equal(PAD.R3,11);assert.equal(PAD.START,9);
@@ -125,6 +125,30 @@ assert.deepEqual(B.captureMouse(0),{kind:'set',input:'m:0'});assert.deepEqual(B.
  const st=readPad(mk({axes:[-.9,.1,0,0]}));assert.deepEqual(B.capturePad(st,none.down),{kind:'set',input:'a:0-'});assert.equal(B.capturePad(st,none.down,{'a:0-':true}),null);
  assert.deepEqual(B.capturePad(readPad(mk({axes:[0,-.95,0,0]})),none.down),{kind:'set',input:'a:1-'});assert.equal(B.capturePad(readPad(mk({axes:[.4,0,0,0]})),none.down),null);
  assert.equal(B.padNeutral(press(0)),false);assert.equal(B.padNeutral(readPad(mk({axes:[.9,0,0,0]}))),false);assert.equal(B.capturePad(null,null),null);}
+
+/* ---- Gieren in der Luft (airYawL/airYawR) ---- */
+{const d=B.defaultBinds();
+ for(const dev of ['kb','pad'])for(const a of ['airYawL','airYawR'])assert.deepEqual(B.slotsOf(d,dev,a),[null,null],'Standard leer '+a);
+ const L=B.ACTIONS.filter(a=>a.id.startsWith('airYaw'));assert.equal(L.length,2);assert.ok(L.every(a=>a.group==='Luft'&&a.sub));
+ /* belegbar (Taste, Maus, Knopf, Stick-Halbachse), gespeichert, Standard leert wieder */
+ let b=B.withSlot(d,'kb','airYawL',0,'k:KeyZ');b=B.withSlot(b,'kb','airYawR',0,'k:KeyC');b=B.withSlot(b,'pad','airYawL',0,'a:0-');b=B.withSlot(b,'pad','airYawR',0,'a:0+');
+ const st=mem();B.saveBindsTo(b,st);const r=B.loadBindsFrom(st);
+ assert.deepEqual(B.slotsOf(r,'kb','airYawL'),['k:KeyZ',null]);assert.deepEqual(B.slotsOf(r,'pad','airYawR'),['a:0+',null]);
+ const lk=B.compile(r);assert.equal(B.kbHeld(lk,'airYawL',{KeyZ:true},0),true);assert.equal(B.kbHeld(lk,'airYawR',{KeyZ:true},0),false);
+ assert.equal(B.padAction(lk,'airYawL',{down:[],lx:-.6,ly:0},null),.6);assert.equal(B.padAction(lk,'airYawR',{down:[],lx:-.6,ly:0},null),0);
+ assert.ok(B.isDefault(B.resetDevice(B.resetDevice(b,'kb'),'pad'),'kb'));assert.deepEqual(B.slotsOf(B.resetDevice(b,'pad'),'pad','airYawL'),[null,null]);
+ /* alte gespeicherte Tabellen ohne die neuen Aktionen laden mit leerem Standard */
+ assert.deepEqual(B.slotsOf(B.normalizeBinds({v:1,kb:{jump:['k:KeyY']}}),'kb','airYawR'),[null,null]);
+ /* doppelt: gleiche Taste für Lenken und Gieren ist erlaubt, für andere Aktionen nicht */
+ const sh=B.withSlot(B.withSlot(d,'kb','airYawL',0,'k:KeyA'),'kb','airYawR',0,'k:KeyD');
+ assert.equal(B.findDuplicates(sh,'kb').size,0);assert.deepEqual(B.conflictsFor(sh,'kb','airYawL','k:KeyA'),[]);
+ const bad=B.withSlot(d,'kb','airYawL',0,'k:KeyW');assert.deepEqual([...B.findDuplicates(bad,'kb').get('k:KeyW')].sort(),['airYawL','gas']);
+ /* Eingabe: Luft mit Yaw ersetzt Lenken, bleibt Gieren (Air Roll aus); Boden: keine Wirkung; ohne Yaw bleibt alles */
+ assert.deepEqual(B.applyAirYaw(false,1,-1,false),{steer:1,slide:false},'Luft: Yaw ersetzt Lenken');
+ assert.deepEqual(B.applyAirYaw(false,-.5,1,true),{steer:-.5,slide:false},'Yaw + Air Roll bleibt Gieren');
+ assert.deepEqual(B.applyAirYaw(false,0,.7,true),{steer:.7,slide:true},'leer: Lenken wirkt, Air Roll wie bisher');
+ assert.deepEqual(B.applyAirYaw(true,1,-1,true),{steer:-1,slide:true},'Boden: keine Wirkung');
+}
 
 /* ---- Beschriftung ---- */
 assert.equal(B.inputLabel('k:KeyW'),'W');assert.equal(B.inputLabel('k:Digit1'),'1');assert.equal(B.inputLabel('k:Space'),'Leertaste');assert.equal(B.inputLabel('m:2'),'Rechtsklick');

@@ -65,3 +65,20 @@ camFlatFwd(V(0,1,0),prev,out);assert.deepEqual([out.x,out.y,out.z],[1,0,0]);
 camFlatFwd(V(.01,-1,.01),V(0,0,0),out);assert.deepEqual([out.x,out.y,out.z],[0,0,1]);
 const f=V(0,.5,.5);camFlatFwd(f,prev,f);assert.ok(Math.abs(f.z-1)<1e-9&&f.y===0);
 console.log('eingabe.test: ok');
+
+/* Gieren in der Luft: Seitflip per Yaw-Taste (Eingabe -> steer, Air Roll aus) und kein Rollen mit Air Roll */
+{const {applyAirYaw}=await import('../js/binds.js');
+ const {G}=await import('../js/state.js');const {rene,julius}=await import('../js/car.js');const {ball}=await import('../js/ball.js');
+ const {pads,initPadData}=await import('../js/pads.js');const P=await import('../js/physics.js');
+ initPadData(()=>({position:V()}));
+ const flip=(yaw,steer,slide)=>{
+  G.ballActive=false;G.kickoff=false;G.state='play';ball.pos.set(0,5,0);ball.vel.set(0,0,0);for(const p of pads)p.t=1e9;
+  P.place(julius,100,100);julius.dead=1e9;P.place(rene,0,0,0);
+  const ay=applyAirYaw(false,yaw,steer,slide);
+  Object.assign(rene.input,{throttle:0,steer:ay.steer,pitch:0,roll:0,boost:false,slide:ay.slide,jumpHeld:false,jumpPressed:false});
+  P.startFlip(rene);return {tz:rene.flipTz,flipped:rene.hasFlipped,inp:rene.input};};
+ const r=flip(1,0,false);assert.equal(r.flipped,true,'Yaw-Taste allein löst Flip aus');assert.ok(r.tz>0,'Seitflip nach rechts');
+ const l=flip(-1,0,false);assert.ok(l.tz<0,'Seitflip nach links');
+ const m=flip(1,-1,true);assert.equal(m.inp.slide,false,'Yaw + Air Roll: Gieren, nicht Rollen');assert.ok(m.tz>0,'Flip folgt der Yaw-Richtung');
+ const n=flip(0,0,false);assert.equal(n.flipped,false,'ohne Eingabe kein Flip');
+}
