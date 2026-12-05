@@ -49,7 +49,7 @@ export const NET={
      Der Client rechnet sein Auto mit derselben Physik (updateCar) und seinen Eingaben sofort selbst voraus, dazu den Ball samt Auto-Ball-Kontakt
      (updateBall + carBall, ohne Ereignisse). Bei jedem Snapshot übernimmt er den Host-Zustand von Auto und Ball (gleicher Host-Tick) und wiederholt alle
      noch nicht bestätigten Eingaben (Replay). Der Host bleibt maßgeblich.
-     Andere Autos werden NICHT vorhergesagt (bleiben interpoliert), ebenso keine Boost-Pads; Stöße anderer Autos gegen den Ball korrigiert der Host-Snapshot. */
+     Fremde Autos in der Nähe (otherRange) werden mitgerechnet (inkl. Auto-Auto-Stoß, Schalter others), ihre Eingabe wird aus den Snapshots geschätzt; Boost-Pads und Demos nicht, das korrigiert der Host-Snapshot. */
   prediction:true,     /* false = Vorhersage aus (altes Verhalten: eigenes Auto wie alle anderen interpoliert, mit Ping + ca. 100 ms Verzögerung). Zum Abschalten bei Problemen */
   predict:{
     maxPending:60,     /* Ticks ohne Bestätigung (0,5 s), danach keine Vorhersage mehr (Verbindung hängt): das Auto zeigt dann den interpolierten Host-Stand */
@@ -63,6 +63,13 @@ export const NET={
     ballSmoothDist:1,  /* Spiel-Einheiten (Ball-Radius ca. 2,6): kleinere Abweichungen des vorhergesagten Balls werden unmerklich ausgeglichen (Zeit: ballSmoothTime) */
     ballSnapDist:8,    /* größere Abweichungen (Tor, Anstoß, Treffer eines anderen Autos) setzen den Ball sofort an den Host-Stand */
     ballSmoothTime:.08,/* s Zeitkonstante des Ausgleichs kleiner Ball-Fehler */
-    ballFastTime:.04   /* s Zeitkonstante für mittlere Ball-Fehler (zwischen ballSmoothDist und ballSnapDist): nach ca. 0,12 s weg, ohne Ruckeln */
+    ballFastTime:.04,  /* s Zeitkonstante für mittlere Ball-Fehler (zwischen ballSmoothDist und ballSnapDist): nach ca. 0,12 s weg, ohne Ruckeln */
+    others:true,       /* false = fremde Autos nicht vorhersagen (bleiben interpoliert, Rempler kommen verspätet) */
+    otherRange:30,     /* Spiel-Einheiten: nur fremde Autos näher als das am eigenen Auto oder am Ball werden mitgerechnet; gezeigt voll bis 60 % davon, dahinter weich zurück zum interpolierten Stand */
+    otherMaxGap:.3,    /* s: größerer Abstand zweier Snapshots = keine Drehgeschwindigkeit/Gas aus der Änderung ableiten */
+    otherSmoothDist:1.5,/* Einheiten: kleinere Abweichungen fremder Autos werden mit otherSmoothTime ausgeglichen, größere mit otherFastTime */
+    otherSnapDist:6,   /* größere Abweichungen (Respawn, Demo, Anstoß) setzen das fremde Auto sofort an den Host-Stand */
+    otherSmoothTime:.08,
+    otherFastTime:.04
   }
 };

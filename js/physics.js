@@ -554,14 +554,15 @@ function bumpDv(a,b,out){ // Schub für Opfer b: Fahrtrichtung von a · Kurve(Te
 }
 const dvAB=V(),dvBA=V();
 function addBump(c,dv){c.vel.add(dv);const sv=c.vel.length();if(sv>H.MAX_SPEED)c.vel.multiplyScalar(H.MAX_SPEED/sv);}
-export function carCar(a,b){
+/* still = Vorhersage-Lauf (Client): keine Demo (kein Ereignis, kein Demo-Zähler), sonst gleiche Stoß-Rechnung; ein Demo-Treffer macht dort nichts, der Host entscheidet */
+export function carCar(a,b,still=false){
   if(a.dead>0||b.dead>0)return;
   if(tD.subVectors(b.pos,a.pos).length()>2*CAR_REACH||!sat(a,b))return;
   const depth=satD,n=tC.copy(satN),cp=contactPoint(tB);
   /* Demo: Angreifer ist supersonic, trifft mit der Front, anderes Team. Beide können sich gegenseitig zerstören */
   const ab=bumper(a,b,cp),ba=bumper(b,a,cp);let dem=false;
-  if(ab&&a.sup&&a.team!==b.team){demo(b,a);dem=true;}
-  if(ba&&b.sup&&a.team!==b.team){demo(a,b);dem=true;}
+  if(ab&&a.sup&&a.team!==b.team){if(!still)demo(b,a);dem=true;}
+  if(ba&&b.sup&&a.team!==b.team){if(!still)demo(a,b);dem=true;}
   if(dem)return;
   if(ab)bumpDv(a,b,dvAB);if(ba)bumpDv(b,a,dvBA);
   a.pos.addScaledVector(n,-depth/2);b.pos.addScaledVector(n,depth/2);

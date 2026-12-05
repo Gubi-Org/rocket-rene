@@ -28,7 +28,7 @@ import {H} from '../config/handling.js';
 import {validateFromHost,makeInput,cleanLobby} from './protocol.js';
 import {decodeSnapshot,SnapBuffer} from './snapshot.js';
 import {createPredictor} from './predict.js';
-import {findCar,applySlot,cleanSlot,cleanSkin,cleanDriver} from './slots.js';
+import {findCar,applySlot,cleanSlot,cleanSkin,cleanDriver,carKey} from './slots.js';
 
 export const MSG={
   version:'Andere Spielversion. Bitte Seite neu laden (Strg+F5 bzw. im Safari neu laden).',
@@ -100,7 +100,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
         if(w){
           const own=w.own;delete w.own;
           buf.push(w,now());lastSnap=now();
-          if(own&&w.tick>lastTick&&mine()){lastTick=w.tick;pred.reconcile(own,w.ball,w.game.ballActive&&w.game.state==='play');}
+          {const me=own&&w.tick>lastTick?mine():null;if(me){lastTick=w.tick;pred.reconcile(own,w.ball,w.game.ballActive&&w.game.state==='play',w.cars,carKey(me),w.time);}}
         }
         break;}
       case 'event':onEvent(m);break;
@@ -214,6 +214,19 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     b.pos.copy(outB.pos);b.vel.copy(outB.vel);b.angVel.copy(outB.angVel);b.q.copy(outB.q);
   }
 
+  /* Fremde Autos in der Nähe: vorhergesagten Stand (mit Fehler-Glättung) über den interpolierten Snapshot-Stand legen, Gewicht w nimmt mit dem Abstand ab */
+  const _wq=new THREE.Quaternion();
+  function showPredictedOthers(dt){
+    const map=pred.visualOthers(dt);
+    for(const [k,f] of map){
+      if(!(f.w>0))continue;
+      const c=byKey(k);if(!c||c.dead>0)continue;
+      const p=f.c;
+      c.pos.lerp(f.pos,f.w);c.q.slerp(_wq.copy(f.q),f.w);c.vel.lerp(p.vel,f.w);
+      c.n.set(0,1,0).applyQuaternion(c.q);c.fs=fwdSpeed(c);
+    }
+  }
+
   /* ---- Keepalive, Ping, Timeout (Timer, unabhängig vom Render-Loop) ----
      Der Ping alle 1 s ist zugleich das Lebenszeichen für den Host; die pong-Antwort für uns. Jede Nachricht des Hosts setzt lastRecv.
      Stille länger als das Timeout (Lobby 30 s, Spiel 12 s) = Verbindung weg. Läuft per setInterval und zusätzlich in jedem frame(). */
@@ -254,6 +267,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     if(w)applyWorld(w,pr?c:null,prB);
     if(pr)showPredicted(c,dtF);else pred.hide();
     if(prB)showPredictedBall(dtF);
+    if(pr)showPredictedOthers(dtF);
     if(n)sendInput(t);
   }
 
