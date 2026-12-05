@@ -20,7 +20,7 @@ const mem=()=>{const d={};return{d,getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d
 const tabIds=S.SETTINGS_TABS.map(t=>t.id);
 assert.deepEqual(tabIds,['grafik','steuerung','ton','tasten']);
 assert.ok(S.SETTINGS_TABS.every(t=>t.label));
-for(const k of['quality','fps','autoQuality','deadzone','sensitivity','ballCam','camFov','camDistance','camHeight','camStiffness','followWall','vibration','volMaster','volMusic','volSfx'])assert.ok(S.SCHEMA[k],'Eintrag '+k);
+for(const k of['quality','fps','autoQuality','deadzone','sensitivity','ballCam','camFov','camDistance','camHeight','camStiffness','camTransition','followWall','vibration','volMaster','volMusic','volSfx'])assert.ok(S.SCHEMA[k],'Eintrag '+k);
 for(const [k,s] of Object.entries(S.SCHEMA)){
   assert.ok(tabIds.includes(s.tab)&&s.tab!=='tasten','Reiter '+k);assert.ok(typeof s.label==='string'&&s.label.length>0,'Beschriftung '+k);
   assert.ok(['segment','toggle','range'].includes(s.type),'Typ '+k);assert.equal(typeof s.order,'number','order '+k);

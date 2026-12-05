@@ -42,6 +42,7 @@ export const SCHEMA={
   camDistance:{def:D.distance,ok:rng(100,400),apply:v=>{setCam({distance:v});},tab:'steuerung',label:'Kameraabstand',type:'range',min:100,max:400,step:10,unit:'',order:50},
   camHeight:{def:D.height,ok:rng(40,200),apply:v=>{setCam({height:v});},tab:'steuerung',label:'Kamerahöhe',type:'range',min:40,max:200,step:10,unit:'',order:60},
   camStiffness:{def:D.stiffness,ok:rng(0,1),apply:v=>{setCam({stiffness:v});},tab:'steuerung',label:'Kamera-Steifheit',type:'range',min:0,max:1,step:.05,unit:'',order:70,hint:'1 = starr am Auto, 0 = locker.'},
+  camTransition:{def:D.transition,ok:rng(1,2),apply:v=>{setCam({transition:v});},tab:'steuerung',label:'Übergangstempo',type:'range',min:1,max:2,step:.1,unit:'',order:75,hint:'Wie schnell die Kamera beim Ball-Cam-Wechsel und beim Vorbeifahren am Ball um das Auto schwenkt. Höher = schneller.'},
   followWall:{def:false,ok:isBool,apply:v=>setCam({followWall:v}),tab:'steuerung',label:'Kamera folgt der Wand',type:'toggle',order:80}, // Kamera dreht an der Wand mit
   vibration:{def:true,ok:isBool,tab:'steuerung',label:'Controller-Vibration',type:'toggle',order:90},
   /* Nach einem Spiel mit neuem Fortschritt einmal pro Sitzung "Code sichern?" anbieten (spielstand.js, ui.js) */

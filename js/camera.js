@@ -1,5 +1,5 @@
 import {A,B,H,SUPER,UU} from './config/constants.js';
-import {CAM,camTarget,camPosRate,camLookRate,vfovFromHfov,camFlatFwd} from './config/camera.js';
+import {CAM,camTarget,camPosRate,camLookRate,vfovFromHfov,camFlatFwd,camFollow,camTransDur,camTransRate,camBallAngRate,camBallLookRate} from './config/camera.js';
 import {V,rnd} from './util.js';
 import {tv,tv3,tD,fwd} from './scratch.js';
 import {sdf,normalAt} from './sdf.js';
@@ -14,6 +14,8 @@ import {stageFrame,stageOff} from './lobby/stage.js';
 
 /* ---------- Kamera ---------- Werte und Rechnung: config/camera.js (CAM, zur Laufzeit änderbar) */
 const look3={yaw:0,pitch:0},stk={x:0,y:0};
+let transT=0,lastBall=null;                     // Restzeit des Ball-Cam-Wechsels (Bogenschwenk), letzter Ball-Cam-Zustand
+const BALL_NEAR=600*UU;                           // Ball näher als das (waagerecht) am Auto: Schwenk wird gedämpft, kein Zittern über dem Auto
 const camPos=V(0,30,-110),camLook=V(),camFw=V(0,0,1),camPrevFw=V(0,0,1),camUp=V(0,1,0),want=V(),look=V();
 export function camConfine(p){for(let i=0;i<3;i++){const s=sdf(p.x,p.y,p.z);if(s>=1.5)break;normalAt(p,tD);p.addScaledVector(tD,1.5-s);}}
 export function updCam(dt){
@@ -37,11 +39,26 @@ export function updCam(dt){
   readLookStick((getSetting('deadzone')??10)/100,undefined,stk);
   lookStep(look3,stk.x,stk.y,dt,CAM.swivel);
   const looking=Math.hypot(stk.x,stk.y)>LOOK_ACTIVE||Math.abs(look3.yaw)>.02||Math.abs(look3.pitch)>.02;
-  camTarget(p,camFw,camUp,c.dead>0?0:c.vel.length(),G.ballCam&&G.ballActive&&!looking?ball.pos:null,want,look);
+  const ballOn=G.ballCam&&G.ballActive&&!looking;
+  const ballSw=G.ballCam&&G.ballActive;                // Wechsel zählt nur die Taste, nicht das Umsehen
+  if(lastBall!==null&&ballSw!==lastBall&&!G.camSnap)transT=camTransDur();
+  lastBall=ballSw;transT=Math.max(0,transT-dt);
+  camTarget(p,camFw,camUp,c.dead>0?0:c.vel.length(),ballOn?ball.pos:null,want,look);
   if(Math.abs(look3.yaw)>1e-4||Math.abs(look3.pitch)>1e-4){applyLook(want,p,camUp,look3);applyLook(look,p,camUp,look3);want.addScaledVector(camUp,look3.pitch*CAM.distance*UU*.5);}
   camConfine(want);
   if(G.camSnap){camPos.copy(want);camLook.copy(look);G.camSnap=false;}
-  else{camPos.lerp(want,1-Math.exp(-camPosRate()*dt));camLook.lerp(look,1-Math.exp(-camLookRate()*dt));}
+  else{
+    /* Bogen um das Auto statt geradlinig: Winkelrate je nach Zustand (Wechsel > Ball-Cam > normal), Abstand/Höhe mit der Folgeweichheit */
+    let pr=camPosRate(),ar=pr,lr=camLookRate();
+    if(ballOn){
+      ar=camBallAngRate();lr=camBallLookRate();
+      tv.subVectors(ball.pos,p);tv.addScaledVector(camUp,-tv.dot(camUp));
+      ar*=Math.min(1,Math.max(.15,tv.length()/BALL_NEAR));   // Ball fast über dem Auto: kaum Schwenk
+    }
+    if(transT>0){const t=camTransRate();ar=Math.max(ar,t);pr=Math.max(pr,t);lr=Math.max(lr,t);}
+    camFollow(camPos,p,want,camUp,dt,pr,ar);camLook.lerp(look,1-Math.exp(-lr*dt));
+    camConfine(camPos);
+  }
   camera.position.copy(camPos);
   if(G.shakeA>.01){camera.position.x+=rnd(-1,1)*G.shakeA;camera.position.y+=rnd(-1,1)*G.shakeA;}
   G.shakeA*=Math.exp(-5*dt);

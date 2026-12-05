@@ -18,6 +18,8 @@ export const CAM_DEFAULT=Object.freeze({
   stiffness:.45,
   /* Schwenkgeschwindigkeit (RL: 1..10) fürs manuelle Umsehen mit dem rechten Stick. Wirkt in js/camlook.js (lookRate). */
   swivel:4.7,
+  /* Übergangstempo (RL „Transition Speed“, 1,0..2,0): wie schnell die Kamera beim Ball-Cam-Wechsel und beim Vorbeifahren am Ball im Bogen um das Auto schwenkt. */
+  transition:1.2,
   /* Ball-Cam beim Start an (Taste wechselt zur Laufzeit G.ballCam). */
   ballCam:true,
   /* Nicht in RL: Sichtfeld-Erhöhung bei Supersonic (Grad). Standard 0 = aus. */
@@ -68,3 +70,31 @@ export function camFlatFwd(fw,prev,out){
 /* Folge-Raten (1/s) aus der Steifheit */
 export const camPosRate=()=>5+20*CAM.stiffness;
 export const camLookRate=()=>camPosRate()*1.25;
+
+/* Übergangstempo 1..2 (begrenzt). Ball-Cam-Wechsel: Schwenk im Bogen, Dauer 0,35 s bei 1,0 und halb so lang bei 2,0. */
+export const camTempo=()=>{const t=Number(CAM.transition);return Number.isFinite(t)?Math.min(2,Math.max(1,t)):CAM_DEFAULT.transition;};
+export const CAM_TRANS_TIME=.35;
+export const camTransDur=()=>CAM_TRANS_TIME/camTempo();
+/* Rate (1/s) während des Wechsels für Winkel, Abstand, Höhe und Blickpunkt: nach der Dauer ist der Rest unter 0,1 % */
+export const camTransRate=()=>7/camTransDur();
+/* Ball-Cam im Fahren: Winkelrate des Herumschwenkens und Blickpunkt-Rate (Auto-Cam bleibt bei camPosRate/camLookRate) */
+export const camBallAngRate=()=>camPosRate()*2*camTempo();
+export const camBallLookRate=()=>camLookRate()*(1+.5*camTempo());
+/* Kamera im Bogen um das Auto nachziehen. pos = aktuelle Kameraposition (wird verändert), p = Auto, want = Soll, up = Kamera-Oben.
+   Abstand und Höhe zum Auto gleiten mit posRate, die Richtung (waagerecht um up) dreht mit angRate auf dem kürzesten Weg: kein Durchschwenken durchs Auto.
+   Ist die Kamera oder das Ziel (fast) über dem Auto, bleibt es bei der geradlinigen Annäherung. */
+const _r0=V(),_rw=V(),_h0=V(),_hw=V(),_c=V();
+export function camFollow(pos,p,want,up,dt,posRate,angRate){
+  const kp=1-Math.exp(-posRate*dt),ka=1-Math.exp(-angRate*dt);
+  _r0.subVectors(pos,p);_rw.subVectors(want,p);
+  const d0=_r0.dot(up),dw=_rw.dot(up);
+  _h0.copy(_r0).addScaledVector(up,-d0);_hw.copy(_rw).addScaledVector(up,-dw);
+  const l0=_h0.length(),lw=_hw.length();
+  if(l0<1e-4||lw<1e-4){pos.lerp(want,kp);return pos;}
+  _h0.divideScalar(l0);_hw.divideScalar(lw);
+  _c.crossVectors(up,_h0);                                  // up x h0 = Drehrichtung
+  const ang=Math.atan2(_hw.dot(_c),_hw.dot(_h0)),st=ang*ka;
+  const l=l0+(lw-l0)*kp,d=d0+(dw-d0)*kp;
+  pos.copy(p).addScaledVector(_h0,Math.cos(st)*l).addScaledVector(_c,Math.sin(st)*l).addScaledVector(up,d);
+  return pos;
+}
