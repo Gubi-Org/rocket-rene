@@ -193,10 +193,16 @@ export function padValueP(p,c,swallowed){
 export const padValue=(s,c,swallowed)=>padValueP(parseInput(s),c,swallowed);
 /* Gieren in der Luft: Yaw-Eingabe (-1..1, rechts +) ersetzt in der Luft das Lenken und bleibt Gieren: Air Roll (slide) wird dann aus, sonst würde die Physik aus steer Rollen machen.
    Am Boden oder ohne Yaw-Eingabe bleibt alles wie es ist. Rückgabe {steer,slide}. */
-export function applyAirYaw(onSurf,yaw,steer,slide){
-  if(onSurf||!yaw)return{steer,slide};
-  return{steer:yaw,slide:false};
+/* Gieren in der Luft wie Rocket League ("Steer" und "Yaw" sind getrennte Belegungen, RocketSim CarControls steer/yaw getrennt):
+   ist auf einem Gerät eine eigene Gier-Belegung gesetzt (bound), zählt in der Luft NUR sie (auch 0 = nicht drehen), das Boden-Lenken wirkt dort nicht.
+   Ohne eigene Belegung dreht das normale Lenken (wie die RL-Standardbelegung, die Lenken und Gieren auf dieselben Tasten legt).
+   Air Roll macht aus dem Gier-Wert Rollen (RL: Air Roll wandelt die Gier-Eingabe um), darum bleibt slide unverändert. */
+export function applyAirYaw(onSurf,yaw,steer,slide,bound=!!yaw){
+  if(onSurf||!bound)return{steer,slide};
+  return{steer:yaw,slide};
 }
+/* Hat die Aktion auf diesem Gerät ('kb' | 'pad') mindestens eine Belegung? */
+export const hasBind=(lk,dev,act)=>((dev==='kb'?lk.kbList:lk.padList)[act]||[]).length>0;
 /* Größter Wert aller Plätze der Aktion */
 export function padAction(lk,act,c,swallowed){
   const l=lk.padList[act];if(!l)return 0;

@@ -145,7 +145,9 @@ assert.deepEqual(B.captureMouse(0),{kind:'set',input:'m:0'});assert.deepEqual(B.
  const bad=B.withSlot(d,'kb','airYawL',0,'k:KeyW');assert.deepEqual([...B.findDuplicates(bad,'kb').get('k:KeyW')].sort(),['airYawL','gas']);
  /* Eingabe: Luft mit Yaw ersetzt Lenken, bleibt Gieren (Air Roll aus); Boden: keine Wirkung; ohne Yaw bleibt alles */
  assert.deepEqual(B.applyAirYaw(false,1,-1,false),{steer:1,slide:false},'Luft: Yaw ersetzt Lenken');
- assert.deepEqual(B.applyAirYaw(false,-.5,1,true),{steer:-.5,slide:false},'Yaw + Air Roll bleibt Gieren');
+ assert.deepEqual(B.applyAirYaw(false,-.5,1,true),{steer:-.5,slide:true},'Yaw + Air Roll: Air Roll wandelt den Gier-Wert in Rollen (RL)');
+assert.deepEqual(B.applyAirYaw(false,0,1,false,true),{steer:0,slide:false},'eigene Gier-Belegung gesetzt: Lenken wirkt in der Luft nicht');
+assert.deepEqual(B.applyAirYaw(true,0,1,false,true),{steer:1,slide:false},'Boden: Lenken wie immer');
  assert.deepEqual(B.applyAirYaw(false,0,.7,true),{steer:.7,slide:true},'leer: Lenken wirkt, Air Roll wie bisher');
  assert.deepEqual(B.applyAirYaw(true,1,-1,true),{steer:-1,slide:true},'Boden: keine Wirkung');
 }

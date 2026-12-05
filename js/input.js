@@ -12,7 +12,7 @@ import {FP_ACTIONS} from './freeplay.js';
 import {PAD,pickPad,listPads,markPadUsed,forgetPad,readPad,rumble,radialDeadzone,applySensitivity} from './gamepad.js';
 import {menuUpdate,swallowed} from './menunav.js';
 import {getSetting,setSetting} from './settings.js';
-import {getBinds,lookup,actionsForKey,actionsForMouse,kbHeld,padAction,applyAirYaw,MOUSE_BIT,isCapturing} from './binds.js';
+import {getBinds,lookup,actionsForKey,actionsForMouse,kbHeld,padAction,applyAirYaw,hasBind,MOUSE_BIT,isCapturing} from './binds.js';
 
 /* ---------- Eingabe ---------- */
 export const touchEl=$('#touch');
@@ -144,7 +144,10 @@ export function pollInput(){
   const k=keys,me=localCar(),inp=me.input,L=(getBinds(),lookup()),H=a=>kbHeld(L,a,k,mouseMask);
   /* Tastatur + Maus nach Belegung (binds.js). Gas/Bremse nicken in der Luft mit; Nicken hoch/runter kommt dazu. Powerslide und Air Roll teilen sich c.input.slide (Physik kennt nur eins): am Boden (me.onSurf) zählt nur die Powerslide-Belegung, in der Luft nur Air Roll; Touch unverändert. */
   let thr=(H('gas')?1:0)-(H('brake')?1:0),st=(H('right')?1:0)-(H('left')?1:0),pitch=Math.max(-1,Math.min(1,thr+(H('pitchUp')?1:0)-(H('pitchDown')?1:0)));
-  let jump=H('jump')||touch.jump,boost=H('boost')||touch.boost,slide=(me.onSurf?H('slide'):H('airRoll'))||touch.slide,roll=(H('rollR')?1:0)-(H('rollL')?1:0),cam=H('cam')||touch.cam,yaw=(H('airYawR')?1:0)-(H('airYawL')?1:0);
+  let jump=H('jump')||touch.jump,boost=H('boost')||touch.boost,slide=(me.onSurf?H('slide'):H('airRoll'))||touch.slide,roll=(H('rollR')?1:0)-(H('rollL')?1:0),cam=H('cam')||touch.cam;
+  /* Gieren in der Luft je Gerät: eigene Gier-Belegung ersetzt in der Luft das Lenken (applyAirYaw in binds.js) */
+  const kbYawB=hasBind(L,'kb','airYawL')||hasBind(L,'kb','airYawR');
+  if(kbYawB)st=applyAirYaw(me.onSurf,(H('airYawR')?1:0)-(H('airYawL')?1:0),st,slide,true).steer;
   if(touch.active){const r=radialDeadzone(touch.x,touch.y,dzNow(),_r);st=applySensitivity(r.x,sensNow());pitch=-r.y;thr=Math.hypot(touch.x,touch.y)<.2?0:(touch.y>.55?-1:1);}
   /* Controller (Standard-Mapping): defensiv lesen, Menüs zuerst (was ein Menü braucht, zählt nicht im Spiel) */
   const gp=pickPad(),c=gp?readPad(gp,dzNow()):null;curPad=gp;
@@ -156,8 +159,9 @@ export function pollInput(){
   setBoard(showBoard);
   if(c){const A=a=>padAction(L,a,c,swallowed),D=a=>A(a)>.5;
     /* Controller nach Belegung: Lenken/Nicken/Gas analog (Standard: linker Stick, RT/LT), Knöpfe 0/1; von Menüs verbrauchte Knöpfe zählen nicht (swallowed) */
-    const ps=A('right')-A('left');if(ps)st=applySensitivity(ps,sensNow());
-    const py=A('airYawR')-A('airYawL');if(py)yaw=applySensitivity(py,sensNow());
+    const padYawB=hasBind(L,'pad','airYawL')||hasBind(L,'pad','airYawR');
+    let ps=A('right')-A('left');if(padYawB)ps=applyAirYaw(me.onSurf,A('airYawR')-A('airYawL'),ps,slide,true).steer;
+    if(ps)st=applySensitivity(ps,sensNow());
     const pp=A('pitchUp')-A('pitchDown');if(pp)pitch=pp;
     const tt=A('gas')-A('brake');if(Math.abs(tt)>.05)thr=tt;
     jump=jump||D('jump');boost=boost||D('boost');slide=slide||(me.onSurf?D('slide'):D('airRoll'));cam=cam||D('cam');if(D('rollL'))roll=-1;if(D('rollR'))roll=1;
@@ -167,7 +171,6 @@ export function pollInput(){
     const sp=!!c.down[PAD.START]||D('pause');if(sp&&!prevStart)togglePause();prevStart=sp;
     CHAT_ACTS.forEach((a,i)=>{const p=D(a);if(p&&!prevPad[i])sendQuick(i);prevPad[i]=p;});}
   else{prevPad.fill(false);prevStart=false;prevR3=false;}
-  {const ay=applyAirYaw(me.onSurf,yaw,st,slide);st=ay.steer;slide=ay.slide;} /* eigene Gier-Tasten/-Achsen in der Luft (leer = normales Lenken) */
   if(chatMenuT>0&&(performance.now()>chatMenuT||!CHAT_STATES.includes(G.state))){chatMenuT=0;closeChatMenu();}
   if(G.state==='menu'||G.state==='garage'){jumpQueued=false;return;}
   /* Menü offen (Pause, Einstellungen, Dialog): neutrale Eingabe. Online läuft das Spiel weiter, dann geht nur Neutral an den Host bzw. in die Vorhersage.

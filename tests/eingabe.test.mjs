@@ -79,6 +79,6 @@ console.log('eingabe.test: ok');
   P.startFlip(rene);return {tz:rene.flipTz,flipped:rene.hasFlipped,inp:rene.input};};
  const r=flip(1,0,false);assert.equal(r.flipped,true,'Yaw-Taste allein löst Flip aus');assert.ok(r.tz>0,'Seitflip nach rechts');
  const l=flip(-1,0,false);assert.ok(l.tz<0,'Seitflip nach links');
- const m=flip(1,-1,true);assert.equal(m.inp.slide,false,'Yaw + Air Roll: Gieren, nicht Rollen');assert.ok(m.tz>0,'Flip folgt der Yaw-Richtung');
+ const m=flip(1,-1,true);assert.equal(m.inp.slide,true,'Yaw + Air Roll: Air Roll bleibt (RL wandelt in Rollen)');assert.ok(m.tz>0,'Flip folgt der Yaw-Richtung (als Rollen)');
  const n=flip(0,0,false);assert.equal(n.flipped,false,'ohne Eingabe kein Flip');
 }
