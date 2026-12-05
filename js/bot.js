@@ -3,8 +3,9 @@ import {S,tick,decide,updateRoles as roles} from './bot/decide.js';
 import {drive,maneuver} from './bot/maneuvers.js';
 
 /* ---------- Bot-KI (Einstieg) ----------
-   Aufbau: js/bot/predict.js (Ballvorhersage, Ankunftszeit), js/bot/decide.js (Rollen, Schuss, Verteidigung, Boost, Anstoß), js/bot/maneuvers.js (Fahren, Sprung, Flip, Halbflip, Luftschuss, Aufrichten),
-   js/config/bots.js (Stufen Anfänger/Fortgeschritten/Profi und Zahlen). Rechnet nur mit der echten Physik: der Bot setzt ausschließlich c.input wie ein Mensch.
+   Aufbau: js/bot/predict.js (Ballvorhersage, Ankunftszeit), js/bot/shots.js (Schussauswahl nach VirxERLU), js/bot/drive.js (Tempo-Regler, Verfolgungskurve, Wendekreis),
+   js/bot/decide.js (Rollen, Schuss, Verteidigung, Boost, Anstoß), js/bot/maneuvers.js (Fahren, Sprung, Flip, Halbflip, Luftschuss, Aufrichten),
+   js/config/bots.js (Stufen leicht/normal/profi = Leicht/Mittel/Schwer und Zahlen; Schwer ist im Spiel Nexto, „profi“ die geskriptete Ausweichlösung). Rechnet nur mit der echten Physik: der Bot setzt ausschließlich c.input wie ein Mensch.
    main.js ruft pro Bildschirm-Frame einmal updateRoles(cars,dt) (Uhr, Ballvorhersage-Cache, Rollen) und dann bot(c,dt,stufe) für jedes Bot-Auto. */
 export const SK=LEVELS;
 export {DIFF_LABELS};

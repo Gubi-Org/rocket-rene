@@ -119,7 +119,7 @@ for(const k of SKINS)assert.ok(!/Julius/.test(k.desc+(k.req||'')),k.id+' nennt J
 assert.match(SKINS.find(k=>k.id==='goldkippe').req,/Sigma-Bot/);
 for(const id of ['ungarn','buerostuhl']){const k=SKINS.find(x=>x.id===id);assert.deepEqual(k.need,['onlineMatches',10]);assert.equal(k.req,'Spiele 10 Online-Spiele');}
 {const bb=SKINS.find(k=>k.id==='breitbau'),f=(wins,pro)=>skinFrei(bb,{wins,proWins:pro});
-  assert.deepEqual(bb.need,['wins',25]);assert.deepEqual(bb.alt,['proWins',2]);assert.equal(bb.req,'Gewinne 25 Spiele oder 2 auf Profi');
+  assert.deepEqual(bb.need,['wins',25]);assert.deepEqual(bb.alt,['proWins',2]);assert.equal(bb.req,'Gewinne 25 Spiele oder 2 auf Schwer');
   assert.ok(f(24,2),'24 Siege + 2 Profi');assert.ok(f(25,0),'25 Siege');assert.ok(!f(24,1),'24 + 1 gesperrt');assert.ok(!f(0,0));assert.ok(f(0,5));
   assert.ok(skinFrei(SKINS[0],{}),'Standard immer frei');
   const n=needFortschritt(bb,{wins:10,proWins:1});assert.deepEqual(n,{cur:1,max:2,frac:.5},'bester Weg: Profi 1/2');

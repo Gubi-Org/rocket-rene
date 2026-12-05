@@ -9,11 +9,13 @@ import {cars} from '../car.js';
 import {autoFlipPossible} from '../physics.js';
 import {pred} from './predict.js';
 import {S,atkOf,ballIdx,tFlight} from './decide.js';
+import {aimPoint,speedCtl,steerFromErr,maxTurnSpeed,wrap} from './drive.js';
 
 /* ---------- Fahren und Manöver ----------
    drive(): Steuern, Gas, Boost, Powerslide, Rückwärtsfahren, Ausweichen, Festfahr-Erkennung (jeden Frame, Ziel aus decide.js).
    maneuver(): Zustandsautomat für Sprung, Flip in den Ball, Sprungschuss, Halbflip, Tempo-Flip, Luftschuss und Aufrichten. Alle Eingaben laufen nur über c.input (wie bei Menschen). */
 const aV=V(),aN=V();
+const O_={thr:0,boost:false};
 
 /* Gegner voraus in Fahrtrichtung bei Supersonic-Tempo: dann nicht weiter beschleunigen (Bots demolieren nicht absichtlich) */
 function enemyAhead(c){
@@ -63,6 +65,17 @@ export function drive(c,dt,L){
   }
   if(ai.rvs){
     inp.steer=clamp(Math.atan2(-lx,-lz)*2.6,-1,1);inp.throttle=dist>2.5?-1:0;
+  }else if(ai.hit&&(ai.mode==='shot'||ai.mode==='clear')){
+    /* geplanter Schuss: Verfolgungskurve auf den Treffpunkt, Tempo = Rest-Weg / Rest-Zeit (VirxERLU ground_shot) */
+    const Tr=Math.max(ai.hitT-S.clock,0),a=aimPoint(c.pos.x,c.pos.z,ai.px,ai.pz,ai.hx,ai.hz,fs);
+    const psi=Math.atan2(tB.x,tB.z),e=wrap(Math.atan2(a.x-c.pos.x,a.z-c.pos.z)-psi),ae=Math.abs(e);
+    const path=Math.hypot(a.x-c.pos.x,a.z-c.pos.z)+Math.hypot(ai.px-a.x,ai.pz-a.z);
+    let ts=Math.min(BOOSTSPD,Math.max(path/Math.max(Tr,.06)*1.2,22));   // so schnell wie für die Ankunftszeit nötig (Boost nur wenn nötig), nie unter 22 Einheiten/s (kein Dauer-Abbremsen vor dem Ball: bremst der Bot, plant er den Kontakt später und bremst weiter)
+    ts=Math.min(ts,maxTurnSpeed(Math.hypot(a.x-c.pos.x,a.z-c.pos.z),e));
+    inp.steer=steerFromErr(e,c.ang.y);
+    speedCtl(fs,ts,ai.boostOk&&c.boost>0,ae<1,O_);
+    inp.throttle=Math.min(O_.thr,L.thr);inp.boost=O_.boost&&c.n.y>.5;
+    inp.slide=ae>1.05&&spd>14&&dist>10;
   }else{
     // enge Kurve: langsamer fahren und mit Powerslide drehen; Ziel genau hinter dem Auto: Halbflip (Profi) oder weit ausholen
     const aa=Math.abs(ang);
@@ -153,8 +166,8 @@ export function maneuver(c,dt,L){
       const tc=(bd-4.6)/Math.max(closing,4);
       tq2.copy(c.q).invert();tA.copy(tB).applyQuaternion(tq2);const bang=Math.atan2(-tA.x,tA.z);
       const by=ball.pos.y;
-      if(Math.abs(bang)<.32&&tA.z>0&&closing>7){
-        if(by<=T.groundReach+1.2&&tc<.16&&tc>-.05){startMan(c,'flip');pressJump(c,true);ai.flipBang=bang;return;}
+      if(Math.abs(bang)<.32&&tA.z>0&&closing>2.5){
+        if(by<=T.groundReach+1.2&&tc<(ai.mode==='kickoff'?L.koFlip:.16)&&tc>-.05){startMan(c,'flip');pressJump(c,true);ai.flipBang=bang;return;}
         if(by>T.groundReach&&by<=T.jumpReach+1&&tc<.42&&tc>.12){startMan(c,'jumphit');pressJump(c,true);ai.flipBang=bang;return;}
       }
     }

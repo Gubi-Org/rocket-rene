@@ -1,5 +1,4 @@
-import {A,B,R,GW,BOOSTSPD,MAXSPD,GRAV} from '../config/constants.js';
-import {H} from '../config/handling.js';
+import {A,B,GW,BOOSTSPD} from '../config/constants.js';
 import {LEVELS,T} from '../config/bots.js';
 import {clamp} from '../util.js';
 import {fwd} from '../scratch.js';
@@ -8,6 +7,7 @@ import {ball} from '../ball.js';
 import {cars} from '../car.js';
 import {pads} from '../pads.js';
 import {pred,predictBall,buildReach,timeFor,turnCost} from './predict.js';
+import {findShot} from './shots.js';
 import {V} from '../util.js';
 
 /* ---------- Entscheidungen der Bots ----------
@@ -18,8 +18,9 @@ import {V} from '../util.js';
 export const S={clock:0,viaRoles:false,round:0,rolesT:0,threat:[false,false],threatT:9};
 export const atkOf=c=>c.team===0?1:-1;
 const L0={...LEVELS.profi,aimErr:0,timeErr:0,flip:1,boost:1};
-const P1={i:0,t:0,qx:0,qz:0,px:0,pz:0,hx:0,hz:1,path:0,by:0,hitI:0,wall:false};
+const P1={i:0,t:0,px:0,pz:0,hx:0,hz:1,by:0,kind:0,wall:false};
 const P2={...P1},PT={...P1};
+const OPT={noiseA:0,noiseT:0,now:0,iMin:5,iMax:1e9};
 const tv=V();
 
 /* ---- Uhr und Ballvorhersage (einmal je Bildschirm-Frame für alle Bots) ---- */
@@ -40,62 +41,29 @@ export function tick(dt){
 /* Ball zur absoluten Uhrzeit tAbs (Index in der Vorhersage, geklemmt) */
 export function ballIdx(tAbs){const i=Math.round((tAbs-pred.t0)/pred.dt);return i<0?0:i>pred.last?pred.last:i;}
 
-/* ---- Ziel eines Schusses ---- */
-/* Zielpunkt, auf den der Ball soll: gegnerisches Tor (weiter Pfosten) oder, beim Klären, zur nahen Seitenlinie nach vorn */
-function aim(c,bx,bz,clear,out){
-  const atk=atkOf(c);
-  if(!clear){out.x=clamp(-bx*.5,-GW*.6,GW*.6);out.z=atk*(B+6);}
-  else{const sx=bx>1?1:bx<-1?-1:(c.pos.x>bx?-1:1);out.x=sx*A*.85;out.z=clamp(bz+atk*60,-B*.6,B*.6);}
-}
-const AIM={x:0,z:0};
-const CD=4.2; // Abstand Auto-Ursprung zu Ball-Mittelpunkt beim Treffen (Boxvorderkante + Ballradius)
-
-/* Frühester Ballkontakt, den das Auto rechtzeitig erreicht. Liefert Index (>0) und füllt out, sonst -1.
-   useBoost: Ankunftstabelle mit Boost. Das Auto muss hinter dem Ball (aus Sicht des Ziels) ankommen: Anfahrpunkt Q = Ball - Schussrichtung · (CD + Bogen), Treffpunkt P = Ball - Schussrichtung · CD. */
-function plan(c,L,clear,useBoost,out,noiseA,noiseT){
-  const atk=atkOf(c);
-  fwd(c,tv);const hdg=Math.atan2(tv.x,tv.z);
-  const spd=Math.hypot(c.vel.x,c.vel.z);
-  const nmax=Math.min(pred.last,Math.floor(L.horizon/pred.dt));
-  buildReach(spd,c.boost,useBoost&&c.boost>6,nmax);
-  const canJump=L.flip>.2&&c.onSurf;
-  const cs=Math.cos(noiseA),sn=Math.sin(noiseA);
-  for(let i=4;i<=nmax;i+=2){
-    const by=pred.py[i],bx=pred.px[i],bz=pred.pz[i];
-    let wall=false;
-    if(by>T.groundReach){
-      if(by<=T.jumpReach&&canJump){/* Sprungschuss */}
-      else if(L.wall>.3&&by<16&&(Math.abs(bx)>A-8||(Math.abs(bz)>B-8&&Math.abs(bx)>GW+4)))wall=true;
-      else continue;
-    }
-    if(Math.abs(bz)>B-1&&Math.abs(bx)<GW)continue; // Ball im Tor
-    aim(c,bx,bz,clear,AIM);
-    let hx=AIM.x-bx,hz=AIM.z-bz;const hl=Math.hypot(hx,hz)||1;hx/=hl;hz/=hl;
-    const rx=hx*cs-hz*sn;hz=hx*sn+hz*cs;hx=rx;
-    const dx=bx-c.pos.x,dz=bz-c.pos.z,dist=Math.hypot(dx,dz)||.001;
-    let qx,qz,path;
-    if(wall){qx=bx;qz=bz;hx=0;hz=0;path=dist;}
-    else{
-      const cosA=(dx*hx+dz*hz)/dist;
-      const off=CD+clamp(dist*.55*(1-cosA),0,38);
-      qx=bx-hx*off;qz=bz-hz*off;
-      if(cosA<.2){const side=(c.pos.x-bx)*hz-(c.pos.z-bz)*hx>0?1:-1;qx+=-hz*side*9;qz+=hx*side*9;}
-      qx=clamp(qx,-A+4,A-4);qz=clamp(qz,-B+4,B-4);
-      path=Math.hypot(qx-c.pos.x,qz-c.pos.z)+Math.hypot(bx-hx*CD-qx,bz-hz*CD-qz);
-    }
-    const ang=Math.atan2(qx-c.pos.x,qz-c.pos.z)-hdg;
-    const a=Math.abs(Math.atan2(Math.sin(ang),Math.cos(ang)));
-    const tNeed=(timeFor(path)+turnCost(a)+.08+(by>T.groundReach?.25:0)+(wall?.3:0))*(1+noiseT);
-    const ti=i*pred.dt;
-    if(tNeed<=ti){out.i=i;out.t=ti;out.qx=qx;out.qz=qz;out.hx=hx;out.hz=hz;out.path=path;out.by=by;out.px=bx-hx*CD;out.pz=bz-hz*CD;out.wall=wall;out.tNeed=tNeed;return i;}
-  }
-  return -1;
-}
 /* Ankunftszeit eines Autos am frühesten erreichbaren Ballkontakt (Rollenwahl); nicht erreichbar: groß, nach Abstand */
 export function etaBall(c,clear){
-  const i=plan(c,L0,clear,true,PT,0,0);
-  if(i>0)return PT.t;
+  if(c.onSurf){
+    OPT.noiseA=0;OPT.noiseT=0;OPT.now=S.clock;
+    const i=findShot(c,L0,clear?2:0,true,PT,OPT);
+    if(i>0)return PT.t;
+    const j=findShot(c,L0,1,true,PT,OPT);
+    if(j>0)return PT.t+.5;
+  }
   return 6+Math.hypot(ball.pos.x-c.pos.x,ball.pos.z-c.pos.z)/30;
+}
+
+/* Bester Schuss: erst aufs Tor (bzw. klären), liegt der erst deutlich später oder gar nicht an, ein Schuss weit nach vorn (VirxERLU: find_shot, sonst find_any_shot) */
+const PS={...P1};
+function findBest(c,L,clear,useBoost,out){
+  const ai=c.ai;
+  OPT.noiseA=ai.noiseA;OPT.noiseT=ai.noiseR;OPT.now=S.clock;
+  const a=findShot(c,L,clear?2:0,useBoost,out,OPT);out.kind=clear?2:0;
+  if(clear)return a;
+  if(a>0&&out.t<.45)return a;
+  const b=findShot(c,L,1,useBoost,PS,OPT);
+  if(b>0&&(a<=0||PS.t<out.t-.8)){Object.assign(out,PS);out.kind=1;return b;}
+  return a;
 }
 
 /* ---- Rollen ---- */
@@ -161,7 +129,8 @@ export function decide(c,L){decide0(c,L);avoidBall(c);}
 function decide0(c,L){
   const ai=c.ai,atk=atkOf(c),role=ai.role||'attack',own=-atk*B;
   // Zufallswerte für Fehler: alle ~0,6 s neu
-  if(S.clock>=ai.noiseT){ai.noiseT=S.clock+.6;ai.noiseA=(Math.random()*2-1)*L.aimErr;ai.noiseR=(Math.random()*2-1)*L.timeErr;ai.flipOk=Math.random()<L.flip;ai.boostOk=Math.random()<L.boost;ai.hfOk=Math.random()<L.halfflip;ai.aerOk=Math.random()<L.aerial;ai.sfOk=Math.random()<L.speedFlip;ai.padOk=Math.random()<L.pad;}
+  if(S.clock>=ai.noiseT){ai.noiseT=S.clock+.6;ai.noiseA=(Math.random()*2-1)*L.aimErr;ai.noiseR=(Math.random()*2-1)*L.timeErr;ai.flipOk=Math.random()<L.flip;ai.boostRoll=Math.random()<L.boost;ai.hfOk=Math.random()<L.halfflip;ai.aerOk=Math.random()<L.aerial;ai.sfOk=Math.random()<L.speedFlip;ai.padOk=Math.random()<L.pad;}
+  ai.boostOk=ai.boostRoll!==false;
   ai.hit=false;ai.aer=false;ai.mode='return';
   ai.vd=BOOSTSPD;
   const team=teamOf(c);
@@ -177,21 +146,25 @@ function decide0(c,L){
   /* Anstoß: nächstes Auto fährt mit Boost auf den Ball; die anderen holen Boost bzw. bleiben hinten */
   if(G.kickoff&&Math.hypot(ball.pos.x,ball.pos.z)<3&&ball.vel.lengthSq()<1){
     if(role==='attack'){
-      ai.mode='kickoff';ai.hit=true;ai.tgt.set(ball.pos.x,0,ball.pos.z);ai.vd=BOOSTSPD;ai.boostOk=true;ai.hitT=S.clock+1;return;
+      ai.mode='kickoff';ai.hit=true;ai.tgt.set(ball.pos.x,0,ball.pos.z);ai.vd=BOOSTSPD;ai.hitT=S.clock+1;return;
     }
     const pad=choosePad(c,0,own*.4,70,true);
     if(pad){ai.mode='boost';ai.tgt.set(pad.x,0,pad.z);ai.vd=BOOSTSPD;ai.boostOk=ai.padOk;return;}
   }
   if(eff==='attack'){
     const clear=S.threat[c.team]||ball.pos.z*atk<-B*.45;
-    let iA=plan(c,L,clear,true,P1,ai.noiseA,ai.noiseR);
+    let iA=findBest(c,L,clear,true,P1);
     if(iA>0){
       let use=P1,boostNeeded=true;
       // Boost sparen: reicht die Zeit auch ohne Boost (höchstens 0,5 s später)?
-      const iB=plan(c,L,clear,false,P2,ai.noiseA,ai.noiseR);
+      const iB=findBest(c,L,clear,false,P2);
       if(iB>0&&P2.t-P1.t<.5&&!S.threat[c.team]){use=P2;boostNeeded=false;}
-      setShot(c,L,use,clear,boostNeeded);
-      // Aerial: Ball hoch und ein Luftschuss ist möglich
+      /* weiter Weg bis zum Ball und wenig Boost: ein Pad auf dem Weg mitnehmen (kleiner Umweg), der Schuss wird danach neu geplant */
+      if(use.t>1.8&&c.boost<55&&ai.padOk&&!S.threat[c.team]){
+        const pad=choosePad(c,use.px,use.pz,c.boost<25?22:12,false);
+        if(pad){ai.mode='boost';ai.tgt.set(pad.x,0,pad.z);ai.vd=BOOSTSPD;ai.boostOk=false;return;}
+      }
+      setShot(c,L,use,use.kind===2,boostNeeded);
       return;
     }
     // Luftschuss prüfen, wenn kein Bodenschuss geht
@@ -236,15 +209,10 @@ function noShot(c,L,team,loneDef){
 }
 function setShot(c,L,p,clear,boostNeeded){
   const ai=c.ai;
-  ai.mode=p.wall?'wall':clear?'clear':'shot';ai.hit=true;ai.hitT=S.clock+p.t;ai.hitBy=p.by;
-  ai.hx=p.hx;ai.hz=p.hz;
-  const bx=pred.px[p.i],bz=pred.pz[p.i];
-  const dq=Math.hypot(p.qx-c.pos.x,p.qz-c.pos.z);
-  // nah am Anfahrpunkt: durch den Ball hindurch zielen
-  if(p.wall){ai.tgt.set(bx,pred.py[p.i],bz);}
-  else if(dq<7||Math.hypot(bx-c.pos.x,bz-c.pos.z)<9)ai.tgt.set(bx+p.hx*2,0,bz+p.hz*2);
-  else ai.tgt.set(p.qx,0,p.qz);
-  ai.vd=boostNeeded?BOOSTSPD:clamp(p.path/Math.max(p.t-.05,.1)*1.1,14,MAXSPD);
+  ai.mode=p.wall?'wall':clear?'clear':'shot';ai.hit=true;ai.hitT=S.clock+p.t;ai.hitBy=p.by;ai.kind=p.kind;ai.boostNeed=boostNeeded;ai.planOkT=S.clock;
+  ai.hx=p.hx;ai.hz=p.hz;ai.px=p.px;ai.pz=p.pz;
+  ai.tgt.set(p.px,0,p.pz);
+  ai.vd=BOOSTSPD;
   ai.boostOk=boostNeeded&&ai.boostOk;
   ai.aer=false;
 }

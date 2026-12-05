@@ -12,3 +12,13 @@ Diese Fremdbestandteile liegen im Ordner `vendor/`.
 | GoatCounter `count.js` (Besucherzähler-Skript, unverändert) | ohne Versionsnummer, Stand 2026-12-01 (Quelle: https://gc.zgo.at/count.js, SHA-256 `792b7abd26c1fb6ae62906833e09a301251e2641816e69e4f95aba518f3fe3f0`) | ISC | `vendor/goatcounter/count.js` (wird nur auf rocketrene.gubicraft.de geladen) | `vendor/goatcounter/LICENSE` |
 
 Hinweis: Die Zählung selbst geht an GoatCounter (rocketrene.goatcounter.com). Der Online-Modus nutzt zusätzlich den öffentlichen PeerJS-Server sowie STUN-Server von Google, Cloudflare und Twilio. Die optionalen Spielerkonten nutzen den Dienst Supabase (siehe `datenschutz.html`).
+
+## Übertragene Spiellogik (kein Code im Ordner `vendor/`)
+
+| Name | Lizenz | Quelle | Verwendung |
+|---|---|---|---|
+| VirxERLU (Bot für RLBot, Autor VirxEC) | Unlicense (gemeinfrei) | https://github.com/VirxEC/VirxERLU | Spiellogik nach JavaScript übertragen und an unser Spiel angepasst (`js/bot/drive.js`, `js/bot/shots.js`, `js/bot/decide.js`, `js/bot/maneuvers.js`): Schussauswahl über die Ballvorhersage nach Ankunftszeit und Erreichbarkeit (`util/tools.py`, `find_shot`/`find_any_shot`, Schussrichtung zwischen den Pfosten begrenzt), Tempo-Regler und Wendekreis-Kurven (`util/utils.py`, `defaultThrottle`, `curvature`), Anfahrt, Flip und Sprungschuss (`util/routines.py`, `ground_shot`, `jump_shot`, `flip`). Es wurde nur der Quelltext gelesen und die Logik neu geschrieben; Python-Code oder die C-Erweiterung `virxrlcu` wird nicht mitgeliefert oder ausgeführt. |
+| GoslingUtils (ddthj, Grundlage von VirxERLU) | nicht geprüft (es wird nichts daraus übernommen) | https://github.com/ddthj/GoslingUtils | Nur als Dank genannt: VirxERLU baut laut seiner README auf GoslingUtils auf; die Aufteilung in „Routinen“ (Fahren, Schuss, Flip) kam darüber in die VirxERLU-Logik, die hier übertragen wurde. |
+
+Die Spiellogik ist gemeinfrei (Unlicense); die Nennung ist freiwillig und dient der Nachvollziehbarkeit.
+
