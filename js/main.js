@@ -35,7 +35,7 @@ import {joinRoom,localProfile,showNotice,showOfflineLobby,showLobbyNow,leaveOnli
 let last=performance.now();
 function frame(now){
   requestAnimationFrame(frame);
-  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const dt=Math.min(.1,(now-last)/1000);last=now;
   pollInput();
   if(IS_TOUCH){const show=['play','countdown','goal'].includes(G.state);touchEl.classList.toggle('hidden',!show);if(!show&&(touch.jump||touch.boost||touch.slide||touch.cam))releaseTouchButtons();}
   const net=G.net,clientMatch=!!net&&net.role==='client'&&net.inMatch();

@@ -249,6 +249,12 @@ export function leaveDialog(online){
     ?{title:'Raum verlassen?',text:'Du verlässt den Raum und das laufende Spiel. Die anderen spielen weiter, solange der Host da ist.',stay:'Weiterspielen',leave:'Raum verlassen'}
     :{title:'Spiel verlassen?',text:'Das laufende Spiel wird beendet und du kommst zurück ins Menü.',stay:'Weiterspielen',leave:'Zum Menü'};
 }
+/* Offline-Match neu starten: kurze Rückfrage (Pausenmenü "Neustart") */
+export const restartDialog=()=>({title:'Match neu starten?',text:'Das laufende Match wird verworfen und beginnt von vorn.',stay:'Weiterspielen',go:'Neu starten'});
+export function askRestart(showDialog,doRestart){
+  const d=restartDialog();
+  showDialog({title:d.title,text:d.text,buttons:[{label:d.stay},{label:d.go,action:doRestart}]});
+}
 export function askLeave(online,showDialog,doLeave){
   const d=leaveDialog(online);
   showDialog({title:d.title,text:d.text,buttons:[{label:d.stay},{label:d.leave,action:doLeave}]});
