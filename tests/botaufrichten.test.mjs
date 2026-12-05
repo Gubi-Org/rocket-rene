@@ -11,7 +11,7 @@ import * as P from '../js/physics.js';
 import {bot,updateRoles} from '../js/bot.js';
 import {buildRoster} from '../js/teams.js';
 import {V} from '../js/util.js';
-import {seedRand} from './botlib.mjs';
+import {seedRand} from './botlib.mjs';   // setzt H.MODEL='rs4': die Bot-Tests laufen mit dem Vier-Rad-Modell
 initPadData(()=>({position:V()}));
 const up=c=>V(0,1,0).applyQuaternion(c.q);
 const LAGEN=[['Dach',V(0,0,1),Math.PI],['Dach schräg',V(0,0,1),2.95],['Seite rechts',V(0,0,1),Math.PI/2],['Seite links',V(0,0,1),-Math.PI/2],['Nase',V(1,0,0),1.3],['Heck',V(1,0,0),-1.3],['schräg 135°',V(0,0,1),2.35]];

@@ -15,6 +15,8 @@ import {bot,updateRoles} from '../js/bot.js';
 import {on} from '../js/events.js';
 import {V} from '../js/util.js';
 import {buildRoster,canStart} from '../js/teams.js';
+import {H} from '../js/config/handling.js';
+H.MODEL='rs4'; // die Bot-Tests laufen mit dem Vier-Rad-Modell (wie im Browser)
 
 const SEEDS=[1,2],MINUTEN=2,FPS=60;
 initPadData(()=>({position:V()}));

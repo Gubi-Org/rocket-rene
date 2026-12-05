@@ -14,7 +14,7 @@ import {bot,updateRoles} from '../js/bot.js';
 import {on} from '../js/events.js';
 import {V} from '../js/util.js';
 import {buildRoster} from '../js/teams.js';
-import {seedRand} from './botlib.mjs';
+import {seedRand} from './botlib.mjs';   // setzt H.MODEL='rs4': die Bot-Tests laufen mit dem Vier-Rad-Modell
 
 initPadData(()=>({position:V()}));
 let goals=[0,0];on('ballInGoal',t=>{goals[t]++;});
