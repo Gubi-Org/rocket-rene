@@ -23,6 +23,7 @@ import * as THREE from '../../vendor/three/three.module.js';
 import {V} from '../util.js';
 import {NET} from '../config/net.js';
 import {DT} from '../config/constants.js';
+import {RP} from '../replay.js';
 import {GAME_VERSION,PROTOCOL} from '../config/version.js';
 import {H} from '../config/handling.js';
 import {validateFromHost,makeInput,cleanLobby} from './protocol.js';
@@ -143,6 +144,8 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
       case 'count':if(isNum(m.n))emit('count',m.n);break;
       case 'go':emit('go');break;
       case 'overtime':emit('overtime');break;
+      case 'replay':{emit('replayStart',k,m.team===1?1:0);if(!RP.on)send({type:'skip'});break;} // keine Wiederholung (aus, zu wenig Aufnahme): sofort überspringen, damit der Host nicht auf mich wartet
+      case 'replayEnd':emit('replayEnd');break;
       case 'demo':{const v=byKey(m.v),a=byKey(m.k);if(v&&a)emit('demo',v,a);break;}
       case 'hit':{
         if(k&&k===mine()){ // eigenen Ballkontakt hat die Vorhersage schon gemeldet (Treffer innerhalb 0,6 s): nicht doppelt
@@ -249,7 +252,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
     tickWatch();if(closed)return;
     if(!matchOn||!buf){lastFrameT=t;return;}
     const dtF=Math.min(.05,Math.max(0,t-lastFrameT));lastFrameT=t;
-    const G=S.G,c=mine(),play=!!c&&(G.state==='play'||G.state==='goal');
+    const G=S.G,c=mine(),play=!!c&&(G.state==='play'||G.state==='goal')&&!RP.on; // während der Wiederholung steht das Auto des Hosts: keine Vorhersage, keine Eingaben
     const live=NET.prediction&&t-lastSnap<NET.snapStaleAfter;
     let n=0;
     if(play){
@@ -304,7 +307,7 @@ export function createClient({link,profile={},now=()=>performance.now()/1000,sta
 
   const api={
     source,ready,frame,tick:tickWatch,leave,pred,
-    net:{role:'client',frame,inMatch:()=>matchOn,rematch:requestRematch,toLobby,leave,sendChat:i=>send({type:'chat',i}),localChat:null},
+    net:{role:'client',frame,inMatch:()=>matchOn,sendSkip:()=>send({type:'skip'}),rematch:requestRematch,toLobby,leave,sendChat:i=>send({type:'chat',i}),localChat:null},
     get matchOn(){return matchOn;},get pid(){return pid;}
   };
   return api;

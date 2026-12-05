@@ -18,7 +18,8 @@ import {updCam} from './camera.js';
 import {visuals} from './visuals.js';
 import {updHud,bindUI,checkSaveLink} from './ui.js';
 import {parseSaveHash} from './spielstand.js';
-import {resetKick,playOffline,rematch,tickCountdown,tickClock,toMenu,togglePause,openGarage} from './match.js';
+import {RP,advance,stopPlayback,REPLAY_LEN,HOLD} from './replay.js';
+import {resetKick,playOffline,rematch,tickCountdown,tickClock,toMenu,togglePause,openGarage,skipReplay} from './match.js';
 import {wireEvents} from './wiring.js';
 import {loadSettings,onSettingChange} from './settings.js';
 import {DEVICE_SETTINGS} from './progressmerge.js';
@@ -37,27 +38,30 @@ function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.1,(now-last)/1000);last=now;
   pollInput();
-  if(IS_TOUCH){const show=['play','countdown','goal'].includes(G.state);touchEl.classList.toggle('hidden',!show);if(!show&&(touch.jump||touch.boost||touch.slide||touch.cam))releaseTouchButtons();}
+  if(IS_TOUCH){const show=['play','countdown','goal'].includes(G.state)&&!RP.on;touchEl.classList.toggle('hidden',!show);if(!show&&(touch.jump||touch.boost||touch.slide||touch.cam))releaseTouchButtons();}
   const net=G.net,clientMatch=!!net&&net.role==='client'&&net.inMatch();
   if(clientMatch){
     /* Online-Client: keine eigene Physik, Bots, Tore oder Uhr. Der Host liefert den Spielstand (Snapshots, Ereignisse); hier nur anzeigen und Eingaben senden */
     net.frame(dt);
+    /* Wiederholung (aus dem eigenen Puffer, gestartet/beendet vom Host-Ereignis); Sicherung: endet von selbst, falls das Ende-Ereignis nie kommt */
+    if(RP.on){if(G.state!=='goal'||RP.age>REPLAY_LEN+HOLD+10)stopPlayback();else advance(dt);}
     if(G.state==='play'||G.state==='goal'||G.state==='countdown')tickPlay(dt);
-    visuals(dt*(G.state==='goal'?G.timeScale:1));
+    visuals(dt*(G.state==='goal'&&!RP.on?G.timeScale:1));
     updCam(dt);
     if(G.state!=='menu'&&G.state!=='garage')updHud(dt);
   }else if(G.state!=='paused'){
     /* Bots (Menü-Hintergrund: beide Autos, im Spiel: alle Autos mit isBot) bekommen ihre Rollen und setzen c.input; Menschen schreibt pollInput */
-    if(G.state==='menu'||G.state==='play'||G.state==='goal'){const lvl=G.state==='menu'?'normal':G.diff;updateRoles(cars,dt);for(const c of cars)if(c.isBot)bot(c,dt,lvl);}
-    tickCountdown(dt);
-    if(G.state==='play'||G.state==='goal'||G.state==='menu'){
+    const rp=RP.on; /* Wiederholung: Physik, Bots und Countdown stehen, nur Uhr/Ablauf (tickClock) und Darstellung laufen */
+    if(!rp&&(G.state==='menu'||G.state==='play'||G.state==='goal')){const lvl=G.state==='menu'?'normal':G.diff;updateRoles(cars,dt);for(const c of cars)if(c.isBot)bot(c,dt,lvl);}
+    if(!rp)tickCountdown(dt);
+    if(!rp&&(G.state==='play'||G.state==='goal'||G.state==='menu')){
       /* feste 1/120-s-Schritte; eine Sprung-Flanke bleibt stehen, bis ein Schritt sie verbraucht hat (wichtig bei >120 Hz und Zeitlupe).
          Online-Host im Spiel: net.simulate rechnet dieselben Schritte, gibt aber jedem Mitspieler-Auto vor jedem Schritt seine nächste nummerierte Eingabe */
       if(!(net&&net.simulate&&net.simulate(dt*G.timeScale)))simulate(dt*G.timeScale);
     }
     tickClock(dt);
     if(net)net.frame(dt); // Online-Host (und Client in der Lobby): Snapshots, Zeitüberwachung, Ping
-    visuals(dt*(G.state==='goal'?G.timeScale:1));
+    visuals(dt*(G.state==='goal'&&!rp?G.timeScale:1));
     updCam(dt);
     if(G.state!=='menu'&&G.state!=='garage')updHud(dt);
   }
@@ -109,7 +113,7 @@ async function init(){
   loadSettings(); // vor bindUI, damit der Umschalter den gespeicherten Wert zeigt
   wireEvents();
   initInput();
-  bindUI({playOffline,rematch:rematchOnline,toMenu:toMenuOnline,togglePause,openGarage});
+  bindUI({playOffline,rematch:rematchOnline,toMenu:toMenuOnline,togglePause,openGarage,skipReplay});
   bindAccountUI(); // Konto-Dialog verdrahten (lädt Supabase nicht)
   resetKick();
   last=performance.now();

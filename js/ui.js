@@ -12,6 +12,9 @@ import {createNav,askLeave,askRestart} from './lobby/logic.js';
 import {mountSettings,unmountSettings} from './settingsui.js';
 import {storedName} from './lobby/garage.js';
 import {account} from './account/index.js';
+import {RP,HOLD} from './replay.js';
+import {IS_TOUCH} from './platform.js';
+import {getBinds,slotsOf,inputLabel} from './binds.js';
 
 /* ---------- HUD und Bildschirme ---------- */
 export const hud=$('#hud'),feed=$('#feed'),bnEl=$('#banner'),bnBig=$('#bnBig'),bnSmall=$('#bnSmall'),countEl=$('#count'),hintEl=$('#hint');
@@ -87,7 +90,31 @@ export function applyFreeplayUI(on){
 }
 /* "∞ Boost" im Freeplay-HUD an/aus */
 export function setFpBoostUI(on){hud.classList.toggle('fpInf',!!on);}
+/* Banner der Tor-Wiederholung (#rpBar): erscheint/verschwindet mit RP.on, zeigt Schützen, Überspringen-Taste und Fortschritt */
+let rpShown=false,rpWait=false;
+function skipKeyLabel(){
+  if(IS_TOUCH&&!document.body.classList.contains('padmode'))return '';
+  const dev=document.body.classList.contains('padmode')?'pad':'kb';
+  const s=slotsOf(getBinds(),dev,'skipReplay').find(Boolean)||slotsOf(getBinds(),dev==='kb'?'pad':'kb','skipReplay').find(Boolean);
+  return s?inputLabel(s):'';
+}
+export function updReplayBar(){
+  const bar=$('#rpBar');if(!bar)return;
+  const on=!!RP.on;
+  if(on!==rpShown){
+    rpShown=on;rpWait=false;bar.classList.toggle('hidden',!on);hud.classList.toggle('replay',on);
+    if(on){
+      $('#rpWho').textContent=RP.name?RP.name+' trifft':'';bar.dataset.team=RP.team?'1':'0';
+      const k=skipKeyLabel(),kb=$('#rpKey');kb.textContent=k;kb.style.display=k?'':'none';
+      $('#rpTxt').textContent=k?'Überspringen':'Tippen zum Überspringen';
+    }
+  }
+  if(!on)return;
+  if(RP.skipMine!==rpWait){rpWait=RP.skipMine;bar.classList.toggle('wait',rpWait);if(rpWait)$('#rpTxt').textContent=G.net?'Warte auf die anderen …':'Überspringe …';}
+  const tot=RP.t1-RP.t0+HOLD;$('#rpProg').style.transform='scaleX('+(tot>0?Math.min(1,Math.max(0,(RP.t-RP.t0)/tot)):1).toFixed(3)+')';
+}
 export function updHud(dt){
+  updReplayBar();
   const fp=G.freeplay;
   const tl=G.overtime?Math.floor(G.timeLeft):Math.ceil(G.timeLeft);
   if(!fp){$('#tTxt').textContent=(G.overtime?'+':'')+Math.floor(tl/60)+':'+String(tl%60).padStart(2,'0');
@@ -103,7 +130,7 @@ export function updHud(dt){
 
 /* Buttons verdrahten (die Spielablauf-Funktionen kommen aus match.js und werden von main.js übergeben).
    Die Lobby-Bedienung selbst (Segmente, Fahrer, Auto, Start, Online) steckt in lobby/lobby.js. */
-export function bindUI({rematch,toMenu,togglePause}){
+export function bindUI({rematch,toMenu,togglePause,skipReplay}){
   G.cfg=Object.assign(defaultConfig(),{team:0});
   const on=(sel,fn)=>{const e=$(sel);if(e)e.onclick=fn;};
   bindExport();
@@ -111,7 +138,7 @@ export function bindUI({rematch,toMenu,togglePause}){
   /* Pausenmenü: Spiel verlassen erst nach Rückfrage; Einstellungen und Spielstand öffnen dieselben Seiten/Dialoge wie im Hauptmenü */
   on('#toMenu',()=>askLeave(!!G.net,showNotice,toMenu));
   on('#pSet',openPset);on('#pAccount',openAccount);on('#psBack',closePset);on('#pSave',openExport);
-  on('#pauseBtn',togglePause);
+  on('#pauseBtn',togglePause);on('#rpBar',()=>{if(skipReplay)skipReplay();});
   updMenuLabel();applyNames();
   toMenuFn=toMenu;
 }

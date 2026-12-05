@@ -11,6 +11,7 @@ import {readLookStick} from './gamepad.js';
 import {getSetting} from './settings.js';
 import {lookStep,applyLook,LOOK_ACTIVE} from './camlook.js';
 import {stageFrame,stageOff} from './lobby/stage.js';
+import {RP,shot,makeShot} from './replay.js';
 
 /* ---------- Kamera ---------- Werte und Rechnung: config/camera.js (CAM, zur Laufzeit änderbar) */
 const look3={yaw:0,pitch:0},stk={x:0,y:0};
@@ -18,12 +19,30 @@ let transT=0,lastBall=null;                     // Restzeit des Ball-Cam-Wechsel
 const BALL_NEAR=600*UU;                           // Ball näher als das (waagerecht) am Auto: Schwenk wird gedämpft, kein Zittern über dem Auto
 const camPos=V(0,30,-110),camLook=V(),camFw=V(0,0,1),camPrevFw=V(0,0,1),camUp=V(0,1,0),want=V(),look=V();
 export function camConfine(p){for(let i=0;i<3;i++){const s=sdf(p.x,p.y,p.z);if(s>=1.5)break;normalAt(p,tD);p.addScaledVector(tD,1.5-s);}}
+/* Tor-Wiederholung: eigene Kameraführung (replay.js shot): harte Schnitte zwischen den Einstellungen, innerhalb einer Einstellung ruhig nachgeführt */
+const rcShot=makeShot(),rcPos=V(),rcLook=V(),rcWant=V();let rcMode=-1,wasRP=false;
+function replayCam(dt){
+  shot(rcShot);
+  const s=rcShot,cut=s.mode!==rcMode;rcMode=s.mode;
+  rcWant.set(s.px,s.py,s.pz);if(s.mode<2)camConfine(rcWant);
+  if(cut){rcPos.copy(rcWant);rcLook.set(s.lx,s.ly,s.lz);}
+  else{
+    if(s.smooth>0)rcPos.lerp(rcWant,1-Math.exp(-s.smooth*dt));else rcPos.copy(rcWant);
+    rcLook.lerp(tv.set(s.lx,s.ly,s.lz),1-Math.exp(-9*dt));
+  }
+  camera.position.copy(rcPos);camUp.set(0,1,0);camera.up.copy(camUp);camera.lookAt(rcLook);
+  G.shakeA=0;
+  const tf=vfovFromHfov(s.fov,camera.aspect);
+  camera.fov+=(tf-camera.fov)*(cut?1:1-Math.exp(-6*dt));camera.updateProjectionMatrix();
+}
 export function updCam(dt){
   /* Menü = Lobby: Kamera und Figuren steuert die Lobby-Bühne (lobby/stage.js); in jedem anderen Zustand wird ihr Bildausschnitt zurückgesetzt */
   if(G.state!=='menu')stageOff();
   if(G.state==='menu'){G.menuT+=dt;stageFrame(dt);G.camSnap=true;return;}
   /* Garage: Drehbühne um das Auto (Octane-Größe, Ursprung ca. 0,5 Einheiten über dem Boden) */
   if(G.state==='garage'){G.menuT+=dt;camera.up.set(0,1,0);const a=G.menuT*.35;camera.position.set(Math.sin(a)*6.8,2.9,Math.cos(a)*6.8);camera.lookAt(0,.56,0);camera.fov=50;camera.updateProjectionMatrix();G.camSnap=true;return;}
+  if(RP.on){replayCam(dt);wasRP=true;return;}
+  if(wasRP){wasRP=false;rcMode=-1;G.camSnap=true;}
   const c=localCar(),p=c.dead>0?c.deathPos:c.pos;
   const wantUp=tv3.set(0,1,0);
   const follow=CAM.followWall; // an: Kamera-Oben folgt der Fläche; aus: Kamera-Oben bleibt Welt-oben, Blickrichtung waagerecht

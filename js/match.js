@@ -18,10 +18,12 @@ import {playEmote} from './emotes.js';
 import {canStart,botBaseName,BOT_DRIVER} from './teams.js';
 import {refreshTags,freeTag} from './visuals.js';
 import {freeplayRoster,freeplayBegin,freeplayReset,freeplayScored,freeplayTick,freeplayAction,FP_ACTIONS} from './freeplay.js';
-import {resetKick,startKick,scored,afterGoal,startOT,tickCountdown,tickClock,flowHooks} from './goalflow.js';
+import {resetKick,startKick,scored,afterGoal,startOT,tickCountdown,tickClock,flowHooks,voteSkip} from './goalflow.js';
 export {resetKick,startKick,scored,afterGoal,startOT,tickCountdown,tickClock};
+import {RP,stopPlayback,rec} from './replay.js';
+import {getSetting} from './settings.js';
 import {togglePauseState} from './lobby/logic.js';
-import {hud,chat,hideScreens,closePset,exportOpen,showSkin,applyNames,updMenuLabel,offlineRoster,updStartHint,boardHTML,setBoard,toast,applyFreeplayUI,setFpBoostUI,maybeShowSaveHint} from './ui.js';
+import {hud,chat,hideScreens,closePset,exportOpen,gameMenuOpen,showSkin,applyNames,updMenuLabel,offlineRoster,updStartHint,boardHTML,setBoard,toast,applyFreeplayUI,setFpBoostUI,maybeShowSaveHint} from './ui.js';
 
 /* ---------- Spielablauf ----------
    Die Abläufe hier (Start, Anstoß, Tor, Zeit, Ende) ändern nur Spielzustand (G, Autos) und melden Ereignisse über events.js:
@@ -75,7 +77,7 @@ export function toMenuCars(){
 /* Spiel starten: slots = Aufstellung (teams.js buildRoster), localPid = Spieler-id des Menschen an diesem Rechner */
 export function startMatch(slots=G.slots,localPid=G.localPid,free=false){
   initAudio();
-  G.timeScale=1;G.goalT=0;G.freeplay=!!free;G.fpInfBoost=false;applyFreeplayUI(G.freeplay);setFpBoostUI(false);G.fpGoals=0;
+  stopPlayback();rec.clear();G.timeScale=1;G.goalT=0;G.freeplay=!!free;G.fpInfBoost=false;applyFreeplayUI(G.freeplay);setFpBoostUI(false);G.fpGoals=0;
   G.slots=slots;G.localPid=localPid;
   freeMatchCars();
   if(julius.model)julius.model.root.visible=false;
@@ -114,6 +116,7 @@ export function freeplayDo(i){
 }
 export const rematch=()=>G.freeplay?resetFreeplay():G.slots?startMatch(G.slots,G.localPid):playOffline();
 export function endMatch(){
+  stopPlayback();
   G.state='end';closePset();$('#pause').classList.add('hidden');{const ag=$('#again');if(ag)ag.textContent=G.net&&G.net.role==='client'?'Nochmal wünschen':'Nochmal';}
   const w=G.score[0]>G.score[1]?0:1,me=localCar(),mine=cars.includes(me)&&me.pid===getLocalPid();
   /* Fortschritt nur für den lokalen Spieler; "Gewinne auf Profi" zählt bei Sieg mit mindestens einem Bot im Gegnerteam */
@@ -132,7 +135,15 @@ export function endMatch(){
   setTimeout(()=>{if(G.state==='end'){$('#end').classList.remove('hidden');if(fresh.length&&mine)sfx.unlock();maybeShowSaveHint();}},1200);
 }
 flowHooks.endMatch=endMatch;
-export function toMenu(){G.freeplay=false;G.fpInfBoost=false;applyFreeplayUI(false);setFpBoostUI(false);G.state='menu';hideScreens();hud.classList.add('hidden');setBoard(false);$('#menu').classList.remove('hidden');toMenuCars();updMenuLabel();resetKick();G.timeScale=1;}
+flowHooks.enabled=()=>getSetting('goalReplay')!==false;   /* Einstellung "Tor-Wiederholung"; online entscheidet der Host, ob es eine gibt */
+/* Wiederholung überspringen (Taste, Controller, Tippen aufs Banner). Offline sofort; online meldet der Client es dem Host, der Host zählt (alle Menschen müssen wollen) */
+export function skipReplay(){
+  if(!RP.on||RP.skipMine||gameMenuOpen())return false;
+  RP.skipMine=true;
+  if(G.net&&G.net.role==='client'){if(G.net.sendSkip)G.net.sendSkip();return true;}
+  return voteSkip(getLocalPid());
+}
+export function toMenu(){stopPlayback();rec.clear();G.freeplay=false;G.fpInfBoost=false;applyFreeplayUI(false);setFpBoostUI(false);G.state='menu';hideScreens();hud.classList.add('hidden');setBoard(false);$('#menu').classList.remove('hidden');toMenuCars();updMenuLabel();resetKick();G.timeScale=1;}
 /* Pausenmenü (Esc, P, Start, Touch-Knopf). Offline hält das Spiel an; online läuft es weiter und nur das Menü erscheint (Logik: lobby/logic.js).
    Online sorgt input.js dafür, dass das eigene Auto solange neutrale Eingaben schickt. Schließen beendet auch die Einstellungen darüber. */
 export function togglePause(){

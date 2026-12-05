@@ -7,7 +7,8 @@ import {chat,hintEl,exportOpen,closeExport,toast,setBoard,psetOpen,closePset,gam
 import {gateInput} from './lobby/logic.js';
 import {driverById} from './config/drivers.js';
 import {playEmote} from './emotes.js';
-import {toMenu,togglePause,resetFreeplay,freeplayDo} from './match.js';
+import {toMenu,togglePause,resetFreeplay,freeplayDo,skipReplay} from './match.js';
+import {RP} from './replay.js';
 import {FP_ACTIONS} from './freeplay.js';
 import {PAD,pickPad,listPads,markPadUsed,forgetPad,readPad,rumble,radialDeadzone,applySensitivity} from './gamepad.js';
 import {menuUpdate,swallowed} from './menunav.js';
@@ -16,7 +17,7 @@ import {getBinds,lookup,actionsForKey,actionsForMouse,kbHeld,padAction,applyAirY
 
 /* ---------- Eingabe ---------- */
 export const touchEl=$('#touch');
-const keys={};let mouseIgn=0,mouseMask=0,jumpQueued=false,prevJump=false,prevCam=false,prevStart=false,prevR3=false;const CHAT_ACTS=['chat1','chat2','chat3','chat4'];const prevPad=[false,false,false,false];
+const keys={};let mouseIgn=0,mouseMask=0,jumpQueued=false,prevJump=false,prevCam=false,prevStart=false,prevR3=false,prevSkip=false;const CHAT_ACTS=['chat1','chat2','chat3','chat4'];const prevPad=[false,false,false,false];
 export const touch={active:false,x:0,y:0,jump:false,boost:false,slide:false,cam:false};
 /* Stick-Einstellungen (Prozent -> Faktor); wird nur gelesen, keine Glättung: Werte gehen direkt vom Ereignis ins nächste pollInput */
 const dzNow=()=>(getSetting('deadzone')??10)/100,sensNow=()=>(getSetting('sensitivity')??100)/100,_r={x:0,y:0};
@@ -57,6 +58,7 @@ function fireEdge(acts){
   for(const a of acts){
     if(a==='jump')jumpQueued=true; // Flanke merken, auch wenn die Taste vor dem nächsten Frame wieder losgelassen wird
     else if(a==='pause'){if(!psetOpen()&&!exportOpen())togglePause();} // wie Esc: Pausenmenü auf/zu (bei offenem Dialog nichts)
+    else if(a==='skipReplay')skipReplay(); // Wiederholung überspringen (tut nichts außerhalb einer Wiederholung)
     else if(a==='reset'){if(G.freeplay&&!gameMenuOpen())resetFreeplay();} // Freeplay: Ball und Auto zurücksetzen
     else{const qi=CHAT_ACTS.indexOf(a);if(qi>=0)sendQuick(qi);}
   }
@@ -166,16 +168,17 @@ export function pollInput(){
     const tt=A('gas')-A('brake');if(Math.abs(tt)>.05)thr=tt;
     jump=jump||D('jump');boost=boost||D('boost');slide=slide||(me.onSurf?D('slide'):D('airRoll'));cam=cam||D('cam');if(D('rollL'))roll=-1;if(D('rollR'))roll=1;
     /* Freeplay-Reset (Standard R3); Chat/Übungen: Standard Steuerkreuz hoch/rechts/runter/links (nur bei neuem Druck) */
+    const sk=D('skipReplay');if(sk&&!prevSkip)skipReplay();prevSkip=sk;
     const r3=D('reset');if(r3&&!prevR3&&G.freeplay)resetFreeplay();prevR3=r3;
     /* Start ist fest (Pause/Menü, nicht umbelegbar); eine zweite Pause-Taste ist frei belegbar */
     const sp=!!c.down[PAD.START]||D('pause');if(sp&&!prevStart)togglePause();prevStart=sp;
     CHAT_ACTS.forEach((a,i)=>{const p=D(a);if(p&&!prevPad[i])sendQuick(i);prevPad[i]=p;});}
-  else{prevPad.fill(false);prevStart=false;prevR3=false;}
+  else{prevPad.fill(false);prevStart=false;prevR3=false;prevSkip=false;}
   if(chatMenuT>0&&(performance.now()>chatMenuT||!CHAT_STATES.includes(G.state))){chatMenuT=0;closeChatMenu();}
   if(G.state==='menu'||G.state==='garage'){jumpQueued=false;return;}
   /* Menü offen (Pause, Einstellungen, Dialog): neutrale Eingabe. Online läuft das Spiel weiter, dann geht nur Neutral an den Host bzw. in die Vorhersage.
      Gehaltene Tasten gelten erst nach dem Schließen wieder, ohne dass sie als frischer Druck zählen (prevJump/prevCam folgen der echten Eingabe). */
-  const blocked=gameMenuOpen();
+  const blocked=gameMenuOpen()||RP.on; // Wiederholung: Auto steht, Eingaben neutral (Überspringen läuft über fireEdge/Pad oben)
   const pend=!!inp.jumpPressed; // Flanke, die noch kein Physik-Schritt verbraucht hat (Frame ohne Schritt bei > 120 Hz, Zeitlupe): nicht überschreiben, sonst geht der Druck verloren
   Object.assign(inp,gateInput({throttle:thr,steer:st,pitch,boost,slide,roll,jumpHeld:jump,jumpPressed:false},blocked));
   if(blocked){jumpQueued=false;prevJump=jump;prevCam=cam;return;}

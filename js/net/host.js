@@ -10,7 +10,7 @@ import {G as GG} from '../state.js';
 import {cars as CARS} from '../car.js';
 import {ball as BALL} from '../ball.js';
 import {pads as PADS} from '../pads.js';
-import {on} from '../events.js';
+import {on,emit} from '../events.js';
 import {driverById} from '../config/drivers.js';
 import {playEmote} from '../emotes.js';
 import {NET} from '../config/net.js';
@@ -29,7 +29,7 @@ const MAX_PENDING_JUMP=5;
 
 /* Spielereignisse der Physik/des Ablaufs: genau ein Host ist "aktiv" und leitet sie weiter */
 let active=null;
-for(const ev of ['goal','count','go','overtime','demo','hit','pad','jump','matchEnd'])on(ev,(...a)=>{if(active)active.onGameEvent(ev,a);});
+for(const ev of ['goal','count','go','overtime','demo','hit','pad','jump','matchEnd','replayStart','replayEnd'])on(ev,(...a)=>{if(active)active.onGameEvent(ev,a);});
 
 const r1=v=>Math.round(v*10)/10;
 
@@ -136,6 +136,7 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
       case 'team':processEvents(room.setTeam(pid,m.team).events);break;
       case 'ready':processEvents(room.setReady(pid,m.ready).events);break;
       case 'chat':doChat(pid,m.i);break;
+      case 'skip':if(matchActive&&carOfPid(pid))emit('replaySkip',pid);break; // Tor-Wiederholung: goalflow.js zählt die Stimmen der Menschen
       case 'rematch':{const p=room.getPlayer(pid);if(p&&ui.toast)ui.toast(p.name+' möchte nochmal spielen');break;}
     }
   }
@@ -214,6 +215,8 @@ export function createHost({profile={},code=null,link=null,now=()=>performance.n
       case 'count':broadcast({type:'event',e:'count',n:a[0]});break;
       case 'go':broadcast({type:'event',e:'go'});break;
       case 'overtime':broadcast({type:'event',e:'overtime'});break;
+      case 'replayStart':broadcast({type:'event',e:'replay',team:a[1]?1:0,k:a[0]?carKey(a[0]):null});break;
+      case 'replayEnd':broadcast({type:'event',e:'replayEnd'});break;
       case 'demo':broadcast({type:'event',e:'demo',v:carKey(a[0]),k:carKey(a[1])});break;
       case 'hit':broadcast({type:'event',e:'hit',k:carKey(a[0]),rs:r1(a[2]),p:[r1(a[1].x),r1(a[1].y),r1(a[1].z)]});break;
       case 'pad':{const i=S.pads.indexOf(a[1]);if(i>=0)broadcast({type:'event',e:'pad',k:carKey(a[0]),i});break;}

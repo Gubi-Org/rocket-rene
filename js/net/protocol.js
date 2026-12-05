@@ -32,7 +32,7 @@ export function inviteLink(baseUrl,code){return String(baseUrl).split('#')[0]+'#
 
 /* ---- Nachrichtentypen ---- */
 /* Client -> Host */
-export const C2H={HELLO:'hello',INPUT:'input',PROFILE:'profile',TEAM:'team',READY:'ready',CHAT:'chat',PING:'ping',REMATCH:'rematch'};
+export const C2H={HELLO:'hello',INPUT:'input',PROFILE:'profile',TEAM:'team',READY:'ready',CHAT:'chat',PING:'ping',REMATCH:'rematch',SKIP:'skip'};
 /* Host -> Client */
 export const H2C={WELCOME:'welcome',REJECT:'reject',LOBBY:'lobby',START:'start',SNAP:'snap',EVENT:'event',PONG:'pong',END:'end',BYE:'bye',HOSTSTATE:'hoststate'};
 export const REJECT_REASONS=['version','full','closed','invalid'];
@@ -63,7 +63,8 @@ const SPEC={
     ready:  {max:128, req:{ready:bool}},
     chat:   {max:128, req:{i:int(0,3)}},
     ping:   {max:128, req:{t:num(0,1e12)}},
-    rematch:{max:128, req:{}}
+    rematch:{max:128, req:{}},
+    skip:   {max:128, req:{}}     /* will die Tor-Wiederholung überspringen (der Host zählt, alle Menschen müssen wollen) */
   },
   host:{
     welcome:{max:8192, req:{pid:id,room:obj}},

@@ -12,10 +12,10 @@ const kbOf=a=>B.slotsOf(def,'kb',a).filter(Boolean),padOf=a=>B.slotsOf(def,'pad'
 /* ---- Standard = bisherige Werte (input.js / gamepad.js vor der Umstellung) ---- */
 const OLD_KB={gas:['k:KeyW','k:ArrowUp'],brake:['k:KeyS','k:ArrowDown'],left:['k:KeyA','k:ArrowLeft'],right:['k:KeyD','k:ArrowRight'],boost:['m:0','k:KeyK'],
   slide:['k:ShiftLeft','k:ShiftRight'],jump:['m:2','k:KeyJ'],airRoll:['k:ShiftLeft','k:ShiftRight'],rollL:['k:KeyQ'],rollR:['k:KeyE'],cam:['k:Space'],board:['k:Tab'],
-  chat1:['k:Digit1'],chat2:['k:Digit2'],chat3:['k:Digit3'],chat4:['k:Digit4'],reset:['k:KeyR'],pause:['k:KeyP'],pitchUp:[],pitchDown:[],airYawL:[],airYawR:[]};
+  skipReplay:['k:Enter'],chat1:['k:Digit1'],chat2:['k:Digit2'],chat3:['k:Digit3'],chat4:['k:Digit4'],reset:['k:KeyR'],pause:['k:KeyP'],pitchUp:[],pitchDown:[],airYawL:[],airYawR:[]};
 const OLD_PAD={jump:[`b:${PAD.A}`],boost:[`b:${PAD.B}`],slide:[`b:${PAD.X}`],airRoll:[`b:${PAD.X}`],cam:[`b:${PAD.Y}`],rollL:[`b:${PAD.LB}`],rollR:[`b:${PAD.RB}`],
   gas:[`b:${PAD.RT}`],brake:[`b:${PAD.LT}`],left:['a:0-'],right:['a:0+'],pitchUp:['a:1-'],pitchDown:['a:1+'],board:[`b:${PAD.BACK}`],reset:[`b:${PAD.R3}`],
-  chat1:[`b:${PAD.UP}`],chat2:[`b:${PAD.RIGHT}`],chat3:[`b:${PAD.DOWN}`],chat4:[`b:${PAD.LEFT}`],pause:[],airYawL:[],airYawR:[]};
+  chat1:[`b:${PAD.UP}`],chat2:[`b:${PAD.RIGHT}`],chat3:[`b:${PAD.DOWN}`],chat4:[`b:${PAD.LEFT}`],skipReplay:[`b:${PAD.A}`],pause:[],airYawL:[],airYawR:[]};
 for(const a of B.ACTION_IDS){assert.deepEqual(kbOf(a),OLD_KB[a],'kb '+a);assert.deepEqual(padOf(a),OLD_PAD[a],'pad '+a);}
 assert.equal(Object.keys(OLD_KB).length,B.ACTION_IDS.length);
 assert.equal(PAD.R3,11);assert.equal(PAD.START,9);

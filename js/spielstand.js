@@ -39,7 +39,8 @@ export const SETTING_SPEC=[
   {k:'volMusic',min:0,max:100,step:5},
   {k:'volSfx',min:0,max:100,step:5},
   {k:'exportHint',bool:true},
-  {k:'camTransition',min:1,max:2,step:.1}   // seit 0.9.6 (Kamera-Übergangstempo), hinten angehängt
+  {k:'camTransition',min:1,max:2,step:.1},  // seit 0.9.6 (Kamera-Übergangstempo), hinten angehängt
+  {k:'goalReplay',bool:true}                // Tor-Wiederholung, hinten angehängt
 ];
 const specOk=s=>s.bool?(v=>typeof v==='boolean'):(v=>typeof v==='number'&&Number.isFinite(v)&&v>=s.min-1e-9&&v<=s.max+1e-9);
 /* Prüfungen nur anhand der Bereiche des Formats (Standard, wenn keine Prüfungen des Spiels übergeben werden) */

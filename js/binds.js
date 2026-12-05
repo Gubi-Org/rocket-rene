@@ -34,6 +34,7 @@ export const ACTIONS=[
   {id:'airYawR',label:'In der Luft nach rechts drehen',group:'Luft',sub:'Wie links. Bleibt Gieren, auch mit gehaltenem Air Roll.'},
   {id:'cam',label:'Ball-Cam',group:'Ansicht',sub:'An / aus'},
   {id:'board',label:'Scoreboard',group:'Ansicht',sub:'Halten'},
+  {id:'skipReplay',label:'Wiederholung überspringen',group:'Ansicht',sub:'Online endet die Wiederholung, sobald alle Spieler überspringen.'},
   {id:'chat1',label:'Quick Chat 1',group:'Chat und Freeplay',sub:'Freeplay: Ball zurücksetzen'},
   {id:'chat2',label:'Quick Chat 2',group:'Chat und Freeplay',sub:'Freeplay: Ball zu mir'},
   {id:'chat3',label:'Quick Chat 3',group:'Chat und Freeplay',sub:'Freeplay: Ball aufs Dach'},
@@ -54,19 +55,19 @@ export const DEFAULTS={
     gas:kb('k:KeyW','k:ArrowUp'),brake:kb('k:KeyS','k:ArrowDown'),left:kb('k:KeyA','k:ArrowLeft'),right:kb('k:KeyD','k:ArrowRight'),
     boost:kb('m:0','k:KeyK'),slide:kb('k:ShiftLeft','k:ShiftRight'),
     jump:kb('m:2','k:KeyJ'),pitchUp:kb(),pitchDown:kb(),airRoll:kb('k:ShiftLeft','k:ShiftRight'),rollL:kb('k:KeyQ'),rollR:kb('k:KeyE'),airYawL:kb(),airYawR:kb(),
-    cam:kb('k:Space'),board:kb('k:Tab'),
+    cam:kb('k:Space'),board:kb('k:Tab'),skipReplay:kb('k:Enter'),
     chat1:kb('k:Digit1'),chat2:kb('k:Digit2'),chat3:kb('k:Digit3'),chat4:kb('k:Digit4'),reset:kb('k:KeyR'),pause:kb('k:KeyP'),
   },
   pad:{
     gas:kb('b:7'),brake:kb('b:6'),left:kb('a:0-'),right:kb('a:0+'),
     boost:kb('b:1'),slide:kb('b:2'),
     jump:kb('b:0'),pitchUp:kb('a:1-'),pitchDown:kb('a:1+'),airRoll:kb('b:2'),rollL:kb('b:4'),rollR:kb('b:5'),airYawL:kb(),airYawR:kb(),
-    cam:kb('b:3'),board:kb('b:8'),
+    cam:kb('b:3'),board:kb('b:8'),skipReplay:kb('b:0'),
     chat1:kb('b:12'),chat2:kb('b:15'),chat3:kb('b:13'),chat4:kb('b:14'),reset:kb('b:11'),pause:kb(),
   },
 };
 /* Diese Paare dürfen sich einen Platz teilen, ohne als doppelt zu gelten (Standard: Powerslide und Air Roll auf einer Taste) */
-export const SHARE_OK=[['slide','airRoll'],['left','airYawL'],['right','airYawR'],['left','airYawR'],['right','airYawL']];
+export const SHARE_OK=[['jump','skipReplay'],['slide','airRoll'],['left','airYawL'],['right','airYawR'],['left','airYawR'],['right','airYawL']];
 const shareOk=(a,b)=>SHARE_OK.some(p=>(p[0]===a&&p[1]===b)||(p[0]===b&&p[1]===a));
 
 /* ---------- Eingaben prüfen ---------- */

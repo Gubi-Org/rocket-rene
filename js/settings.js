@@ -45,6 +45,8 @@ export const SCHEMA={
   camTransition:{def:D.transition,ok:rng(1,2),apply:v=>{setCam({transition:v});},tab:'steuerung',label:'Übergangstempo',type:'range',min:1,max:2,step:.1,unit:'',order:75,hint:'Wie schnell die Kamera beim Ball-Cam-Wechsel und beim Vorbeifahren am Ball um das Auto schwenkt. Höher = schneller.'},
   followWall:{def:false,ok:isBool,apply:v=>setCam({followWall:v}),tab:'steuerung',label:'Kamera folgt der Wand',type:'toggle',order:80}, // Kamera dreht an der Wand mit
   vibration:{def:true,ok:isBool,tab:'steuerung',label:'Controller-Vibration',type:'toggle',order:90},
+  /* Nach einem Tor: Wiederholung der letzten Sekunden mit eigener Kamera (Überspringen: Belegung "Wiederholung überspringen"). Freeplay hat nie eine. Online entscheidet der Host, ob es eine gibt; wer sie abschaltet, überspringt automatisch. */
+  goalReplay:{def:true,ok:isBool,tab:'steuerung',label:'Tor-Wiederholung',type:'toggle',order:96,hint:'Nach einem Tor die letzten Sekunden noch einmal zeigen. Mit Überspringen-Taste (Standard Enter bzw. A) abkürzen. Im Freeplay gibt es keine.'},
   /* Nach einem Spiel mit neuem Fortschritt einmal pro Sitzung "Code sichern?" anbieten (spielstand.js, ui.js) */
   exportHint:{def:true,ok:isBool,tab:'steuerung',label:'Hinweis „Code sichern“ nach dem Spiel',type:'toggle',order:95,hint:'Nach einem Spiel mit neuem Fortschritt kommt höchstens einmal pro Sitzung ein Hinweis, den Spielstand-Code zu sichern.'},
 
