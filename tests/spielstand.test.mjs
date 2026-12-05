@@ -18,7 +18,7 @@ const SET={deadzone:15,sensitivity:120,ballCam:false,camFov:95,camDistance:260,c
 /* Format pinnen: Reihenfolge von Fahrern, Autos und Einstellungen ist Teil des Codes (nur hinten anhängen) */
 assert.deepEqual(DRIVERS.slice(0,6).map(d=>d.id),['rene','julius','tristan','ben','raul','sigma']);
 assert.deepEqual(SKINS.slice(0,4).map(s=>s.id),['standard','rucksack','kippe','bobby']);
-assert.deepEqual(SS.SETTING_SPEC.map(s=>s.k),['deadzone','sensitivity','ballCam','camFov','camDistance','camHeight','camStiffness','followWall','autoUpright','vibration','volMaster','volMusic','volSfx','exportHint']);
+assert.deepEqual(SS.SETTING_SPEC.map(s=>s.k),['deadzone','sensitivity','ballCam','camFov','camDistance','camHeight','camStiffness','followWall','autoUpright','vibration','volMaster','volMusic','volSfx','exportHint','camTransition']);
 /* Prüfsumme: bekannter Wert CRC-16/CCITT-FALSE("123456789") = 0x29B1 */
 assert.equal(SS.crc16([...'123456789'].map(c=>c.charCodeAt(0))),0x29B1);
 
