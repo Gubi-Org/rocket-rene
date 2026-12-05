@@ -155,8 +155,9 @@ function axleGrip(hb,hasGas,ny,vlat,vlong,out){
   out.lat=lat;out.lng=lng;
 }
 const GF={lat:0,lng:1},GR={lat:0,lng:1};
-export function updateCar(c,dt){
-  if(H.MODEL==='rs4'){updateVehicle(c,dt);return;}
+/* ball = Ball-Objekt, gegen das im Modell rs4 die Radstrahlen prüfen (Flip-Reset, auf dem Ball fahren); null = Ball ignorieren (Anstoß-Pause, Menü). Das alte Modell ignoriert den Ball. */
+export function updateCar(c,dt,ball=ballMain){
+  if(H.MODEL==='rs4'){updateVehicle(c,dt,ball);return;}
   if(c.contact===undefined){c.contact=0;c.autoFlipT=0;c.autoFlipS=1;c.didJump=0;}
   if(c.wheels===undefined)c.wheels=0;
   if(c.xCd===undefined)c.xCd=0; // Sperre des Extra-Impulses (carBall), steht in CAR_SIM_FIELDS
@@ -595,7 +596,7 @@ const PAD_H=PAD_CYL_HEIGHT*UU;
 export function step(dt){
   for(const c of cars){
     if(c.dead>0){c.dead-=dt;c.input.jumpPressed=false;if(c.dead<=0)respawn(c);continue;}
-    updateCar(c,dt);c.hitCd-=dt;c.input.jumpPressed=false;
+    updateCar(c,dt,G.ballActive?ballMain:null);c.hitCd-=dt;c.input.jumpPressed=false;
     for(const p of pads){if(p.t>0||c.boost>=100)continue;if(Math.abs(c.pos.y-p.y)<PAD_H&&Math.hypot(c.pos.x-p.x,c.pos.z-p.z)<p.r){c.boost=Math.min(100,c.boost+p.amount);p.t=p.cooldown;emit('pad',c,p);}} // Zylinder um das Pad wie RocketSim (Radius/Höhe in rl.js)
   }
   for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++)carCar(cars[i],cars[j]);

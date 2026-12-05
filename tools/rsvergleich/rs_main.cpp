@@ -56,7 +56,8 @@ int main(int argc, char** argv) {
 
 	std::string geom = "floor";
 	float rampR = 256, wallX = 4096, boost = 100;
-	int rampSeg = 64, nTicks = 0, hasJumped = 0;
+	int rampSeg = 64, nTicks = 0, hasJumped = 0, hasFlipped = 0, hasBall = 0;
+	float ballP[3] = {};
 	float s[15] = {};
 	std::vector<Tick> ticks;
 	std::string line;
@@ -68,6 +69,8 @@ int main(int argc, char** argv) {
 		else if (key == "ramp") ls >> rampR >> rampSeg;
 		else if (key == "wallx") ls >> wallX;
 		else if (key == "boost") ls >> boost;
+		else if (key == "ball") { ls >> ballP[0] >> ballP[1] >> ballP[2]; hasBall = 1; }   // Ball ruhig festgehalten (unsere Koordinaten, uu), Flip-Reset-Pruefung
+		else if (key == "hasflipped") ls >> hasFlipped;
 		else if (key == "state") { for (int i = 0; i < 15; i++) ls >> s[i]; ls >> hasJumped; }
 		else if (key == "ticks") {
 			ls >> nTicks;
@@ -137,6 +140,7 @@ int main(int argc, char** argv) {
 	st.rotMat = RotMat(f, r, u);
 	st.boost = boost;
 	st.hasJumped = hasJumped != 0;
+	st.hasFlipped = hasFlipped != 0;
 	car->SetState(st);
 
 	auto dump = [&](int tick) {
@@ -161,8 +165,10 @@ int main(int argc, char** argv) {
 		cc.boost = t.boost; cc.handbrake = t.slide; cc.jump = t.jump;
 		car->controls = cc;
 		g_tick = i + 1;
+		if (hasBall) { BallState bs; bs.pos = toRS(ballP[0], ballP[1], ballP[2]); arena->ball->SetState(bs); }   // jeden Tick zurueck auf den Platz, ohne Geschwindigkeit
 		arena->Step(1);
 		dump(i + 1);
+		if (hasBall) { CarState c = car->GetState(); fprintf(stderr, "BALLTICK %d wheels %d onGround %d hasFlipped %d hasDoubleJumped %d airTime %.4f\n", i + 1, (int)c.wheelsWithContact[0] + c.wheelsWithContact[1] + c.wheelsWithContact[2] + c.wheelsWithContact[3], c.isOnGround ? 1 : 0, c.hasFlipped ? 1 : 0, c.hasDoubleJumped ? 1 : 0, c.airTime); }
 	}
 	fflush(stdout);
 	return 0;
